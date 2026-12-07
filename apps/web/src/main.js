@@ -1,7 +1,7 @@
 import './style.css'
 
 const app = document.querySelector('#app')
-const repository = 'https://github.com/ivlb/xfer'
+const repository = 'https://github.com/helibin/xfer'
 
 app.innerHTML = `
   <header class="site-header" data-header>
@@ -134,8 +134,9 @@ Save the block above as .env (one assignment per line). Save the next block as c
 
 # config.yaml
 CONFIG_VERSION: 1
-HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN}
+HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN, MAX_BODY_BYTES: 1048576}
 STORAGE: {PATH: /var/lib/registry-sync/queue.db}
+WORKERS: {SYNC: 2, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3}
 SOURCES:
   - ID: hub
     REGISTRY: hub.example.com

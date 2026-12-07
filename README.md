@@ -138,6 +138,15 @@ make check
 
 Relay 用一台能访问源文件的中转机把制品放进七牛 Kodo，再由目标本机取回。两端使用同一个隔离 bucket 和前缀；AK/SK 只写入各自的 `xfer init` 配置，不放进命令、仓库或 Compose 文件。
 
+新用户请从源码安装当前 Relay 向导（公开 `0.1.0-preview.1` 安装包仍是旧版，不包含新向导）：
+
+```bash
+git clone https://github.com/helibin/xfer.git
+cd xfer
+make install
+xfer version
+```
+
 中转机：
 
 ```bash
@@ -166,6 +175,7 @@ HTTP:
   LISTEN: ":8080"
   METRICS_TOKEN_ENV: METRICS_TOKEN
   ADMIN_TOKEN_ENV: ADMIN_TOKEN
+  MAX_BODY_BYTES: 1048576
 STORAGE:
   PATH: /var/lib/registry-sync/queue.db
 WORKERS: {SYNC: 2, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3}
