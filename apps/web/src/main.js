@@ -113,7 +113,7 @@ xfer download prefix relay/2026-12-07/release ./release</code></pre><a class="ar
         <div class="section-label">04 / Get started</div>
         <div class="install-layout">
           <div><h2>Start local.<br /><span>Stay in control.</span></h2><p>Build the CLI, choose your relay, and keep your credentials where they already live.</p></div>
-          <div class="install-code"><div class="code-line"><span>$</span> git clone https://github.com/helibin/xfer.git</div><div class="code-line"><span>$</span> cd xfer &amp;&amp; make install</div><div class="code-line"><span>$</span> export PATH="$HOME/.local/bin:$PATH"</div><div class="code-line"><span>$</span> xfer init</div><div class="code-line code-comment"># choose Kodo, then configure your relay</div><button class="copy-button light" type="button" data-copy="git clone https://github.com/helibin/xfer.git && cd xfer && make install && export PATH="$HOME/.local/bin:$PATH" && xfer init" aria-label="Copy source install commands">Copy commands</button></div>
+          <div class="install-code"><div class="code-line"><span>$</span> git clone https://github.com/helibin/xfer.git</div><div class="code-line"><span>$</span> cd xfer &amp;&amp; make install</div><div class="code-line"><span>$</span> export PATH="$HOME/.local/bin:$PATH"</div><div class="code-line"><span>$</span> xfer init</div><div class="code-line code-comment"># choose Kodo, then configure your relay</div><button class="copy-button light" type="button" data-copy="git clone https://github.com/helibin/xfer.git && cd xfer && make install && export PATH=&quot;$HOME/.local/bin:$PATH&quot; && xfer init" aria-label="Copy source install commands">Copy commands</button></div>
         </div>
       </div>
     </section>
