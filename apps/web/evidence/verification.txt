@@ -1,0 +1,142 @@
+Browser regression
+PASS 1440px real clipboard: source-install
+PASS 1440px real clipboard: relay-check
+PASS 1440px real clipboard: preview-install
+PASS 1440px real clipboard: relay-upload
+PASS 1440px real clipboard: relay-download
+PASS 1440px real clipboard: sync-build
+PASS 1440px real clipboard: sync-env
+PASS 1440px real clipboard: sync-config
+PASS 1440px real clipboard: sync-compose
+PASS 1440px real clipboard: sync-start
+PASS 1440px real clipboard: sync-webhook
+PASS 1440px real clipboard: sync-push
+PASS 1440px real clipboard: sync-logs
+PASS 1440px real clipboard: sync-verify
+PASS 1440px paths, anchors, keyboard, themes, overflow and console
+PASS 390px real clipboard: source-install
+PASS 390px real clipboard: relay-check
+PASS 390px real clipboard: preview-install
+PASS 390px real clipboard: relay-upload
+PASS 390px real clipboard: relay-download
+PASS 390px real clipboard: sync-build
+PASS 390px real clipboard: sync-env
+PASS 390px real clipboard: sync-config
+PASS 390px real clipboard: sync-compose
+PASS 390px real clipboard: sync-start
+PASS 390px real clipboard: sync-webhook
+PASS 390px real clipboard: sync-push
+PASS 390px real clipboard: sync-logs
+PASS 390px real clipboard: sync-verify
+PASS 390px paths, anchors, keyboard, themes, overflow and console
+PASS copied Compose parses with copied .env and config.yaml
+
+
+Additional browser checks
+PASS hero Relay/Sync path links
+PASS horizontal code scrolling stays inside 390px page
+PASS clipboard denied shows explicit manual-copy feedback
+PASS 200% root text scale no horizontal page overflow
+PASS extra browser checks no console entries
+
+
+Current Sync configuration check
+PASS current Sync read-only config check: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-config-ueop_cdi/config.yaml
+
+
+Real isolated installs
+GO="go" bash install.sh
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-install-kib6cx0k/source-bin/xfer (xfer dev (unknown, unknown))
+add /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-install-kib6cx0k/source-bin to PATH if needed, then run: xfer init
+xfer dev (unknown, unknown)
+xfer: local resource transfer
+
+Commands:
+  xfer init
+  xfer upload <path|image|@list> [prefix]
+  xfer download <image|@list> [directory]
+  xfer harbor <image|archive|@list>
+  xfer help
+  xfer version [--json]
+  xfer doctor [--non-interactive] [--json]
+  xfer config show [--json]
+  xfer put <path> --key <key> [--overwrite] [--json]
+  xfer get <key> -o <path> [--overwrite] [--json]
+  xfer task list [--json]
+  xfer task show <id> [--json]
+  xfer task resume <id> --source <path> --key <key> [--overwrite]
+  xfer task resume <id> --source <key> -o <path> [--overwrite]
+
+Options: --profile <name>, --storage <name>, --non-interactive
+installed xfer to /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-install-kib6cx0k/preview-bin/xfer
+add /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-install-kib6cx0k/preview-bin to PATH if needed, then run: xfer init
+xfer 0.1.0-preview.1 (unknown, unknown)
+Isolated evidence: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-install-kib6cx0k
+Both real installers succeeded in separate temporary bin directories
+
+
+Root make check
+go vet ./...
+go test -count=1 ./...
+?   	github.com/qiniu-kit/xfer/apps/relay	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/app	3.769s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/artifact	0.390s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/cli	12.508s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/config	1.865s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/domain	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/lock	1.167s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/state	1.560s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/kodo	2.134s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/local	2.586s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/workflows	[no test files]
+GO="go" sh apps/web/scripts/test-install.sh
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.PXvXAZKiYM/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+add /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.PXvXAZKiYM/bin space to PATH if needed, then run: xfer init
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.PXvXAZKiYM/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+xfer 1.1.0 (unknown, unknown)
+already installed at /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.PXvXAZKiYM/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.PXvXAZKiYM/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+xfer 1.0.0 (unknown, unknown)
+xfer install: release checksum not found
+xfer install: checksum verification failed
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.PXvXAZKiYM/bin space/xfer (xfer dev (unknown, unknown))
+removed /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.PXvXAZKiYM/bin space/xfer; configuration and data kept
+xfer is not installed at /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.PXvXAZKiYM/bin space/xfer
+Installer lifecycle checks passed
+
+
+Real browser download
+{
+  "id": "ccb5056e-d045-4b44-b128-30dbf64673e2",
+  "ok": true,
+  "result": {
+    "focused": "e439",
+    "effects": {
+      "settled": true,
+      "page": "unchanged"
+    }
+  },
+  "_meta": {
+    "runtimeId": "6a9d4408-f08b-4edd-a9fe-e348f2a41b18"
+  }
+}
+{
+  "id": "146feb17-b7ce-4d64-84c6-9ccca66f6a98",
+  "ok": true,
+  "result": {
+    "pressed": "Enter",
+    "effects": {
+      "settled": true,
+      "page": "unchanged",
+      "downloads": [
+        {
+          "filename": "xfer-darwin-amd64.tar.gz",
+          "origin": "https://xfer.vlb.cn"
+        }
+      ]
+    }
+  },
+  "_meta": {
+    "runtimeId": "6a9d4408-f08b-4edd-a9fe-e348f2a41b18"
+  }
+}

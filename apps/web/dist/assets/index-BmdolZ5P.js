@@ -1,0 +1,182 @@
+(function(){const s=document.createElement("link").relList;if(s&&s.supports&&s.supports("modulepreload"))return;for(const a of document.querySelectorAll('link[rel="modulepreload"]'))c(a);new MutationObserver(a=>{for(const l of a)if(l.type==="childList")for(const i of l.addedNodes)i.tagName==="LINK"&&i.rel==="modulepreload"&&c(i)}).observe(document,{childList:!0,subtree:!0});function n(a){const l={};return a.integrity&&(l.integrity=a.integrity),a.referrerPolicy&&(l.referrerPolicy=a.referrerPolicy),a.crossOrigin==="use-credentials"?l.credentials="include":a.crossOrigin==="anonymous"?l.credentials="omit":l.credentials="same-origin",l}function c(a){if(a.ep)return;a.ep=!0;const l=n(a);fetch(a.href,l)}})();const t="https://github.com/helibin/xfer",u='git clone https://github.com/helibin/xfer.git && cd xfer && make install && export PATH="$HOME/.local/bin:$PATH" && xfer init',h=e=>e.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;"),o=(e,s,n,c="sh")=>`
+  <div class="snippet" data-kind="${c}">
+    <div class="snippet-heading"><span>${s}</span><span class="copy"><button type="button" command="--copy" commandfor="${e}">复制<span class="sr-only">${s}</span></button><span class="copy-status" role="status"></span></span></div>
+    <pre tabindex="0" aria-label="${s}"><code id="${e}">${h(n)}</code></pre>
+  </div>`,m=`demo_dir=$(mktemp -d) && cd "$demo_dir" &&
+  prefix="xfer-demo/$(basename "$demo_dir")" &&
+  mkdir payload && printf 'hello xfer\\n' > payload/hello.txt &&
+  (cd payload && if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum hello.txt > SHA256SUMS
+  else
+    shasum -a 256 hello.txt > SHA256SUMS
+  fi) &&
+  xfer upload ./payload "$prefix" &&
+  printf '本机下载时使用这个前缀：%s/\\n' "$prefix"`,f=`# 把下面的前缀替换成中转机最后输出的值
+prefix='xfer-demo/REPLACE_WITH_ACTUAL_ID/'
+received_dir=$(mktemp -d) &&
+  xfer download prefix "$prefix" "$received_dir" &&
+  checksum_file=$(find "$received_dir" -name SHA256SUMS -type f -print -quit) &&
+  test -n "$checksum_file" &&
+  (cd "$(dirname "$checksum_file")" &&
+    if command -v sha256sum >/dev/null 2>&1; then
+      sha256sum -c SHA256SUMS
+    else
+      shasum -a 256 -c SHA256SUMS
+    fi && cat hello.txt)`,E=`REGISTRY_SYNC_IMAGE=registry-sync:1.3.1-xfer-local
+METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
+ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
+HUB_TOKEN=CHANGE_ME_HUB_TOKEN
+HUB_USERNAME=CHANGE_ME_HUB_READ_USER
+HUB_PASSWORD=CHANGE_ME_HUB_PASSWORD
+ACR_USERNAME=CHANGE_ME_ACR_WRITE_USER
+ACR_PASSWORD=CHANGE_ME_ACR_PASSWORD
+TCR_USERNAME=CHANGE_ME_TCR_WRITE_USER
+TCR_PASSWORD=CHANGE_ME_TCR_PASSWORD`,y=`CONFIG_VERSION: 1
+HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN, MAX_BODY_BYTES: 1048576}
+STORAGE: {PATH: /var/lib/registry-sync/queue.db}
+WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
+RECONCILE: {ENABLED: false, INTERVAL: 10m}
+SOURCES:
+  - ID: hub
+    REGISTRY: hub.example.invalid
+    USERNAME_ENV: HUB_USERNAME
+    PASSWORD_ENV: HUB_PASSWORD
+    WEBHOOK_TOKEN_ENV: HUB_TOKEN
+    PROVIDERS: [{TYPE: harbor}]
+TARGETS:
+  - {ID: acr, REGISTRY: acr.example.invalid, USERNAME_ENV: ACR_USERNAME, PASSWORD_ENV: ACR_PASSWORD}
+  - {ID: tcr, REGISTRY: tcr.example.invalid, USERNAME_ENV: TCR_USERNAME, PASSWORD_ENV: TCR_PASSWORD}
+POLICIES:
+  - ID: public-images
+    ENABLED: true
+    SOURCE: hub
+    REPOSITORIES: ["public/**"]
+    TAGS_INCLUDE: ["*"]
+    DESTINATIONS:
+      - {TARGET: acr, STRIP_PREFIX: "public/", PREFIX: "public/"}
+      - {TARGET: tcr, STRIP_PREFIX: "public/", PREFIX: "public/"}`,S=`services:
+  xfer-sync:
+    image: \${REGISTRY_SYNC_IMAGE:?set REGISTRY_SYNC_IMAGE}
+    command: [serve]
+    env_file: .env
+    environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
+    volumes:
+      - ./config.yaml:/etc/registry-sync/config.yaml:ro
+      - queue:/var/lib/registry-sync
+    ports: ["127.0.0.1:18080:8080"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, /registry-sync, healthcheck]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+volumes:
+  queue:`;document.querySelector("#app").innerHTML=`
+  <a class="skip-link" href="#hero-title">跳到主要内容</a>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Xfer 首页"><span class="brand-mark" aria-hidden="true">↗</span>Xfer</a>
+    <nav aria-label="主导航"><a href="#relay">Relay 指南</a><a href="#sync">Sync 指南</a><a href="#install">安装</a><a href="#docs">文档</a></nav>
+    <button class="theme-toggle" type="button" aria-label="切换浅色主题" aria-pressed="false">◐</button>
+  </header>
+  <main id="top">
+    <section class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">自己掌控存储，连接不同网络</p>
+        <h1 id="hero-title" tabindex="-1"><span class="wordmark">Xfer<span aria-hidden="true">↗</span></span><span class="hero-title">跨网络传文件，<br>向多仓库分发镜像。</span></h1>
+        <p class="hero-lede">先选你要完成的任务，按指南走完第一次传输。</p>
+        <div class="paths" id="workflows">
+          <a class="path" href="#relay"><div class="path-top"><span>01 / Xfer Relay</span><b aria-hidden="true">↗</b></div><h2>把文件带回本机</h2><p>中转机 <span aria-hidden="true">→</span> 七牛 Kodo <span aria-hidden="true">→</span> 本机</p><span class="path-action">开始 Relay 指南 <span aria-hidden="true">↓</span></span></a>
+          <a class="path" href="#sync"><div class="path-top"><span>02 / Xfer Sync</span><b aria-hidden="true">↗</b></div><h2>推送一次，分发镜像</h2><p>Hub 收镜像 <span aria-hidden="true">→</span> Sync <span aria-hidden="true">→</span> ACR / TCR</p><span class="path-action">开始 Sync 指南 <span aria-hidden="true">↓</span></span></a>
+        </div>
+        <p class="hero-foot">Relay 是命令行工具 · Sync 是独立 Docker 服务</p>
+      </div>
+    </section>
+
+    <section class="guide section-pad" id="relay">
+      <div class="guide-heading"><p class="eyebrow">01 / Xfer Relay</p><h2>从中转机出发，<br><span>在本机拿到文件。</span></h2><p>适合两台设备无法直接互传，但都能访问七牛 Kodo 的情况。</p></div>
+      <ol class="flow" aria-label="Relay 传输流程"><li><strong>中转机</strong><span>能访问源文件 · 运行上传</span></li><li><strong>七牛 Kodo</strong><span>同一个 Bucket · 临时存放对象</span></li><li><strong>本机</strong><span>运行下载 · 校验文件</span></li></ol>
+      <div class="prepare"><h3>先准备好</h3><ul><li>两端安装当前 Xfer Relay、七牛 <code>qshell</code>；先用 <code>qshell version</code> 检查。</li><li>同一个测试 Bucket 与可访问的网络；中转机凭据可写，本机凭据可读。AK/SK 只在各自设备的向导输入。</li><li>第一次只传小文件，无需 Docker 或 zstd；传 Docker 镜像时才额外需要这两项。</li></ul></div>
+      <ol class="steps">
+        <li id="install"><div class="step-label">两台设备 · 终端</div><h3>安装当前 Relay，配置各自凭据</h3><p>需要 Git、make、Bash 和 Go 1.24+。在尚未克隆仓库的目录执行完整命令；已有仓库时在仓库根运行 <code>make install</code>。默认安装到 <code>~/.local/bin</code>，无需 sudo。</p>
+          ${o("source-install","源码安装完整命令",u)}
+          <p>在 <code>xfer init</code> 中选「七牛 Kodo」，填 AK/SK、同一个 Bucket 和对象前缀；暂不用 Harbor 就直接回车跳过。密钥按当前用户保存在本机权限 0600 的明文配置中，请勿分享；保存成功不代表联网鉴权已通过。</p>
+          ${o("relay-check","检查 Relay 安装",`export PATH="$HOME/.local/bin:$PATH"
+xfer version
+xfer help
+qshell version`)}
+          <p class="note">应看到 <code>xfer dev</code> 或版本号及 qshell 版本。PATH 只对当前终端生效；以后需要时把 export 行加入自己的 shell 配置。</p>
+          <details class="legacy"><summary>只想试旧预编译包？目前仅支持 Intel Mac</summary><p>2026-12-07 官网 GET 核对：仅 <code>Darwin x86_64 / darwin-amd64</code> 的 <code>0.1.0-preview.1</code> 与 latest 包可下载，均有 SHA256；Apple Silicon、Linux amd64/arm64 尚未提供。旧包不含当前配置向导，不能照后续新向导步骤操作；首次使用建议源码安装。</p>
+            ${o("preview-install","旧预览包安装命令","curl -fsSL https://xfer.vlb.cn/install.sh | sh")}
+            <div class="inline-links"><a href="https://xfer.vlb.cn/install.sh">查看安装脚本 ↗</a><a href="https://xfer.vlb.cn/releases/0.1.0-preview.1/xfer-darwin-amd64.tar.gz">下载 Intel Mac 旧预览包 ↗</a><a href="https://xfer.vlb.cn/releases/0.1.0-preview.1/xfer-darwin-amd64.tar.gz.sha256">SHA256 校验文件 ↗</a></div>
+          </details>
+        </li>
+        <li><div class="step-label">中转机 · 终端</div><h3>用一个小文件跑通上传</h3><p>以下命令创建独立临时目录和前缀，上传 <code>hello.txt</code> 与校验文件。记下最后输出的前缀，交给本机。</p>
+          ${o("relay-upload","中转机上传命令",m)}
+          <p class="note">对象位置：<code>Bucket / xfer-demo / 本次临时目录名 / hello.txt</code> 与 <code>SHA256SUMS</code>。自定义上传前缀是完整对象前缀，不会自动再拼接 init 中的前缀。</p>
+        </li>
+        <li><div class="step-label">本机 · 终端</div><h3>按同一对象前缀下载，再验证</h3><p>本机已完成第 1 步后，将示例中的 <code>REPLACE_WITH_ACTUAL_ID</code> 换成中转机输出的真实值。下载保留对象路径，所以命令会定位到校验文件所在目录。</p>
+          ${o("relay-download","本机下载与校验命令",f)}
+          <p class="result">完成标志：看到 <code>hello.txt: OK</code> 和 <code>hello xfer</code>。前缀下载本身不自动校验；这里显式检查 SHA256。确认后只在七牛控制台清理本次测试前缀，保留其他对象。</p>
+          <p>换成真实目录时，用 <code>xfer upload ./release 你的独立前缀</code>，本机再用 <code>xfer download prefix 你的独立前缀/ ./received</code>；文件内容仍需自行核对。镜像包的 <code>.tar.zst / .ref / .sha256</code> 格式保持独立。</p>
+        </li>
+      </ol>
+      <a class="next-guide" href="#sync">需要自动分发镜像？继续看 Sync 指南 <span aria-hidden="true">↗</span></a>
+    </section>
+
+    <section class="guide sync-section section-pad" id="sync">
+      <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 registry-sync 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
+      <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
+      <div class="prepare"><h3>先准备好</h3><ul><li>一台运行 Linux 容器的 Docker 主机，装好 Docker Compose；可访问 Hub 与目标 Registry。macOS 需 Docker 的 Linux 虚拟机。</li><li>Hub 读权限、ACR/TCR 写权限，以及事先建好的项目 / 命名空间。本例使用 Harbor Hub，匹配 <code>public/**</code>，目标仍保留 <code>public/</code>。</li><li>Hub 能访问的 HTTPS 反向代理和域名，转发至 Sync 主机；各端证书需受信任。以下域名与凭据全是占位符，必须替换。</li></ul></div>
+      <ol class="steps">
+        <li><div class="step-label">Docker 主机 · 仓库根目录</div><h3>构建独立的 Sync 镜像</h3><p>先克隆或打开 Xfer 仓库。构建上下文是 <code>apps/sync</code>，镜像固定为本地候选标签。默认使用 Docker 服务端的 Linux 架构；下行检查实际 <code>linux/amd64</code> 或 <code>linux/arm64</code>，不代表已有公开多架构包。</p>
+          ${o("sync-build","构建与检查 Sync 镜像",`make sync-image LOCAL_IMAGE=registry-sync:1.3.1-xfer-local
+docker image inspect registry-sync:1.3.1-xfer-local --format '{{.Os}}/{{.Architecture}}'
+mkdir -p xfer-sync-local && cd xfer-sync-local`)}
+          <p class="note">后续命令都在此主机的 <code>xfer-sync-local</code> 目录运行。不要执行 Relay 的安装器来安装 Sync；本例直接使用本地构建镜像，无需 pull 或发布。</p>
+        </li>
+        <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>把 .env 的 CHANGE_ME 值替换为自己环境中的值；三个 token 各自独立。不要把真实 .env 提交到仓库。</p>
+          ${o("sync-env","保存为 .env",E,"dotenv")}
+          <p>把 config.yaml 的 <code>hub.example.invalid</code>、<code>acr.example.invalid</code>、<code>tcr.example.invalid</code> 替换成各 Registry 的主机名，不含协议或命名空间。按实际 ACR/TCR 命名空间修改策略的 PREFIX；本例两边均为 public。</p>
+          ${o("sync-config","保存为 config.yaml",y,"yaml")}
+          <p>Compose 只监听本机回环地址，用命名卷保存 SQLite 队列，单实例运行。不要让两个实例共用活动队列，也不要用删卷来处理启动失败。</p>
+          ${o("sync-compose","保存为 compose.yaml",S,"yaml")}
+        </li>
+        <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>检查配置并启动</h3>
+          ${o("sync-start","启动与健康检查",`chmod 600 .env
+docker compose --env-file .env -f compose.yaml config --quiet &&
+  docker compose --env-file .env -f compose.yaml up -d
+docker compose ps
+docker compose exec -T xfer-sync /registry-sync healthcheck
+curl -fsS http://127.0.0.1:18080/health/live
+curl -fsS http://127.0.0.1:18080/health/ready`)}
+          <p class="result">等待约 15–30 秒并重试检查，直到容器 healthy、两项健康检查成功。它们只证明服务就绪；还没有验证 Hub 投递或 ACR/TCR 复制。</p>
+        </li>
+        <li><div class="step-label">反向代理主机 + Harbor 管理界面</div><h3>让 Hub 的 Webhook 找到 Sync</h3><p>在你的 HTTPS 代理上将事件路径转发到 Docker 主机的 <code>127.0.0.1:18080</code>（代理同机时）。代理异机时需单独配置受保护的可达上游。保留 TLS，不记录 Authorization，不把 loopback URL 填给远端 Hub。</p>
+          <p>在 Harbor 的 <strong>Projects → public → Webhooks</strong> 添加策略：HTTP，Default 或 CloudEvents，勾选 <strong>Artifact pushed</strong>，保持证书校验开启。Endpoint 填下方地址并替换域名；Auth Header 填 <code>Bearer </code> 加 .env 中实际的 <code>HUB_TOKEN</code>。末段 <code>hub</code> 对应配置的 SOURCES.ID。</p>
+          ${o("sync-webhook","Harbor Webhook Endpoint","https://sync.example.invalid/v1/events/harbor/hub","text")}
+          <p class="note">如果 Hub 是 Zot：按 <a href="${t}/blob/main/apps/sync/docs/zot-events.md">Zot Events 接入文档 ↗</a> 改用 Zot provider、匹配 EVENT_SOURCE 和事件路由。不能把 Harbor 示例直接作为 Zot 配置。</p>
+        </li>
+        <li><div class="step-label">能访问 Registry 的终端 + Docker 主机</div><h3>推送测试标签，核对两端结果</h3><p>把下面三个主机名换成与你 config.yaml 一致的值。使用你已有且获准分发的本地镜像，先替换 <code>YOUR_LOCAL_IMAGE:TAG</code>；登录时交互输入凭据。</p>
+          ${o("sync-push","推送测试镜像",`docker login hub.example.invalid &&
+  docker tag YOUR_LOCAL_IMAGE:TAG hub.example.invalid/public/smoke:v1 &&
+  docker push hub.example.invalid/public/smoke:v1`)}
+          <p>在 Docker 主机查看 <code>webhook_received</code>、<code>sync_task_started</code> 与 <code>sync_task_finished</code>。然后在可访问三仓库的终端检查同一标签的 manifest digest：</p>
+          ${o("sync-logs","检查 Sync 日志","docker compose logs --tail=100 xfer-sync")}
+          ${o("sync-verify","检查源与两个目标 digest",`docker login acr.example.invalid &&
+  docker login tcr.example.invalid &&
+  docker buildx imagetools inspect hub.example.invalid/public/smoke:v1 &&
+  docker buildx imagetools inspect acr.example.invalid/public/smoke:v1 &&
+  docker buildx imagetools inspect tcr.example.invalid/public/smoke:v1`)}
+          <p class="result">完成标志：两个目标任务成功，且三处顶层 Digest 相同。<code>202 accepted</code> 只代表入队。本页示例未连接真实 ACR/TCR；网络、账号权限、Webhook 可达性和镜像类型需在你的授权测试环境逐项验证。</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="docs-section section-pad" id="docs"><p class="eyebrow">继续查阅</p><h2>需要细节时，回到源文档。</h2><div class="docs-links"><a href="${t}/blob/main/README.md">Relay 快速开始 <span>安装、配置与常见报错 ↗</span></a><a href="${t}/blob/main/docs/xfer-kodo-test.md">Kodo 验收 <span>两台设备的真实环境检查 ↗</span></a><a href="${t}/blob/main/apps/sync/docs/public-deployment.md">Sync 部署 <span>配置、代理与运行边界 ↗</span></a><a href="${t}/blob/main/apps/sync/README.md">Sync 模块 <span>独立版本、构建与验收入口 ↗</span></a></div></section>
+  </main>
+  <footer class="site-footer"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">↗</span>Xfer</a><span>你的网络，你的存储。</span><a href="${t}">GitHub ↗</a></footer>
+`;const r=new WeakMap;let d="";async function p(e,s){const n=e.nextElementSibling;clearTimeout(r.get(e));let c;try{await navigator.clipboard.writeText(s.textContent),c="已复制"}catch{c="复制失败，请手动选择下方内容"}c===d&&(c+=" "),d=c,n.textContent=c,r.set(e,setTimeout(()=>{n.textContent=""},3e3))}document.addEventListener("command",e=>{e.command==="--copy"&&p(e.source,e.target)},!0);"CommandEvent"in window||document.addEventListener("click",e=>{if(e.defaultPrevented)return;const s=e.target.closest('button[command="--copy"]');s&&p(s,document.getElementById(s.getAttribute("commandfor")))});document.querySelector(".theme-toggle").addEventListener("click",e=>{const s=document.documentElement.classList.toggle("light-mode");e.currentTarget.setAttribute("aria-pressed",String(s)),e.currentTarget.setAttribute("aria-label",s?"切换深色主题":"切换浅色主题")});
