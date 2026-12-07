@@ -120,10 +120,40 @@ xfer download prefix relay/2026-12-07/release ./release</code></pre><a class="ar
 
     <section class="sync-section section-pad reveal" id="sync">
       <div class="section-label">04 / Xfer Sync</div>
-      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#sync">Read the deployment notes <span aria-hidden="true">↗</span></a></div><div><pre class="sync-code"><code>REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8
-docker compose up -d
-curl http://127.0.0.1:8080/health/live
-curl http://127.0.0.1:8080/health/ready</code></pre><p class="sync-note">Configure the Hub webhook at <code>/v1/events/zot/hub</code>; expose it through your HTTPS proxy so the Hub can reach it. Keep credentials in <code>.env</code> and route <code>public/**</code> tags to your mirror target.</p></div></div>
+      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#sync">Read the deployment notes <span aria-hidden="true">↗</span></a></div><div id="sync-guide"><pre class="sync-code"><code># .env
+REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8
+METRICS_TOKEN=...; ADMIN_TOKEN=...; HUB_TOKEN=...
+HUB_USERNAME=...; HUB_PASSWORD=...; MIRROR_USERNAME=...; MIRROR_PASSWORD=...
+
+# config.yaml
+CONFIG_VERSION: 1
+HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN}
+STORAGE: {PATH: /var/lib/registry-sync/queue.db}
+SOURCES:
+  - ID: hub
+    REGISTRY: hub.example.com
+    USERNAME_ENV: HUB_USERNAME
+    PASSWORD_ENV: HUB_PASSWORD
+    WEBHOOK_TOKEN_ENV: HUB_TOKEN
+    PROVIDERS: [{TYPE: zot, EVENT_SOURCE: https://hub.example.com, EVENT_TYPE_PREFIX: zotregistry}]
+TARGETS: [{ID: mirror, REGISTRY: registry.example.com, USERNAME_ENV: MIRROR_USERNAME, PASSWORD_ENV: MIRROR_PASSWORD}]
+POLICIES: [{ID: public-images, ENABLED: true, SOURCE: hub, REPOSITORIES: ["public/**"], TAGS_INCLUDE: ["*"], DESTINATIONS: [{TARGET: mirror, STRIP_PREFIX: "public/", PREFIX: "public/"}]}]
+
+# compose.yaml
+services:
+  sync:
+    image: ${REGISTRY_SYNC_IMAGE}
+    user: "65532:65532"
+    env_file: .env
+    environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
+    volumes: [./config.yaml:/etc/registry-sync/config.yaml:ro, queue:/var/lib/registry-sync]
+    ports: ["127.0.0.1:8080:8080"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [serve]
+volumes: {queue: {}}</code></pre><p class="sync-note">Run <code>docker compose up -d</code>, then check <code>/health/live</code> and <code>/health/ready</code>. Configure the Hub webhook at <code>/v1/events/zot/hub</code>; expose it through your HTTPS proxy so the Hub can reach it. Relay uses one Kodo bucket and prefix on both machines: the relay uploads with <code>xfer upload ./release relay/…</code>, and the destination downloads that same prefix with <code>xfer download prefix relay/… ./release</code>.</p></div></div>
     </section>
 
     <section class="docs-section section-pad reveal" id="docs">
