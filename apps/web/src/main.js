@@ -1,6 +1,7 @@
 import './style.css'
 
 const repository = 'https://github.com/helibin/xfer'
+const syncImage = 'hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8'
 const sourceInstall = 'git clone https://github.com/helibin/xfer.git && cd xfer && make install && export PATH="$HOME/.local/bin:$PATH" && xfer init'
 const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const snippet = (id, label, text, kind = 'sh') => `
@@ -31,7 +32,7 @@ received_dir=$(mktemp -d) &&
     else
       shasum -a 256 -c SHA256SUMS
     fi && cat hello.txt)`
-const syncEnv = `REGISTRY_SYNC_IMAGE=registry-sync:1.3.1-xfer-local
+const syncEnv = `REGISTRY_SYNC_IMAGE=${syncImage}
 METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
 ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
 HUB_TOKEN=CHANGE_ME_HUB_TOKEN
@@ -68,6 +69,7 @@ POLICIES:
 const compose = `services:
   xfer-sync:
     image: \${REGISTRY_SYNC_IMAGE:?set REGISTRY_SYNC_IMAGE}
+    platform: linux/amd64
     command: [serve]
     env_file: .env
     environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
@@ -140,11 +142,12 @@ document.querySelector('#app').innerHTML = `
     <section class="guide sync-section section-pad" id="sync">
       <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 registry-sync 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
       <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
-      <div class="prepare"><h3>先准备好</h3><ul><li>一台运行 Linux 容器的 Docker 主机，装好 Docker Compose；可访问 Hub 与目标 Registry。macOS 需 Docker 的 Linux 虚拟机。</li><li>Hub 读权限、ACR/TCR 写权限，以及事先建好的项目 / 命名空间。本例使用 Harbor Hub，匹配 <code>public/**</code>，目标仍保留 <code>public/</code>。</li><li>Hub 能访问的 HTTPS 反向代理和域名，转发至 Sync 主机；各端证书需受信任。以下域名与凭据全是占位符，必须替换。</li></ul></div>
+      <div class="prepare"><h3>先准备好</h3><ul><li>一台运行 Linux 容器的 Docker 主机，装好 Docker Compose；可访问公开镜像、Hub 与目标 Registry。本例固定镜像为 <code>linux/amd64</code>，不是多架构镜像。macOS 需 Docker 的 Linux 虚拟机；ARM 主机需自行准备 amd64 仿真，本页未验证仿真运行。</li><li>Hub 读权限、ACR/TCR 写权限，以及事先建好的项目 / 命名空间。本例使用 Harbor Hub，匹配 <code>public/**</code>，目标仍保留 <code>public/</code>。</li><li>Hub 能访问的 HTTPS 反向代理和域名，转发至 Sync 主机；各端证书需受信任。配置中的 Hub/ACR/TCR 域名与凭据都是占位符，必须替换；公开 Sync 镜像地址保持原值。</li></ul></div>
       <ol class="steps">
-        <li><div class="step-label">Docker 主机 · 仓库根目录</div><h3>构建独立的 Sync 镜像</h3><p>先克隆或打开 Xfer 仓库。构建上下文是 <code>apps/sync</code>，镜像固定为本地候选标签。默认使用 Docker 服务端的 Linux 架构；下行检查实际 <code>linux/amd64</code> 或 <code>linux/arm64</code>，不代表已有公开多架构包。</p>
-          ${snippet('sync-build', '构建与检查 Sync 镜像', 'make sync-image LOCAL_IMAGE=registry-sync:1.3.1-xfer-local\ndocker image inspect registry-sync:1.3.1-xfer-local --format \'{{.Os}}/{{.Architecture}}\'\nmkdir -p xfer-sync-local && cd xfer-sync-local')}
-          <p class="note">后续命令都在此主机的 <code>xfer-sync-local</code> 目录运行。不要执行 Relay 的安装器来安装 Sync；本例直接使用本地构建镜像，无需 pull 或发布。</p>
+        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>拉取固定版本的公开 Sync 镜像</h3><p>无需克隆源码。下方直接拉取公开的 <code>1.3.1</code>，并用 SHA256 digest 固定内容；检查结果应为 <code>linux/amd64</code>。</p>
+          ${snippet('sync-build', '拉取与检查 Sync 镜像', `docker pull --platform linux/amd64 ${syncImage} &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}' &&\n  mkdir -p xfer-sync-local && cd xfer-sync-local`)}
+          <p class="note">后续命令都在此主机的 <code>xfer-sync-local</code> 目录运行。Sync 是独立容器，不使用 Relay 安装器。</p>
+          <details class="legacy"><summary>已有完整单仓源码时，才从源码构建</summary><p>仅当你的源码已包含 <code>apps/sync</code> 和根目录 <code>sync-image</code> 目标，才可在仓库根运行 <code>make sync-image LOCAL_IMAGE=registry-sync:1.3.1-xfer-local</code>，再将 .env 的镜像值改为该本地标签。公开 GitHub main 目前仍是旧结构，克隆它不能执行此构建；首次使用请走上面的公开镜像路径。</p></details>
         </li>
         <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>把 .env 的 CHANGE_ME 值替换为自己环境中的值；三个 token 各自独立。不要把真实 .env 提交到仓库。</p>
           ${snippet('sync-env', '保存为 .env', syncEnv, 'dotenv')}
@@ -154,13 +157,13 @@ document.querySelector('#app').innerHTML = `
           ${snippet('sync-compose', '保存为 compose.yaml', compose, 'yaml')}
         </li>
         <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>检查配置并启动</h3>
-          ${snippet('sync-start', '启动与健康检查', 'chmod 600 .env\ndocker compose --env-file .env -f compose.yaml config --quiet &&\n  docker compose --env-file .env -f compose.yaml up -d\ndocker compose ps\ndocker compose exec -T xfer-sync /registry-sync healthcheck\ncurl -fsS http://127.0.0.1:18080/health/live\ncurl -fsS http://127.0.0.1:18080/health/ready')}
+          ${snippet('sync-start', '启动与健康检查', 'chmod 600 .env\ndocker compose --env-file .env -f compose.yaml config --quiet &&\n  docker compose run --rm --no-deps xfer-sync check &&\n  docker compose --env-file .env -f compose.yaml up -d\ndocker compose ps\ndocker compose exec -T xfer-sync /registry-sync healthcheck\ncurl -fsS http://127.0.0.1:18080/health/live\ncurl -fsS http://127.0.0.1:18080/health/ready')}
           <p class="result">等待约 15–30 秒并重试检查，直到容器 healthy、两项健康检查成功。它们只证明服务就绪；还没有验证 Hub 投递或 ACR/TCR 复制。</p>
         </li>
         <li><div class="step-label">反向代理主机 + Harbor 管理界面</div><h3>让 Hub 的 Webhook 找到 Sync</h3><p>在你的 HTTPS 代理上将事件路径转发到 Docker 主机的 <code>127.0.0.1:18080</code>（代理同机时）。代理异机时需单独配置受保护的可达上游。保留 TLS，不记录 Authorization，不把 loopback URL 填给远端 Hub。</p>
           <p>在 Harbor 的 <strong>Projects → public → Webhooks</strong> 添加策略：HTTP，Default 或 CloudEvents，勾选 <strong>Artifact pushed</strong>，保持证书校验开启。Endpoint 填下方地址并替换域名；Auth Header 填 <code>Bearer </code> 加 .env 中实际的 <code>HUB_TOKEN</code>。末段 <code>hub</code> 对应配置的 SOURCES.ID。</p>
           ${snippet('sync-webhook', 'Harbor Webhook Endpoint', 'https://sync.example.invalid/v1/events/harbor/hub', 'text')}
-          <p class="note">如果 Hub 是 Zot：按 <a href="${repository}/blob/main/apps/sync/docs/zot-events.md">Zot Events 接入文档 ↗</a> 改用 Zot provider、匹配 EVENT_SOURCE 和事件路由。不能把 Harbor 示例直接作为 Zot 配置。</p>
+          <p class="note">本页默认示例使用 Harbor。如果 Hub 是 Zot，需要改用 Zot provider、匹配 EVENT_SOURCE 和事件路由；已拥有完整单仓源码时可查阅 <code>apps/sync/docs/zot-events.md</code>。公开 GitHub main 尚未提供这份文档，不能把 Harbor 示例直接作为 Zot 配置。</p>
         </li>
         <li><div class="step-label">能访问 Registry 的终端 + Docker 主机</div><h3>推送测试标签，核对两端结果</h3><p>把下面三个主机名换成与你 config.yaml 一致的值。使用你已有且获准分发的本地镜像，先替换 <code>YOUR_LOCAL_IMAGE:TAG</code>；登录时交互输入凭据。</p>
           ${snippet('sync-push', '推送测试镜像', 'docker login hub.example.invalid &&\n  docker tag YOUR_LOCAL_IMAGE:TAG hub.example.invalid/public/smoke:v1 &&\n  docker push hub.example.invalid/public/smoke:v1')}
@@ -172,7 +175,7 @@ document.querySelector('#app').innerHTML = `
       </ol>
     </section>
 
-    <section class="docs-section section-pad" id="docs"><p class="eyebrow">继续查阅</p><h2>需要细节时，回到源文档。</h2><div class="docs-links"><a href="${repository}/blob/main/README.md">Relay 快速开始 <span>安装、配置与常见报错 ↗</span></a><a href="${repository}/blob/main/docs/xfer-kodo-test.md">Kodo 验收 <span>两台设备的真实环境检查 ↗</span></a><a href="${repository}/blob/main/apps/sync/docs/public-deployment.md">Sync 部署 <span>配置、代理与运行边界 ↗</span></a><a href="${repository}/blob/main/apps/sync/README.md">Sync 模块 <span>独立版本、构建与验收入口 ↗</span></a></div></section>
+    <section class="docs-section section-pad" id="docs"><p class="eyebrow">继续查阅</p><h2>需要细节时，回到指南。</h2><div class="docs-links"><a href="${repository}/blob/main/README.md">Relay 快速开始 <span>安装、配置与常见报错 ↗</span></a><a href="${repository}/blob/main/docs/xfer-kodo-test.md">Kodo 验收 <span>两台设备的真实环境检查 ↗</span></a><a href="#sync">Sync 部署 <span>本页公开镜像部署与运行边界 ↑</span></a><a href="#sync-config">Sync 配置 <span>本页 Harbor 与双目标示例 ↑</span></a></div></section>
   </main>
   <footer class="site-footer"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">↗</span>Xfer</a><span>你的网络，你的存储。</span><a href="${repository}">GitHub ↗</a></footer>
 `

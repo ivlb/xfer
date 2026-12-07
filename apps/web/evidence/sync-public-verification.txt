@@ -1,0 +1,102 @@
+Anonymous public manifest and Docker image inspection
+linux/amd64 ["hub.vlb.cn/public/registry-sync@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8"]
+PASS anonymous bearer token flow; public manifest SHA256 matches pinned digest
+
+
+Extracted page Compose/config/.env: check/start/health/cleanup
+PASS page Compose/config/.env extracted; isolated Compose config valid
+ Volume xfer-guide-aa6fc1860000_queue Creating 
+ Network xfer-guide-aa6fc1860000_default Creating 
+ Volume xfer-guide-aa6fc1860000_queue Creating 
+ Network xfer-guide-aa6fc1860000_default Creating 
+ Volume xfer-guide-aa6fc1860000_queue Created 
+ Volume xfer-guide-aa6fc1860000_queue Created 
+ Network xfer-guide-aa6fc1860000_default Created 
+ Network xfer-guide-aa6fc1860000_default Created 
+ Container xfer-guide-aa6fc1860000-xfer-sync-run-8075b25e3171 Creating 
+ Container xfer-guide-aa6fc1860000-xfer-sync-run-8075b25e3171 Created 
+PASS pinned public image container check
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Creating 
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Created 
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Starting 
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Started 
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Waiting 
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Healthy 
+PASS isolated Compose startup and healthy state
+PASS /health/live HTTP200 via in-container healthcheck
+PASS /health/ready HTTP200 via in-container healthcheck
+PASS running image hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Stopping 
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Stopped 
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Removing 
+ Container xfer-guide-aa6fc1860000-xfer-sync-1 Removed 
+ Volume xfer-guide-aa6fc1860000_queue Removing 
+ Network xfer-guide-aa6fc1860000_default Removing 
+ Volume xfer-guide-aa6fc1860000_queue Removed 
+ Network xfer-guide-aa6fc1860000_default Removed 
+PASS removed only disposable project xfer-guide-aa6fc1860000
+
+
+Real clipboard and navigation regression
+PASS 1440px real clipboard: source-install
+PASS 1440px real clipboard: relay-check
+PASS 1440px real clipboard: preview-install
+PASS 1440px real clipboard: relay-upload
+PASS 1440px real clipboard: relay-download
+PASS 1440px real clipboard: sync-build
+PASS 1440px real clipboard: sync-env
+PASS 1440px real clipboard: sync-config
+PASS 1440px real clipboard: sync-compose
+PASS 1440px real clipboard: sync-start
+PASS 1440px real clipboard: sync-webhook
+PASS 1440px real clipboard: sync-push
+PASS 1440px real clipboard: sync-logs
+PASS 1440px real clipboard: sync-verify
+PASS 1440px paths, anchors, keyboard, themes, overflow and console
+PASS 390px real clipboard: source-install
+PASS 390px real clipboard: relay-check
+PASS 390px real clipboard: preview-install
+PASS 390px real clipboard: relay-upload
+PASS 390px real clipboard: relay-download
+PASS 390px real clipboard: sync-build
+PASS 390px real clipboard: sync-env
+PASS 390px real clipboard: sync-config
+PASS 390px real clipboard: sync-compose
+PASS 390px real clipboard: sync-start
+PASS 390px real clipboard: sync-webhook
+PASS 390px real clipboard: sync-push
+PASS 390px real clipboard: sync-logs
+PASS 390px real clipboard: sync-verify
+PASS 390px paths, anchors, keyboard, themes, overflow and console
+PASS copied Compose parses with copied .env and config.yaml
+PASS copied Sync configuration accepted by pinned public container check without network
+
+
+Native keyboard scrolling regression
+PASS 1440px mobile=false source-install: Tab focus/name/3px outline; ArrowRight 38px visible text shift; ArrowLeft 0; page 1440px
+PASS 1440px mobile=false sync-build: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 1440px
+PASS 1440px mobile=false sync-env: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 1440px
+PASS 390px mobile=false source-install: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false preview-install: Tab focus/name/3px outline; ArrowRight 15px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false relay-upload: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false relay-download: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-build: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-env: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-config: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-compose: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-start: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-webhook: Tab focus/name/3px outline; ArrowRight 37px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-push: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-verify: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true source-install: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true preview-install: Tab focus/name/3px outline; ArrowRight 15px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true relay-upload: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true relay-download: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-build: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-env: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-config: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-compose: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-start: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-webhook: Tab focus/name/3px outline; ArrowRight 37px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-push: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-verify: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px

@@ -12,7 +12,7 @@ try {
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto('http://localhost:4173/')
-    await page.locator('summary').focus()
+    await page.locator('#install summary').focus()
     await page.keyboard.press('Enter')
     const ids = await page.locator('pre').evaluateAll(elements => elements.filter(e => e.scrollWidth > e.clientWidth).map(e => e.querySelector('code').id))
     assert(ids.length > 0, 'Expected overflowing code to test')

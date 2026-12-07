@@ -2,6 +2,8 @@
 
 基线：`873852e8f68aefe820b32ce5e6305b0354f49184`。本地分支：`fix/xfer-first-use-zh`；原 `fix/xfer-install-copy` 保留。
 
+当前默认 Sync 路径已改为公开固定镜像 `hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8`（Linux amd64），无需克隆 GitHub main；完整运行证据见文末「公开镜像路径续验」。下方源码构建记录属于首轮历史验证，不再是公开用户的默认路径。
+
 ## 实看与设计约束
 
 2026-12-07 用 Orca 浏览器打开线上站点。桌面首屏只有英文口号、源码安装和工作流入口，无法直接判断 Relay / Sync；390×844 首屏终端图覆盖正文与按钮，产品选择仍在首屏之外。
@@ -111,3 +113,43 @@ python3 apps/web/scripts/test-browser.py b533e386-8b20-450e-9985-c11540ece052
 新增截图：[Tab到达的390px代码区](evidence/keyboard-390-before.png)、[右方向键后40px可见位移](evidence/keyboard-390-after.png)。原截图全部保留；[续验日志](evidence/keyboard-verification.txt)记录25个键盘用例及完整复制/导航重跑结果。Orca自身方向键默认动作差异仍存在，不据此声称Orca已修复；独立Chromium原生键盘访问已获得运行证据，屏幕阅读器及其他浏览器仍按剩余验收执行。
 
 本轮继续采用 `accessibility` 指引：“Validate Sequential Navigations using keyboards alone”，实际验证Tab和方向键；保留原生滚动而不叠加定制键盘行为。
+
+## 公开镜像路径续验
+
+2026-12-07，基于 `067143240afbd8274b2c9cbe5c8892fdaa0bbb3c` 修正。协调者已核实公开 `helibin/xfer` main 不含 `apps/sync` 或 `sync-image` 目标，原先「克隆后构建」对公开用户不可执行；此次不推源码、不发布新镜像。
+
+### 当前页面行为
+
+- 默认第一步为 `docker pull --platform linux/amd64` 拉取固定1.3.1版本与digest，检查实际镜像平台，再创建工作目录；无需Git、Go或源码构建。
+- `.env` 的 `REGISTRY_SYNC_IMAGE` 同步为同一公开固定引用；Compose明确声明 `platform: linux/amd64`。说明ARM主机需自行准备amd64仿真，不声称多架构或仿真已验收。
+- 启动命令先执行Compose配置解析与 `docker compose run --rm --no-deps xfer-sync check`，再启动服务并检查健康。
+- `make sync-image` 仅在「已拥有完整单仓源码」的折叠说明中出现，明确公开main不可用于该构建。撤掉指向公开main尚不存在的Sync部署、模块、Zot文档链接，默认Harbor部署和配置直接指向本页可用锚点；已有源码的人仍可按文件路径查阅Zot文档。
+- Relay、获批完整源码安装复制字符串、旧包下载、安装器、归档及校验指针均未改动。
+
+### 真实公开产物验证
+
+- 未附凭据的 Registry manifest GET 首次返回401，响应是标准Bearer challenge；之后匿名调用公开token服务并取回manifest，计算SHA256与固定digest完全一致。没有使用账号登录、私有token或创建任何云资源。
+- 实际运行页面中的固定镜像 `docker pull` 成功，Docker显示指定digest；`docker image inspect` 显示 `linux/amd64`，RepoDigests一致。
+- 新增 [test-sync-guide.py](scripts/test-sync-guide.py)，从当前Orca页面读取 `sync-env`、`sync-config`、`sync-compose` 文本，分别保存为临时 `.env`、`config.yaml`、`compose.yaml`；配置内容仍为 `.invalid` 域名和CHANGE_ME凭据。
+- 实际执行 `docker compose config --quiet` 与公开镜像 `check` 均通过，随后 `up -d --wait` 达到healthy；容器内默认healthcheck、显式 `/health/live` 与 `/health/ready` 均通过，实际运行镜像引用包含完整固定digest。
+- 为隔离测试，使用唯一项目 `xfer-guide-aa6fc1860000`、独立SQLite命名卷和 `internal:true` 网络，测试override清除宿主机端口绑定。最初尝试在internal网络绑定随机回环端口未得到可用映射，故改用实际容器内healthcheck证明两端点HTTP200；不据此声称宿主机18080映射已复验。服务与配置来自页面，只覆盖网络/端口隔离；最后删除本测试项目自己的容器、网络、队列卷。
+- 未发送任何Webhook、未登录或推送真实Hub/ACR/TCR，真实云镜像复制、端到端digest与外部HTTPS代理仍需授权环境验收。
+
+### 回归与截图
+
+```sh
+python3 apps/web/scripts/test-sync-guide.py b533e386-8b20-450e-9985-c11540ece052
+python3 apps/web/scripts/test-browser.py b533e386-8b20-450e-9985-c11540ece052
+```
+
+`test-browser.py` 仍核对两种尺寸共28次真实系统剪贴板及适用shell语法、导航、主题和控制台，并改用固定公开容器的无网络 `check`，不再依赖本地未发布源码编译。新增折叠说明后，测试通过精确 `#install>details>summary` 选择Relay旧包说明，避免Orca命令解析含空格选择器造成未命中。
+
+本轮 `node --check`、`make web-build`、AISTD doctor、Python编译检查及 `git diff --check`通过；键盘25个溢出代码区回归也重新通过。未重跑与文案、示例和浏览器测试无关的Relay Go全量测试。构建JS gzip8.48KB，原预览进程持续提供 <http://localhost:4173/>。
+
+重抓受影响区域，旧截图保留作历史证据：
+
+- [1440px Sync说明](evidence/sync-public-desktop-overview.png)、[1440px公开镜像步骤](evidence/sync-public-desktop-pull.png)。
+- [390px Sync说明](evidence/sync-public-390-overview.png)、[390px公开镜像步骤](evidence/sync-public-390-pull.png)。
+- [公开产物、容器运行与浏览器回归日志](evidence/sync-public-verification.txt)。
+
+全部变更仍仅本地提交，无push、官网部署、镜像发布或云资源写入。Orca方向键默认动作差异、屏幕阅读器及非Chromium浏览器的边界保持上一轮记录。

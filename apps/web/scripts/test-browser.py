@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix='xfer-browser-') as directory:
         assert evaluate('document.activeElement.textContent') == 'Sync 指南'
         browser('keypress', '--key', 'Enter')
         assert evaluate('location.hash') == '#sync'
-        browser('exec', '--command', 'focus summary')
+        browser('exec', '--command', 'focus #install>details>summary')
         browser('keypress', '--key', 'Enter')
         assert evaluate('document.querySelector("details").open')
         blocks = evaluate('[...document.querySelectorAll("code[id]")].map(c=>({id:c.id,text:c.textContent,kind:c.closest(".snippet").dataset.kind,label:c.closest(".snippet").querySelector("button").textContent}))')
@@ -85,8 +85,6 @@ with tempfile.TemporaryDirectory(prefix='xfer-browser-') as directory:
         print(f'PASS {width}px paths, anchors, keyboard, themes, overflow and console', flush=True)
     subprocess.run(['docker', 'compose', '--env-file', '.env', '-f', 'compose.yaml', 'config', '--quiet'], cwd=root, check=True)
     print('PASS copied Compose parses with copied .env and config.yaml', flush=True)
-    env = os.environ.copy()
-    env.update(line.split('=', 1) for line in (root / '.env').read_text().splitlines())
-    env['REGISTRY_SYNC_CONFIG'] = str(root / 'config.yaml')
-    subprocess.run(['go', 'run', './cmd/registry-sync', 'check'], cwd=Path(__file__).resolve().parents[2] / 'sync', env=env, check=True)
-    print('PASS copied Sync configuration accepted by current read-only check command', flush=True)
+    image = next(line.split('=', 1)[1] for line in (root / '.env').read_text().splitlines() if line.startswith('REGISTRY_SYNC_IMAGE='))
+    subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--platform', 'linux/amd64', '--env-file', str(root / '.env'), '-e', 'REGISTRY_SYNC_CONFIG=/etc/registry-sync/config.yaml', '--mount', f'type=bind,source={root / "config.yaml"},target=/etc/registry-sync/config.yaml,readonly', image, 'check'], check=True)
+    print('PASS copied Sync configuration accepted by pinned public container check without network', flush=True)
