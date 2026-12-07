@@ -130,7 +130,7 @@ HUB_PASSWORD=hub-password
 MIRROR_USERNAME=mirror-user
 MIRROR_PASSWORD=mirror-password
 
-Save the block above as `.env` (one assignment per line). Save the next block as `config.yaml`.
+Save the block above as .env (one assignment per line). Save the next block as config.yaml.
 
 # config.yaml
 CONFIG_VERSION: 1
@@ -146,7 +146,7 @@ SOURCES:
 TARGETS: [{ID: mirror, REGISTRY: registry.example.com, USERNAME_ENV: MIRROR_USERNAME, PASSWORD_ENV: MIRROR_PASSWORD}]
 POLICIES: [{ID: public-images, ENABLED: true, SOURCE: hub, REPOSITORIES: ["public/**"], TAGS_INCLUDE: ["*"], DESTINATIONS: [{TARGET: mirror, STRIP_PREFIX: "public/", PREFIX: "public/"}]}]
 
-Save the block above as `config.yaml`. Save the next block as `compose.yaml`.
+Save the block above as config.yaml. Save the next block as compose.yaml.
 
 # compose.yaml
 services:
