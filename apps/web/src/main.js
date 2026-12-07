@@ -120,10 +120,17 @@ xfer download prefix relay/2026-12-07/release ./release</code></pre><a class="ar
 
     <section class="sync-section section-pad reveal" id="sync">
       <div class="section-label">04 / Xfer Sync</div>
-      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#sync">Read the deployment notes <span aria-hidden="true">↗</span></a></div><div id="sync-guide"><pre class="sync-code"><code># .env
+      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#sync-guide">Read the deployment notes <span aria-hidden="true">↗</span></a></div><div id="sync-guide"><pre class="sync-code"><code># .env
 REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8
-METRICS_TOKEN=...; ADMIN_TOKEN=...; HUB_TOKEN=...
-HUB_USERNAME=...; HUB_PASSWORD=...; MIRROR_USERNAME=...; MIRROR_PASSWORD=...
+METRICS_TOKEN=metrics-example
+ADMIN_TOKEN=admin-example
+HUB_TOKEN=webhook-example
+HUB_USERNAME=hub-user
+HUB_PASSWORD=hub-password
+MIRROR_USERNAME=mirror-user
+MIRROR_PASSWORD=mirror-password
+
+Save the block above as `.env` (one assignment per line). Save the next block as `config.yaml`.
 
 # config.yaml
 CONFIG_VERSION: 1
@@ -138,6 +145,8 @@ SOURCES:
     PROVIDERS: [{TYPE: zot, EVENT_SOURCE: https://hub.example.com, EVENT_TYPE_PREFIX: zotregistry}]
 TARGETS: [{ID: mirror, REGISTRY: registry.example.com, USERNAME_ENV: MIRROR_USERNAME, PASSWORD_ENV: MIRROR_PASSWORD}]
 POLICIES: [{ID: public-images, ENABLED: true, SOURCE: hub, REPOSITORIES: ["public/**"], TAGS_INCLUDE: ["*"], DESTINATIONS: [{TARGET: mirror, STRIP_PREFIX: "public/", PREFIX: "public/"}]}]
+
+Save the block above as `config.yaml`. Save the next block as `compose.yaml`.
 
 # compose.yaml
 services:
