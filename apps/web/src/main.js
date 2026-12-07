@@ -6,7 +6,7 @@ const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;
 const snippet = (id, label, text, kind = 'sh') => `
   <div class="snippet" data-kind="${kind}">
     <div class="snippet-heading"><span>${label}</span><span class="copy"><button type="button" command="--copy" commandfor="${id}">复制<span class="sr-only">${label}</span></button><span class="copy-status" role="status"></span></span></div>
-    <pre tabindex="0" aria-label="${label}"><code id="${id}">${escapeHTML(text)}</code></pre>
+    <pre tabindex="0" role="region" aria-label="${label}"><code id="${id}">${escapeHTML(text)}</code></pre>
   </div>`
 
 const upload = `demo_dir=$(mktemp -d) && cd "$demo_dir" &&

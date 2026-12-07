@@ -54,7 +54,7 @@ Sync 只读核对 `apps/sync/README.md`、`docs/public-deployment.md`、`docs/de
 | linux-amd64 | 两项 404 | 两项 404 |
 | linux-arm64 | 两项 404 | 两项 404 |
 
-初次 urllib 默认请求收到 403；改用 curl GET 后确认上述真实状态，不把该 403 误判为全部产物不可用。浏览器快速连续操作时，Orca 对离屏元素的点击可能没有命中；回归先聚焦、关闭测试中的平滑滚动再点击，并实际读取系统剪贴板，不以 CLI 的 clicked 回执判定复制成功。代码区 ArrowRight 自动化未观察到位移，内部滚动用浏览器实际 scrollLeft 和页面宽度验证；未宣称此项键盘滚动已通过。
+初次 urllib 默认请求收到 403；改用 curl GET 后确认上述真实状态，不把该 403 误判为全部产物不可用。浏览器快速连续操作时，Orca 对离屏元素的点击可能没有命中；回归先聚焦、关闭测试中的平滑滚动再点击，并实际读取系统剪贴板，不以 CLI 的 clicked 回执判定复制成功。初验中 Orca 的代码区 ArrowRight 自动化未观察到位移，当时只用实际 scrollLeft 和页面宽度验证内部滚动；该证据缺口已在下方「键盘滚动续验」用独立浏览器补齐，未把 Orca 回执当作位移证明。
 
 原始检查摘要：[verification.txt](evidence/verification.txt)。本次未完整执行源命令中的远程 git clone + init 交互链，已保留获批完整复制字符串，并分别验证当前源码安装、命令语法和帮助；也未启动本示例的完整 Sync Compose 服务或真实推送。配置解析、静态配置 check 与健康检查步骤的可用性不代表真实 Hub/ACR/TCR 接入成功。
 
@@ -76,3 +76,38 @@ Sync 只读核对 `apps/sync/README.md`、`docs/public-deployment.md`、`docs/de
 ## 剩余验收
 
 真实 Kodo 权限/网络、Harbor/Zot 到 Webhook 的可达性、ACR/TCR 写入与多架构镜像复制、云端 digest、真实屏幕阅读器、非 Chromium 浏览器仍需各自测试。此变更不承诺这些通过；示例全部保持占位符。上线审批、生产部署与最终视觉批准由协调者/用户处理，本地预览持续保留。
+
+## 键盘滚动续验
+
+2026-12-07，继续 `fix/xfer-first-use-zh`，基于首轮候选 `243aa90b0d4235f9babfda0646bd4f9c46d30316`。不添加自定义方向键监听或模拟滚动：现有 `pre tabindex="0"`、`overflow:auto`、3px `:focus-visible` 原生行为保留，仅补充 `role="region"`，使每个滚动区的既有 aria-label 有明确可命名语义。
+
+### 诊断与差异
+
+- Orca/Electron 45.4.1（Chrome 156）中，从源码复制按钮按真实 Tab 后，`activeElement` 为 PRE、`:focus-visible=true`、outline 为 `rgb(201,245,106) solid 3px`。可信键盘事件确实抵达 PRE：`key=ArrowRight`、`code=ArrowRight`、`isTrusted=true`、`defaultPrevented=false`，但 `scrollLeft=0`；可视宽348px、内容宽935px。390px移动及非移动视口均观察到该差异，不是只看 pressed 回执，也不是焦点还在按钮。
+- 因此使用本机已安装的独立 Chromium 148.0.7778.96 + Playwright 对照相同 localhost 页面；实际 Tab 到达 PRE，原生 ArrowRight 使内容向左可见移动、scrollLeft 达40px，ArrowLeft 返回0。修复前即能重现这一成功结果，说明没有证据要求在官网加入自定义按键模拟；差异位于 Orca/Electron输入或默认动作实现，未进一步修改/诊断 Orca 内部代码。
+- 初次 Playwright 默认寻找未安装的 Chromium 1252，未下载新浏览器，改用已有的1223缓存可执行文件。回归首次过早反向按键与原生滚动动画发生竞争，已改为先等待实际位移及连续4帧位置稳定，再按左键；避免把动画中途1px当作充分位移。
+
+### 最终运行证据
+
+新增 [test-keyboard.mjs](scripts/test-keyboard.mjs)，从每个对应复制按钮按 Tab 到达滚动区，检查可访问名称、region角色、焦点、焦点环、可信方向键、实际scrollLeft、文本x坐标及页面宽度，不通过JS设置scrollLeft来通过测试。
+
+本机重跑命令：
+
+```sh
+PLAYWRIGHT_MODULE=/Users/macadmin/.npm/_npx/9833c18b2d85bc59/node_modules/playwright \
+PLAYWRIGHT_EXECUTABLE=/Users/macadmin/Library/Caches/ms-playwright/chromium_headless_shell-1223/chrome-headless-shell-mac-x64/chrome-headless-shell \
+node apps/web/scripts/test-keyboard.mjs
+python3 apps/web/scripts/test-browser.py b533e386-8b20-450e-9985-c11540ece052
+```
+
+这两个环境变量只引用本机已有工具，无新增依赖或锁文件。其他环境已安装Playwright时可直接运行 `node apps/web/scripts/test-keyboard.mjs`。
+
+- 1440×900：1个实际溢出的代码区，原生右方向键移动38px、左方向键归0，页面宽1440px。
+- 390×844窄窗口和移动视口：各12个实际溢出代码区全部通过，右方向键移动15–40px（短溢出用尽剩余范围），源码完整安装命令移动40px；左方向键全部归0，页面宽始终390px。其余未溢出代码块不要求滚动。
+- 所有25个用例均由实际键盘事件驱动，同时核对文本横坐标减少，证明可见内容发生位移；未出现pageerror。
+- 另重跑Orca两种尺寸的全部28次真实系统剪贴板比对、适用sh语法、Relay/Sync/安装锚点、Tab/Enter导航、主题、页面溢出、控制台、Compose解析与当前Sync只读check，全部通过。
+- `node --check`（主页面及新增测试）、`make web-build`、`aistd doctor --dir .`、`git diff --check`通过；预览终端持续运行，HTTP200。本轮未重跑与单行语义属性无关的Go全量测试；首轮`make check`结果仍保留。
+
+新增截图：[Tab到达的390px代码区](evidence/keyboard-390-before.png)、[右方向键后40px可见位移](evidence/keyboard-390-after.png)。原截图全部保留；[续验日志](evidence/keyboard-verification.txt)记录25个键盘用例及完整复制/导航重跑结果。Orca自身方向键默认动作差异仍存在，不据此声称Orca已修复；独立Chromium原生键盘访问已获得运行证据，屏幕阅读器及其他浏览器仍按剩余验收执行。
+
+本轮继续采用 `accessibility` 指引：“Validate Sequential Navigations using keyboards alone”，实际验证Tab和方向键；保留原生滚动而不叠加定制键盘行为。

@@ -1,0 +1,60 @@
+Independent Chromium 148.0.7778.96 keyboard regression
+PASS 1440px mobile=false source-install: Tab focus/name/3px outline; ArrowRight 38px visible text shift; ArrowLeft 0; page 1440px
+PASS 390px mobile=false source-install: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false preview-install: Tab focus/name/3px outline; ArrowRight 15px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false relay-upload: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false relay-download: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-build: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-env: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-config: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-compose: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-start: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-webhook: Tab focus/name/3px outline; ArrowRight 37px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-push: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=false sync-verify: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true source-install: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true preview-install: Tab focus/name/3px outline; ArrowRight 15px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true relay-upload: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true relay-download: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-build: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-env: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-config: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-compose: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-start: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-webhook: Tab focus/name/3px outline; ArrowRight 37px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-push: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+PASS 390px mobile=true sync-verify: Tab focus/name/3px outline; ArrowRight 40px visible text shift; ArrowLeft 0; page 390px
+
+Orca clipboard and navigation regression
+PASS 1440px real clipboard: source-install
+PASS 1440px real clipboard: relay-check
+PASS 1440px real clipboard: preview-install
+PASS 1440px real clipboard: relay-upload
+PASS 1440px real clipboard: relay-download
+PASS 1440px real clipboard: sync-build
+PASS 1440px real clipboard: sync-env
+PASS 1440px real clipboard: sync-config
+PASS 1440px real clipboard: sync-compose
+PASS 1440px real clipboard: sync-start
+PASS 1440px real clipboard: sync-webhook
+PASS 1440px real clipboard: sync-push
+PASS 1440px real clipboard: sync-logs
+PASS 1440px real clipboard: sync-verify
+PASS 1440px paths, anchors, keyboard, themes, overflow and console
+PASS 390px real clipboard: source-install
+PASS 390px real clipboard: relay-check
+PASS 390px real clipboard: preview-install
+PASS 390px real clipboard: relay-upload
+PASS 390px real clipboard: relay-download
+PASS 390px real clipboard: sync-build
+PASS 390px real clipboard: sync-env
+PASS 390px real clipboard: sync-config
+PASS 390px real clipboard: sync-compose
+PASS 390px real clipboard: sync-start
+PASS 390px real clipboard: sync-webhook
+PASS 390px real clipboard: sync-push
+PASS 390px real clipboard: sync-logs
+PASS 390px real clipboard: sync-verify
+PASS 390px paths, anchors, keyboard, themes, overflow and console
+PASS copied Compose parses with copied .env and config.yaml
+PASS copied Sync configuration accepted by current read-only check command
