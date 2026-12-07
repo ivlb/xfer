@@ -151,7 +151,7 @@ Save the block above as config.yaml. Save the next block as compose.yaml.
 # compose.yaml
 services:
   sync:
-    image: ${REGISTRY_SYNC_IMAGE}
+    image: \${REGISTRY_SYNC_IMAGE}
     user: "65532:65532"
     env_file: .env
     environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
