@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "meta": {
+    "product": "TrailGo illustrative tokens ONLY",
+    "version": "0.1.0-concept",
+    "units": "px or dp according to adapter"
+  },
+  "primitive": {
+    "green": {
+      "900": "#184F2C",
+      "700": "#28743A",
+      "100": "#E6F1E8"
+    },
+    "neutral": {
+      "0": "#FFFFFF",
+      "50": "#F7F8F5",
+      "900": "#17211B"
+    },
+    "orange": {
+      "500": "#F59E0B"
+    },
+    "red": {
+      "600": "#DC2626"
+    }
+  },
+  "semantic": {
+    "light": {
+      "color.background.primary": "#F7F8F5",
+      "color.surface.default": "#FFFFFF",
+      "color.text.primary": "#17211B",
+      "color.action.primary": "#28743A",
+      "color.action.onPrimary": "#FFFFFF",
+      "color.feedback.warning": "#F59E0B",
+      "color.feedback.danger": "#DC2626"
+    },
+    "dark": {
+      "color.background.primary": "#101713",
+      "color.surface.default": "#1A2520",
+      "color.text.primary": "#F3F7F3",
+      "color.action.primary": "#62B477",
+      "color.action.onPrimary": "#101713",
+      "color.feedback.warning": "#F6B74B",
+      "color.feedback.danger": "#FF7777"
+    }
+  },
+  "space": {
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "6": 24,
+    "8": 32,
+    "10": 40,
+    "12": 48
+  },
+  "radius": {
+    "sm": 8,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "typography": {
+    "body": {
+      "size": 16,
+      "lineHeight": 24,
+      "weight": 400
+    },
+    "title": {
+      "size": 24,
+      "lineHeight": 32,
+      "weight": 700
+    },
+    "caption": {
+      "size": 12,
+      "lineHeight": 18,
+      "weight": 400
+    }
+  },
+  "notes": [
+    "Illustrative values, not measured from concept image",
+    "Contrast requires verification on actual rendered backgrounds",
+    "Font family chosen per platform and product licensing"
+  ]
+}

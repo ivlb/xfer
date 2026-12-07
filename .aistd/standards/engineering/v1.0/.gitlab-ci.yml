@@ -1,0 +1,13 @@
+stages: [verify]
+verify:
+  stage: verify
+  image: golang:1.23.12-bookworm
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq make nodejs npm python3 >/dev/null
+  script:
+    - make setup
+    - make check
+    - make build
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "dev"'

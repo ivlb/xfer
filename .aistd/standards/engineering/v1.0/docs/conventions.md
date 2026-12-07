@@ -1,0 +1,11 @@
+# Engineering conventions
+- README explains quick start, supported apps, environment variables, tests, deployment and limits. Every behavior change updates relevant docs.
+- All settings use uppercase `SCREAMING_SNAKE_CASE`; `.env.example` documents public, required and default settings. Fail at startup for absent required production secrets.
+- Time: RFC 3339 UTC between services; store timezone preference separately. Correlate logs with request/trace IDs. No personal or secret data in logs.
+- `/health/live` for process, `/health/ready` for dependency readiness; protected metrics endpoint and structured JSON logs in production.
+- API: OpenAPI is published and compatibility checked before release; additive evolution within a major version, breaking changes require explicit migration and consumer notice. Generated SDK is pinned and CI verified against contract.
+- Tests: critical rules/unit tests, integration tests for DB/contracts, E2E for registration/auth/payment or applicable user journeys. No universal % gate: start 70% changed-lines target as advisory, raise based on risk; 100% for core financial/security calculations where practical.
+- Security: dependency and secret scan on PR; weekly scheduled scan; minimal permissions, non-root runtime, immutable images, TLS, scrubbed logs, no credentials in clients or repository.
+- Size budgets are initial alert thresholds: Web initial JS compressed <= 250 KB, Android arm64 APK <= 35 MB, app-store download <= 25 MB, API compressed image <= 50 MB; thresholds must be rebaselined per app, and exceptions recorded. Release-over-release >10% growth triggers review.
+- Version each deployed app separately. Record source SHA, image digest, DB migration version, environment and approval. Deploy old digest for app rollback; prefer expand-migrate-contract for schemas.
+- Docker is for server workloads and static Web hosting; mobile/miniapps go to platform distribution and reviews. H5 may share Taro build where suitable or be standalone Web.

@@ -1,0 +1,25 @@
+openapi: 3.0.3
+info:
+  title: Multi-Platform Standard API
+  version: 0.1.0
+paths:
+  /api/health/live:
+    get:
+      responses:
+        '200': {description: Process is alive}
+  /api/health/ready:
+    get:
+      responses:
+        '200': {description: Process is ready}
+  /api/hello:
+    get:
+      responses:
+        '200':
+          description: Hello response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {type: string}

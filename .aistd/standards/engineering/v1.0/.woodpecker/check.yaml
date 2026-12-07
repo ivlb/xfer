@@ -1,0 +1,12 @@
+when:
+  - event: pull_request
+  - event: push
+    branch: [main, dev]
+steps:
+  - name: verify
+    image: golang:1.23.12-bookworm
+    commands:
+      - apt-get update -qq && apt-get install -y -qq make nodejs npm python3 >/dev/null
+      - make setup
+      - make check
+      - make build
