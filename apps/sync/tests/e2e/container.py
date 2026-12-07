@@ -229,7 +229,7 @@ def verify_server_bind_compose(config):
     htpasswd.touch()
     override = WORK / "server-override.yaml"
     override.write_text('services:\n  zot:\n    image: ' + json.dumps(ZOT_IMAGE) + '\n    container_name: ' + project + '-zot\n    ports: !override ["127.0.0.1::5000"]\n    volumes: !override\n      - ' + json.dumps(str(source_config) + ':/etc/zot/config.json:ro') + '\n      - ' + json.dumps(str(source_data) + ':/var/lib/registry') + '\n      - ' + json.dumps(str(htpasswd) + ':/etc/zot/htpasswd:ro') + '\n  registry-sync:\n    image: ' + json.dumps(IMAGE) + '\n    env_file: !override\n      - ' + json.dumps(str(WORK / ".env")) + '\n    ports: !override ["127.0.0.1::8080"]\n    volumes: !override\n      - ' + json.dumps(str(server_config) + ':/etc/registry-sync/config.yaml:ro') + '\n      - ' + json.dumps(str(data) + ':/var/lib/registry-sync') + '\nnetworks:\n  default:\n    external: true\n    name: ' + PROJECT + '_default\n')
-    server = ["docker", "compose", "-p", project, "-f", str(ROOT / "deploy/compose.zot.yaml"), "-f", str(override)]
+    server = ["docker", "compose", "-p", project, "--env-file", str(WORK / ".env"), "-f", str(ROOT / "deploy/compose.zot.yaml"), "-f", str(override)]
     global BASE
     previous_base = BASE
     try:
