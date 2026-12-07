@@ -92,7 +92,13 @@ app.innerHTML = `
     <section class="relay-section section-pad reveal" id="relay">
       <div class="section-label">03 / A useful middle</div>
       <div class="relay-layout">
-        <div class="relay-copy"><h2>Your network.<br /><span>Your storage.</span></h2><p>Xfer does not become another service to operate. Configure a Kodo relay, run the command where the source is reachable, then collect the verified result where it belongs.</p><a class="arrow-link" href="#docs">Read the model <span aria-hidden="true">↗</span></a></div>
+        <div class="relay-copy"><h2>Your network.<br /><span>Your storage.</span></h2><p>Xfer does not become another service to operate. Configure a Kodo relay, run the command where the source is reachable, then collect the verified result where it belongs.</p><pre class="relay-code"><code># relay machine
+xfer init
+xfer upload ./release relay/2026-12-07/release
+
+# destination machine
+xfer init
+xfer download prefix relay/2026-12-07/release ./release</code></pre><a class="arrow-link" href="#docs">Read the model <span aria-hidden="true">↗</span></a></div>
         <div class="relay-diagram" aria-label="Source to relay to destination diagram">
           <div class="diagram-line"></div>
           <div class="diagram-node node-source"><span>01</span><strong>Source</strong><small>reachable here</small></div>
@@ -114,8 +120,10 @@ app.innerHTML = `
 
     <section class="sync-section section-pad reveal" id="sync">
       <div class="section-label">04 / Xfer Sync</div>
-      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="https://github.com/ivlb/xfer/blob/main/README.md#xfer-synchub-收镜像后分发">Read the deployment notes <span aria-hidden="true">↗</span></a></div><pre class="sync-code"><code>REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1
-docker compose up -d</code></pre></div>
+      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#sync">Read the deployment notes <span aria-hidden="true">↗</span></a></div><div><pre class="sync-code"><code>REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8
+docker compose up -d
+curl http://127.0.0.1:8080/health/live
+curl http://127.0.0.1:8080/health/ready</code></pre><p class="sync-note">Configure the Hub webhook at <code>/v1/events/zot/hub</code>; expose it through your HTTPS proxy so the Hub can reach it. Keep credentials in <code>.env</code> and route <code>public/**</code> tags to your mirror target.</p></div></div>
     </section>
 
     <section class="docs-section section-pad reveal" id="docs">
