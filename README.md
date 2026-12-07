@@ -175,7 +175,10 @@ SOURCES:
     USERNAME_ENV: HUB_USERNAME
     PASSWORD_ENV: HUB_PASSWORD
     WEBHOOK_TOKEN_ENV: HUB_TOKEN
-    PROVIDERS: [{TYPE: zot}]
+    PROVIDERS:
+      - TYPE: zot
+        EVENT_SOURCE: https://hub.example.com
+        EVENT_TYPE_PREFIX: zotregistry
 TARGETS:
   - ID: mirror
     REGISTRY: registry.example.com
@@ -196,6 +199,7 @@ POLICIES:
 services:
   sync:
     image: ${REGISTRY_SYNC_IMAGE:?Set REGISTRY_SYNC_IMAGE}
+    user: "65532:65532"
     env_file: .env
     environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
     volumes:
@@ -207,7 +211,8 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     command: [serve]
-volumes: {queue: {}}
+volumes:
+  queue: {} # named volume; the image runs as UID 65532
 ```
 
-`.env` 至少设置 `REGISTRY_SYNC_IMAGE`、`METRICS_TOKEN`、`ADMIN_TOKEN`、`HUB_TOKEN`、Hub 和目标仓库的用户名密码。用固定 tag（例如 `hub.example.com/public/registry-sync:1.3.1`）并在部署前核对 digest；`docker compose up -d` 后检查 `docker compose ps` 和 `curl http://127.0.0.1:8080/health`。Webhook 路由、tag 过滤和目标前缀必须与实际 Hub/Registry 的事件格式一致；本仓库不复制私有配置，也不宣称已替你完成云端推送或通知验收。
+`.env` 至少设置 `REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8`、`METRICS_TOKEN`、`ADMIN_TOKEN`、`HUB_TOKEN`、`HUB_USERNAME`、`HUB_PASSWORD`、`MIRROR_USERNAME` 和 `MIRROR_PASSWORD`。容器绑定 `127.0.0.1:8080` 时仅本机可访问；Webhook 必须通过反向代理或同机网络暴露到 Hub 可达的 HTTPS 路径，并转发到 `/v1/events/zot/hub`。用固定 digest 部署；`docker compose up -d` 后检查 `docker compose ps`、`curl http://127.0.0.1:8080/health/live` 和 `curl http://127.0.0.1:8080/health/ready`。Webhook 路由、tag 过滤和目标前缀必须与实际 Hub/Registry 的事件格式一致；本仓库不复制私有配置，也不宣称已替你完成云端推送或通知验收。

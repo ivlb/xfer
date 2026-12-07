@@ -114,7 +114,7 @@ app.innerHTML = `
 
     <section class="sync-section section-pad reveal" id="sync">
       <div class="section-label">04 / Xfer Sync</div>
-      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#docs">Read the deployment notes <span aria-hidden="true">↗</span></a></div><pre class="sync-code"><code>REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1
+      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="https://github.com/ivlb/xfer/blob/main/README.md#xfer-synchub-收镜像后分发">Read the deployment notes <span aria-hidden="true">↗</span></a></div><pre class="sync-code"><code>REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1
 docker compose up -d</code></pre></div>
     </section>
 
