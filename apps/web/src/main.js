@@ -36,7 +36,7 @@ app.innerHTML = `
         <h1 id="hero-title">Move what<br /><em>matters.</em></h1>
         <p class="hero-lede">Xfer moves files, directories, and Docker images across networks using storage you control.</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="#install">Start with Xfer <span aria-hidden="true">↗</span></a>
+          <a class="button button-primary" href="#install">Install from source <span aria-hidden="true">↗</span></a>
           <a class="button button-quiet" href="#workflows">See the workflows <span aria-hidden="true">↓</span></a>
         </div>
       </div>
@@ -113,7 +113,7 @@ xfer download prefix relay/2026-12-07/release ./release</code></pre><a class="ar
         <div class="section-label">04 / Get started</div>
         <div class="install-layout">
           <div><h2>Start local.<br /><span>Stay in control.</span></h2><p>Build the CLI, choose your relay, and keep your credentials where they already live.</p></div>
-          <div class="install-code"><div class="code-line"><span>$</span> curl -fsSL https://xfer.vlb.cn/install.sh | sh</div><div class="code-line"><span>$</span> xfer init</div><div class="code-line code-comment"># then choose your Kodo config</div><button class="copy-button light" type="button" data-copy="curl -fsSL https://xfer.vlb.cn/install.sh | sh && xfer init" aria-label="Copy install commands">Copy commands</button></div>
+          <div class="install-code"><div class="code-line"><span>$</span> git clone https://github.com/helibin/xfer.git</div><div class="code-line"><span>$</span> cd xfer &amp;&amp; make install</div><div class="code-line"><span>$</span> export PATH="$HOME/.local/bin:$PATH"</div><div class="code-line"><span>$</span> xfer init</div><div class="code-line code-comment"># choose Kodo, then configure your relay</div><button class="copy-button light" type="button" data-copy="git clone https://github.com/helibin/xfer.git && cd xfer && make install && export PATH="$HOME/.local/bin:$PATH" && xfer init" aria-label="Copy source install commands">Copy commands</button></div>
         </div>
       </div>
     </section>
@@ -136,7 +136,8 @@ Save the block above as .env (one assignment per line). Save the next block as c
 CONFIG_VERSION: 1
 HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN, MAX_BODY_BYTES: 1048576}
 STORAGE: {PATH: /var/lib/registry-sync/queue.db}
-WORKERS: {SYNC: 2, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3}
+WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
+RECONCILE: {ENABLED: false, INTERVAL: 10m}
 SOURCES:
   - ID: hub
     REGISTRY: hub.example.com
