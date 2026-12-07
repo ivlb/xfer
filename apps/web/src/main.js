@@ -66,6 +66,10 @@ app.innerHTML = `
         <div class="section-label">02 / Workflows</div>
         <h2>Three commands.<br /><span>One clear path.</span></h2>
       </div>
+      <div class="product-entries" aria-label="Xfer products">
+        <a class="product-entry" href="#sync"><span class="product-kicker">Xfer Sync</span><strong>Hub in, mirrors out.</strong><span>Receive OCI events at a self-hosted hub and distribute matching tags to third-party registries.</span><b aria-hidden="true">↗</b></a>
+        <a class="product-entry" href="#relay"><span class="product-kicker">Xfer Relay</span><strong>Across the awkward network.</strong><span>Upload from a reachable machine to Kodo, then download and verify on the other side.</span><b aria-hidden="true">↗</b></a>
+      </div>
       <div class="workflow-list">
         <article class="workflow-row reveal">
           <div class="workflow-number">01</div>
@@ -85,7 +89,7 @@ app.innerHTML = `
       </div>
     </section>
 
-    <section class="relay-section section-pad reveal">
+    <section class="relay-section section-pad reveal" id="relay">
       <div class="section-label">03 / A useful middle</div>
       <div class="relay-layout">
         <div class="relay-copy"><h2>Your network.<br /><span>Your storage.</span></h2><p>Xfer does not become another service to operate. Configure a Kodo relay, run the command where the source is reachable, then collect the verified result where it belongs.</p><a class="arrow-link" href="#docs">Read the model <span aria-hidden="true">↗</span></a></div>
@@ -108,8 +112,14 @@ app.innerHTML = `
       </div>
     </section>
 
+    <section class="sync-section section-pad reveal" id="sync">
+      <div class="section-label">04 / Xfer Sync</div>
+      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#docs">Read the deployment notes <span aria-hidden="true">↗</span></a></div><pre class="sync-code"><code>REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1
+docker compose up -d</code></pre></div>
+    </section>
+
     <section class="docs-section section-pad reveal" id="docs">
-      <div class="docs-copy"><div class="section-label">05 / Read next</div><h2>Useful docs,<br /><span>no ceremony.</span></h2></div>
+      <div class="docs-copy"><div class="section-label">06 / Read next</div><h2>Useful docs,<br /><span>no ceremony.</span></h2></div>
       <div class="docs-links"><a href="${repository}/blob/main/README.md" target="_blank" rel="noreferrer"><span>Quick start</span><small>Install, configure, and run your first transfer</small><b>↗</b></a><a href="${repository}/blob/main/docs/development.md" target="_blank" rel="noreferrer"><span>Development</span><small>Monorepo layout, Make targets, and checks</small><b>↗</b></a><a href="${repository}/blob/main/docs/xfer-kodo-test.md" target="_blank" rel="noreferrer"><span>Kodo acceptance</span><small>Run the two-machine relay test safely</small><b>↗</b></a></div>
     </section>
   </main>

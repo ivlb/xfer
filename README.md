@@ -133,3 +133,81 @@ make check
 ```
 
 `make check` 检查 Go 格式、Bash 语法、`go vet` 和测试，不访问真实七牛或 Harbor。应用代码与测试放在 `apps/xfer/`，根目录统一管理构建和 Go 依赖；这是当前单 Go module 的应用目录布局。目录约定、更多命令和真实环境验收步骤见[开发指南](docs/development.md)。
+
+## Xfer Relay：中转机与本机
+
+Relay 用一台能访问源文件的中转机把制品放进七牛 Kodo，再由目标本机取回。两端使用同一个隔离 bucket 和前缀；AK/SK 只写入各自的 `xfer init` 配置，不放进命令、仓库或 Compose 文件。
+
+中转机：
+
+```bash
+xfer init                 # 选择七牛 Kodo，填入中转机凭证和 relay 前缀
+xfer upload ./release relay/2026-12-07/release
+```
+
+目标本机：
+
+```bash
+xfer init                 # 选择同一 bucket，使用只读凭证和同一前缀
+xfer download prefix relay/2026-12-07/release ./release
+```
+
+先在隔离前缀用小文件验证 `sha256` 和目录内容，再清理这次测试创建的对象。`doctor` 只检查本地配置，不代表真实 Kodo 权限或网络已验证。
+
+## Xfer Sync：Hub 收镜像后分发
+
+Sync 是可选的第三方 Registry Sync 服务：Hub 收到 OCI 镜像事件后，按路由把匹配的 tag 分发到配置的目标仓库。下面是自包含的最小 Compose 形状，沿用 Registry Sync 1.3.1 的 `serve`、`/etc/registry-sync/config.yaml` 和持久化队列约定；请把镜像地址替换成你实际获得并核验过的 1.3.1 镜像引用，所有密钥只放在本地 `.env`。
+
+`config.yaml`：
+
+```yaml
+CONFIG_VERSION: 1
+HTTP:
+  LISTEN: ":8080"
+  METRICS_TOKEN_ENV: METRICS_TOKEN
+  ADMIN_TOKEN_ENV: ADMIN_TOKEN
+STORAGE:
+  PATH: /var/lib/registry-sync/queue.db
+WORKERS: {SYNC: 2, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3}
+SOURCES:
+  - ID: hub
+    REGISTRY: hub.example.com
+    USERNAME_ENV: HUB_USERNAME
+    PASSWORD_ENV: HUB_PASSWORD
+    WEBHOOK_TOKEN_ENV: HUB_TOKEN
+    PROVIDERS: [{TYPE: zot}]
+TARGETS:
+  - ID: mirror
+    REGISTRY: registry.example.com
+    USERNAME_ENV: MIRROR_USERNAME
+    PASSWORD_ENV: MIRROR_PASSWORD
+POLICIES:
+  - ID: public-images
+    ENABLED: true
+    SOURCE: hub
+    REPOSITORIES: ["public/**"]
+    TAGS_INCLUDE: ["*"]
+    DESTINATIONS: [{TARGET: mirror, STRIP_PREFIX: "public/", PREFIX: "public/"}]
+```
+
+`compose.yaml`：
+
+```yaml
+services:
+  sync:
+    image: ${REGISTRY_SYNC_IMAGE:?Set REGISTRY_SYNC_IMAGE}
+    env_file: .env
+    environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
+    volumes:
+      - ./config.yaml:/etc/registry-sync/config.yaml:ro
+      - queue:/var/lib/registry-sync
+    ports: ["127.0.0.1:8080:8080"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [serve]
+volumes: {queue: {}}
+```
+
+`.env` 至少设置 `REGISTRY_SYNC_IMAGE`、`METRICS_TOKEN`、`ADMIN_TOKEN`、`HUB_TOKEN`、Hub 和目标仓库的用户名密码。用固定 tag（例如 `hub.example.com/public/registry-sync:1.3.1`）并在部署前核对 digest；`docker compose up -d` 后检查 `docker compose ps` 和 `curl http://127.0.0.1:8080/health`。Webhook 路由、tag 过滤和目标前缀必须与实际 Hub/Registry 的事件格式一致；本仓库不复制私有配置，也不宣称已替你完成云端推送或通知验收。
