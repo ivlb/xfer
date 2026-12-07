@@ -3,9 +3,11 @@
 ## 仓库结构
 
 ```text
-apps/xfer/
+apps/relay/
   main.go              CLI 入口
   internal/            CLI、传输、Provider、任务状态、嵌入的 Shell 工作流及测试
+apps/sync/             独立 registry-sync Go module、Dockerfile、契约、部署与测试
+apps/web/              Xfer 官网、安装器和 CLI 发布包脚本
 docs/                  使用、开发与验收文档
 openspec/              变更提案与任务记录
 Makefile               仓库级开发入口
@@ -14,7 +16,7 @@ go.mod / go.sum        Go 模块及依赖锁定
 dist/                  本地构建产物，不纳入 Git
 ```
 
-应用各自放在 `apps/<name>/`；应用私有代码放在各自的 `internal/`，测试跟随实现。目前只有一个应用，使用根 Go 模块，不拆分模块或建立空的共享包。这里的 monorepo 指仓库级目录布局，不代表多 Go module；当前只有 `apps/xfer`。新应用需要时再添加 Make 目标。历史技术设计和 OpenSpec 按形成时的目录记录，当前构建路径以本页和 Makefile 为准。
+应用各自放在 `apps/<name>/`，测试跟随实现。Relay 使用根 Go 模块；Sync 保留自己的 `apps/sync/go.mod`（模块名 registry-sync），根 `go test ./...` 不包含 Sync，必须另跑 `make sync-check sync-test-race sync-build`。三者独立版本与发布入口，互不导入应用源码。历史技术设计和 OpenSpec 按形成时的目录记录，当前构建路径以本页和 Makefile 为准。Sync 的容器、契约、通知与发布说明见 [Sync 开发入口](../apps/sync/README.md)。
 
 ## 开发命令
 
@@ -34,7 +36,7 @@ dist/                  本地构建产物，不纳入 Git
 
 安装包需先在仓库根执行 `make web-release VERSION=0.1.0-preview.1`。默认只打包当前平台；产物及 SHA-256 放在 `dist/releases/<version>/` 与 `dist/releases/latest/`。`make web-build` 会把这些文件复制进 `apps/web/dist/releases/`。在 `make web-preview` 下可用本地安装命令验收。正式发布或后续更新官网前，须备齐并保留此前已发布的制品目录：Workers 静态部署以本次构建产物为准，不会保留缺失的包。
 
-不使用 Make 时：从仓库根运行 `go build -o ./dist/xfer ./apps/xfer`（先创建 `dist/`）、`go test ./...` 或 `bash install.sh`。
+不使用 Make 时：从仓库根运行 `go build -o ./dist/xfer ./apps/relay`（先创建 `dist/`）、`go test ./...` 或 `bash install.sh`。
 
 官网安装脚本由 `make web-build` 生成到 `apps/web/dist/install.sh`。本地默认使用 `http://localhost:4173/releases`；正式构建显式设置：
 

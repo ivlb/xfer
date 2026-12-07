@@ -16,7 +16,7 @@ dev:
 	npm run dev
 
 build:
-	npm run build
+	npm run build -- --emptyOutDir false
 	XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}" sh scripts/render-install.sh
 	@if [ -d ../../dist/releases/latest ]; then cp -R ../../dist/releases dist/; fi
 

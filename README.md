@@ -132,7 +132,7 @@ make build
 make check
 ```
 
-`make check` 检查 Go 格式、Bash 语法、`go vet` 和测试，不访问真实七牛或 Harbor。应用代码与测试放在 `apps/xfer/`，根目录统一管理构建和 Go 依赖；这是当前单 Go module 的应用目录布局。目录约定、更多命令和真实环境验收步骤见[开发指南](docs/development.md)。
+`make check` 检查 Go 格式、Bash 语法、`go vet` 和测试，不访问真实七牛或 Harbor。应用代码与测试放在 `apps/relay/`，根目录统一管理构建和 Go 依赖；Relay 使用根 Go module，Sync 保留独立模块。目录约定、更多命令和真实环境验收步骤见[开发指南](docs/development.md)。
 
 ## Xfer Relay：中转机与本机
 
@@ -165,64 +165,16 @@ xfer download prefix relay/2026-12-07/release ./release
 
 ## Xfer Sync：Hub 收镜像后分发
 
-Sync 是可选的第三方 Registry Sync 服务：Hub 收到 OCI 镜像事件后，按路由把匹配的 tag 分发到配置的目标仓库。下面是自包含的最小 Compose 形状，沿用 Registry Sync 1.3.1 的 `serve`、`/etc/registry-sync/config.yaml` 和持久化队列约定；请把镜像地址替换成你实际获得并核验过的 1.3.1 镜像引用，所有密钥只放在本地 `.env`。
+Sync 已迁入本仓 [apps/sync](apps/sync/README.md)，Go 模块直接放在该目录。Relay CLI 位于 apps/relay，官网位于 apps/web；总品牌为 Xfer，三个产物保留独立构建和版本身份。
 
-`config.yaml`：
-
-```yaml
-CONFIG_VERSION: 1
-HTTP:
-  LISTEN: ":8080"
-  METRICS_TOKEN_ENV: METRICS_TOKEN
-  ADMIN_TOKEN_ENV: ADMIN_TOKEN
-  MAX_BODY_BYTES: 1048576
-STORAGE:
-  PATH: /var/lib/registry-sync/queue.db
-WORKERS: {SYNC: 2, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3}
-SOURCES:
-  - ID: hub
-    REGISTRY: hub.example.com
-    USERNAME_ENV: HUB_USERNAME
-    PASSWORD_ENV: HUB_PASSWORD
-    WEBHOOK_TOKEN_ENV: HUB_TOKEN
-    PROVIDERS:
-      - TYPE: zot
-        EVENT_SOURCE: https://hub.example.com
-        EVENT_TYPE_PREFIX: zotregistry
-TARGETS:
-  - ID: mirror
-    REGISTRY: registry.example.com
-    USERNAME_ENV: MIRROR_USERNAME
-    PASSWORD_ENV: MIRROR_PASSWORD
-POLICIES:
-  - ID: public-images
-    ENABLED: true
-    SOURCE: hub
-    REPOSITORIES: ["public/**"]
-    TAGS_INCLUDE: ["*"]
-    DESTINATIONS: [{TARGET: mirror, STRIP_PREFIX: "public/", PREFIX: "public/"}]
+```sh
+make check build                         # Relay CLI 与安装生命周期
+make web-build                           # 官网 -> apps/web/dist
+make sync-setup sync-check sync-test-race sync-build
+make sync-image LOCAL_IMAGE=registry-sync:1.3.1-xfer-local
+REGISTRY_SYNC_TEST_IMAGE=registry-sync:1.3.1-xfer-local make sync-test-container sync-test-notification
 ```
 
-`compose.yaml`：
+Sync 沿用 registry-sync 模块名、二进制、1.3.1 VERSION/CHANGELOG、serve/healthcheck、通知模板与持久队列契约。Docker 构建上下文是 apps/sync，运行配置和脱敏示例见 [Sync 部署指南](apps/sync/docs/deployment.md)。根 make check 只检查 Relay；Sync 使用独立 make sync-check。现有官网包由 make web-release VERSION=... 打包 xfer；Sync 镜像人工发布入口是 make sync-release-image，CI 只跑验证，不自动发布和部署。
 
-```yaml
-services:
-  sync:
-    image: ${REGISTRY_SYNC_IMAGE:?Set REGISTRY_SYNC_IMAGE}
-    user: "65532:65532"
-    env_file: .env
-    environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
-    volumes:
-      - ./config.yaml:/etc/registry-sync/config.yaml:ro
-      - queue:/var/lib/registry-sync
-    ports: ["127.0.0.1:8080:8080"]
-    read_only: true
-    tmpfs: ["/tmp:mode=1777,size=32m"]
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    command: [serve]
-volumes:
-  queue: {} # named volume; the image runs as UID 65532
-```
-
-`.env` 至少设置 `REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8`、`METRICS_TOKEN`、`ADMIN_TOKEN`、`HUB_TOKEN`、`HUB_USERNAME`、`HUB_PASSWORD`、`MIRROR_USERNAME` 和 `MIRROR_PASSWORD`。容器绑定 `127.0.0.1:8080` 时仅本机可访问；Webhook 必须通过反向代理或同机网络暴露到 Hub 可达的 HTTPS 路径，并转发到 `/v1/events/zot/hub`。用固定 digest 部署；`docker compose up -d` 后检查 `docker compose ps`、`curl http://127.0.0.1:8080/health/live` 和 `curl http://127.0.0.1:8080/health/ready`。Webhook 路由、tag 过滤和目标前缀必须与实际 Hub/Registry 的事件格式一致；本仓库不复制私有配置，也不宣称已替你完成云端推送或通知验收。
+[迁入清单](docs/sync-import-manifest.json) 记录固定源提交、逐文件纳入和排除；[来源与授权](apps/sync/SOURCE.md) 明确源提交缺少项目许可，不能据此公开或再分发。旧 AISTD 快照与源仓发布/运行证据没有复制，根 AISTD 锁保持原样。云 Registry、真实 Kodo、群机器人和生产环境需要分别验收。

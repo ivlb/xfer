@@ -10,6 +10,7 @@
 - Existing Vite site, install script, release archive and `dist/` preview are retained; the visual standard is used as a review reference while the Xfer visual language remains its approved green terminal design.
 - Public Sync and Relay documentation keeps secrets in environment/config references, uses fixed image tags, and describes runtime checks and verification boundaries.
 - `.aistd/standards.lock.json` and the complete pinned source snapshots are committed for reproducible review.
+- Xfer now contains `apps/relay` (root Go module and existing xfer CLI), `apps/sync` (independent registry-sync module and OCI image) and `apps/web` (website/CLI package entry). Each app has explicit Make/CI verification; Sync's source snapshot and its AISTD lock were not overlaid on the root standard.
 
 ## Exceptions and follow-up
 

@@ -18,7 +18,7 @@ printf 'keep\n' > "$XFER_HOME/workflow.json"
 pack() {
   dir="$tmp/releases/$1"
   mkdir -p "$dir"
-  CGO_ENABLED=0 "$go" build -ldflags "-X github.com/qiniu-kit/xfer/apps/xfer/internal/cli.Version=$2" -o "$tmp/build/xfer" ./apps/xfer
+  CGO_ENABLED=0 "$go" build -ldflags "-X github.com/qiniu-kit/xfer/apps/relay/internal/cli.Version=$2" -o "$tmp/build/xfer" ./apps/relay
   tar -czf "$dir/$archive" -C "$tmp/build" xfer
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum "$dir/$archive" > "$dir/$archive.sha256"

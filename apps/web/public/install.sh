@@ -14,7 +14,7 @@ fail() {
 is_xfer() {
   # Match Go's embedded main package path without running an existing executable.
   [ -f "$1" ] && [ -x "$1" ] && [ ! -L "$1" ] &&
-    LC_ALL=C grep -aEq 'path[[:blank:]]+github\.com/qiniu-kit/xfer/(apps/xfer|cmd/xfer)$' "$1"
+    LC_ALL=C grep -aEq 'path[[:blank:]]+github\.com/qiniu-kit/xfer/(apps/relay|apps/xfer|cmd/xfer)$' "$1"
 }
 
 destination="$INSTALL_DIR/xfer"
@@ -37,7 +37,7 @@ case "${1:-}" in
     fi
     exit 0 ;;
   --from-source)
-    [ "$#" -eq 2 ] && [ -d "$2/apps/xfer" ] || fail "use the repository install.sh for source builds"
+    [ "$#" -eq 2 ] && [ -d "$2/apps/relay" ] || fail "use the repository install.sh for source builds"
     source_dir="$2" ;;
   --help|-h)
     printf 'Usage: install.sh [--uninstall]\nXFER_INSTALL_DIR sets the bin directory; XFER_VERSION selects a release.\n'
@@ -94,7 +94,7 @@ INSTALL_DIR="$(cd "$INSTALL_DIR" && pwd -P)"
 destination="$INSTALL_DIR/xfer"
 staged="$(mktemp "$INSTALL_DIR/.xfer-install.XXXXXX")"
 if [ -n "$source_dir" ]; then
-  (cd "$source_dir" && "${GO:-go}" build -o "$staged" ./apps/xfer) || fail "source build failed"
+  (cd "$source_dir" && "${GO:-go}" build -o "$staged" ./apps/relay) || fail "source build failed"
 else
   tar -xOzf "$tmp/$archive" xfer > "$staged" || fail "release archive does not contain xfer"
 fi

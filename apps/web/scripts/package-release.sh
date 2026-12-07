@@ -18,7 +18,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' 0
 trap 'exit 1' HUP INT TERM
 archive="xfer-$os-$arch.tar.gz"
-CGO_ENABLED=0 "$go" build -trimpath -ldflags "-X github.com/qiniu-kit/xfer/apps/xfer/internal/cli.Version=$version" -o "$tmp/xfer" ./apps/xfer
+CGO_ENABLED=0 "$go" build -trimpath -ldflags "-X github.com/qiniu-kit/xfer/apps/relay/internal/cli.Version=$version" -o "$tmp/xfer" ./apps/relay
 tar -czf "$tmp/$archive" -C "$tmp" xfer
 (
   cd "$tmp"

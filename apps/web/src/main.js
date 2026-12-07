@@ -120,8 +120,11 @@ xfer download prefix relay/2026-12-07/release ./release</code></pre><a class="ar
 
     <section class="sync-section section-pad reveal" id="sync">
       <div class="section-label">04 / Xfer Sync</div>
-      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Run the existing Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#sync-guide">Read the deployment notes <span aria-hidden="true">↗</span></a></div><div id="sync-guide"><pre class="sync-code"><code># .env
-REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8
+      <div class="sync-layout"><div><h2>One hub.<br /><span>Every mirror.</span></h2><p>Build Xfer Sync from apps/sync and run its Registry Sync container beside your registry. A matching OCI tag event is accepted once, then routed to the configured targets.</p><a class="arrow-link" href="#sync-guide">Read the deployment notes <span aria-hidden="true">↗</span></a></div><div id="sync-guide"><pre class="sync-code"><code># build locally from the repository root
+make sync-image
+
+# .env
+REGISTRY_SYNC_IMAGE=registry-sync:1.3.1-xfer-local
 METRICS_TOKEN=metrics-example
 ADMIN_TOKEN=admin-example
 HUB_TOKEN=webhook-example
