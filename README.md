@@ -44,6 +44,23 @@ xfer init
 
 选择 SSH/SFTP 时填写服务器 `host:port`、用户、已存在的远端绝对目录、可选私钥路径和 `known_hosts`。Xfer 只使用 SSH agent/密钥认证和 SFTP 子系统，先验证主机身份与目录，再追加 profile；不执行远程命令、不覆盖已有 profile、不保存密码。对象写入配置目录下的受限子目录并以摘要校验后原子发布。
 
+先由服务器管理员准备专用目录（例如 `/srv/xfer-relay`）、SFTP 子系统和授权公钥，并通过可信渠道核对 SSH 主机指纹，写入两端各自的 `known_hosts`。不能把未核对的 `ssh-keyscan` 输出直接视为可信。向导填写实际 `host:port`，不读取 `~/.ssh/config` 的别名或跳板配置；加密私钥先由用户通过 `ssh-add` 加入现有 agent。
+
+中转机和下载机各运行一次 `xfer init`，选择 SSH/SFTP、填同一服务器和目录。新增 profile 会成为 `put/get` 的默认 profile；原有 `workflow.json` 七牛配置和 YAML 中其他 profile/storage 保留。文件示例：
+
+```sh
+# 中转机：在本机创建并上传文件，记下打印的 SHA256
+printf 'hello xfer\n' > hello.txt
+xfer put ./hello.txt --key first-use/hello.txt --json
+
+# 下载机：完成自己的 xfer init 后执行
+xfer get first-use/hello.txt -o ./received-hello.txt --json
+shasum -a 256 ./received-hello.txt
+cat ./received-hello.txt
+```
+
+成功标志是两端 `digest` 与本地 SHA256 一致、内容为 `hello xfer`。同 key 同内容重复上传可成功；同 key 不同内容返回 `CONFLICT`，换新 key 即可，SFTP 不提供远端覆盖、删除或 task resume。握手/传输最多容忍 30 秒网络无进展；SIGINT 取消返回 130，失败或中断后可重跑原 `put/get`。发布前的暂存目录不作为对象可见，断连后可能残留权限 0700 的 `.part-*`，由服务器管理员确认没有活动上传后清理。
+
 配置按当前用户保存，换目录也能用，不需要项目 `.env`。AK/SK 存在权限为 `0600` 的本地明文 `workflow.json` 中，请勿分享。默认位置是 macOS 的 `~/Library/Application Support/xfer/` 或 Linux 的 `~/.config/xfer/`（支持 `XDG_CONFIG_HOME`），也可用绝对路径 `XFER_HOME` 隔离。旧版使用 `.env` 的用户升级后需重新初始化一次；旧文件不会被自动导入或删除。`put/get` 使用独立的 `config.yaml`。
 
 ## 第三步：传一个小文件
@@ -136,6 +153,8 @@ make check
 ```
 
 `make check` 检查 Go 格式、Bash 语法、`go vet` 和测试，不访问真实七牛或 Harbor。应用代码与测试放在 `apps/relay/`，根目录统一管理构建和 Go 依赖；Relay 使用根 Go module，Sync 保留独立模块。目录约定、更多命令和真实环境验收步骤见[开发指南](docs/development.md)。
+
+隔离 SSH/SFTP、当前候选 curl 安装和自动 qshell 准备的实际命令、退出码与边界见[首用候选整体验收](docs/first-use-acceptance.md)。可运行 `python3 apps/relay/scripts/test-first-use.py` 复验本地链路；仅在明确指定已有 HTTP 代理时，`--proxy http://127.0.0.1:端口` 才额外执行官方 qshell 下载及冷初始化，不创建或修改代理凭据。
 
 ## Xfer Relay：中转机与本机
 

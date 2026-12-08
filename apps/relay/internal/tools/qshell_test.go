@@ -6,13 +6,15 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
 )
 
 func TestEnsureQshellVerifiesAndInstallsAtomically(t *testing.T) {
@@ -45,6 +47,44 @@ func TestEnsureQshellVerifiesAndInstallsAtomically(t *testing.T) {
 	}
 	if info, err := os.Stat(filepath.Join(root, "tools", "qshell-2.22.1-darwin-amd64", "qshell")); err != nil || info.Mode().Perm() != 0700 {
 		t.Fatalf("permissions: %v", err)
+	}
+}
+
+func TestEnsureQshellCanceledBodyKeepsOldBinaryAndRetries(t *testing.T) {
+	started := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("partial"))
+		w.(http.Flusher).Flush()
+		close(started)
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	root := t.TempDir()
+	dir := filepath.Join(root, "tools", "qshell-2.22.1-darwin-amd64")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(dir, "qshell")
+	if err := os.WriteFile(old, []byte("old binary"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { <-started; cancel() }()
+	_, err := ensureQshell(ctx, root, "darwin-amd64", server.URL, "expected", server.Client())
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled download returned %v", err)
+	}
+	if got, _ := os.ReadFile(old); string(got) != "old binary" {
+		t.Fatalf("old binary changed: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "qshell.tar.gz")); !os.IsNotExist(err) {
+		t.Fatal("partial archive cached")
+	}
+	// A retry reaches the server again rather than trusting an incomplete download.
+	retry := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("different")) }))
+	defer retry.Close()
+	if _, err := ensureQshell(context.Background(), root, "darwin-amd64", retry.URL, "expected", retry.Client()); domain.Code(err) != domain.ChecksumMismatch {
+		t.Fatalf("retry error: %v", err)
 	}
 }
 

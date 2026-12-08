@@ -31,6 +31,22 @@ type Store struct {
 	stop   func() bool
 }
 
+// Bound inactivity, not the total time needed for a large transfer.
+type idleConn struct {
+	net.Conn
+	timeout time.Duration
+}
+
+func (c *idleConn) Read(p []byte) (int, error) {
+	c.SetReadDeadline(time.Now().Add(c.timeout))
+	return c.Conn.Read(p)
+}
+
+func (c *idleConn) Write(p []byte) (int, error) {
+	c.SetWriteDeadline(time.Now().Add(c.timeout))
+	return c.Conn.Write(p)
+}
+
 func Open(ctx context.Context, cfg config.Storage) (*Store, error) {
 	if cfg.Type != "sftp" || !config.ValidStorage(cfg) {
 		return nil, domain.E(domain.InvalidConfig, "无效 SSH/SFTP 配置")
@@ -39,11 +55,13 @@ func Open(ctx context.Context, cfg config.Storage) (*Store, error) {
 	if err != nil {
 		return nil, domain.E(domain.InvalidConfig, "无法读取 known_hosts；请先独立核对服务器指纹并建立可信记录")
 	}
-	var auth []ssh.AuthMethod
+	var signers []ssh.Signer
 	if socket := os.Getenv("SSH_AUTH_SOCK"); socket != "" {
 		if c, err := net.DialTimeout("unix", socket, 3*time.Second); err == nil {
 			defer c.Close()
-			auth = append(auth, ssh.PublicKeysCallback(agent.NewClient(c).Signers))
+			if available, err := agent.NewClient(c).Signers(); err == nil {
+				signers = append(signers, available...)
+			}
 		}
 	}
 	keys := []string{cfg.IdentityFile}
@@ -57,16 +75,20 @@ func Open(ctx context.Context, cfg config.Storage) (*Store, error) {
 			continue
 		}
 		if signer, err := ssh.ParsePrivateKey(b); err == nil {
-			auth = append(auth, ssh.PublicKeys(signer))
+			signers = append(signers, signer)
 		}
 	}
-	if len(auth) == 0 {
+	if len(signers) == 0 {
 		return nil, domain.E(domain.AuthFailed, "无可用 SSH 密钥；加密密钥请先加入 ssh-agent")
 	}
-	c, err := (&net.Dialer{Timeout: 15 * time.Second}).DialContext(ctx, "tcp", cfg.Address)
+	raw, err := (&net.Dialer{Timeout: 15 * time.Second}).DialContext(ctx, "tcp", cfg.Address)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, domain.E(domain.Internal, "SSH 连接失败；检查地址和网络")
 	}
+	c := &idleConn{Conn: raw, timeout: 30 * time.Second}
 	stop := context.AfterFunc(ctx, func() { c.Close() })
 	failed := true
 	defer func() {
@@ -75,16 +97,21 @@ func Open(ctx context.Context, cfg config.Storage) (*Store, error) {
 			c.Close()
 		}
 	}()
-	c.SetDeadline(time.Now().Add(30 * time.Second))
-	cc, chans, reqs, err := ssh.NewClientConn(c, cfg.Address, &ssh.ClientConfig{User: cfg.User, Auth: auth, HostKeyCallback: verify})
+	// SSH tries each authentication method once; combine agent and file keys.
+	cc, chans, reqs, err := ssh.NewClientConn(c, cfg.Address, &ssh.ClientConfig{User: cfg.User, Auth: []ssh.AuthMethod{ssh.PublicKeys(signers...)}, HostKeyCallback: verify})
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, domain.E(domain.AuthFailed, "SSH 主机身份或密钥验证失败；请核对 known_hosts 和授权密钥")
 	}
 	client, err := files.NewClient(ssh.NewClient(cc, chans, reqs))
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, domain.E(domain.UnsupportedCapability, "服务器未提供 SFTP 子系统")
 	}
-	c.SetDeadline(time.Time{})
 	s := &Store{client: client, conn: c, root: path.Clean(cfg.Root), stop: stop}
 	if err := s.safe(s.root, true); err != nil {
 		client.Close()
@@ -102,7 +129,6 @@ func (s *Store) object(key string) string {
 
 // Reject symlinks and require the server's canonical path to stay under the configured root.
 func (s *Store) safe(p string, directory bool) error {
-	s.conn.SetDeadline(time.Now().Add(30 * time.Second))
 	info, err := s.client.Lstat(p)
 	if errors.Is(err, os.ErrNotExist) {
 		return domain.E(domain.NotFound, "SFTP 对象或目录不存在")
@@ -161,7 +187,12 @@ func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, domain.Obje
 	return f, info, nil
 }
 
-func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manifest, opts domain.PutOptions) (domain.ObjectInfo, error) {
+func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manifest, opts domain.PutOptions) (info domain.ObjectInfo, err error) {
+	defer func() {
+		if err != nil && ctx.Err() != nil {
+			err = ctx.Err()
+		}
+	}()
 	if err := domain.ValidKey(key); err != nil {
 		return domain.ObjectInfo{}, err
 	}
@@ -200,6 +231,7 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
 		return domain.ObjectInfo{}, domain.E(domain.Internal, "无法创建 SFTP 暂存目录")
 	}
 	defer func() {
+		// shortcut: a lost connection can leave private .part directories; an admin cleans them after confirming no upload is active.
 		s.client.Remove(path.Join(tmp, "payload"))
 		s.client.Remove(path.Join(tmp, "manifest.json"))
 		s.client.RemoveDirectory(tmp)
@@ -215,6 +247,9 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
 	n, copyErr := io.Copy(io.MultiWriter(f, h), r)
 	closeErr := f.Close()
 	if copyErr != nil || closeErr != nil {
+		if ctx.Err() != nil {
+			return domain.ObjectInfo{}, ctx.Err()
+		}
 		return domain.ObjectInfo{}, domain.E(domain.Internal, "SFTP 上传失败；可用相同 key 重试")
 	}
 	if n != m.Size || "sha256:"+hex.EncodeToString(h.Sum(nil)) != m.Digest {

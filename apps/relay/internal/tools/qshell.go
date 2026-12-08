@@ -61,6 +61,9 @@ func ensureQshell(ctx context.Context, root, platform, url, expected string, cli
 		defer resp.Body.Close()
 		data, err = io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 		if err != nil || resp.StatusCode != http.StatusOK {
+			if ctx.Err() != nil {
+				return "", ctx.Err()
+			}
 			return "", domain.E(domain.Internal, "qshell 官方下载不完整；重新运行 xfer init 重试")
 		}
 		if fmt.Sprintf("%x", sha256.Sum256(data)) != expected {
