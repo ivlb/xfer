@@ -40,6 +40,7 @@ def activate(ref):
 
 
 assert evaluate('location.origin') in ('http://localhost:4173', 'http://127.0.0.1:4173')
+evaluate('(localStorage.setItem("xfer-locale","zh"),true)')
 with tempfile.TemporaryDirectory(prefix='xfer-browser-') as directory:
     root = Path(directory)
     for width, height in [(1440, 900), (390, 844)]:
@@ -64,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix='xfer-browser-') as directory:
         assert evaluate('document.querySelector("details").open')
         blocks = evaluate('[...document.querySelectorAll("code[id]")].map(c=>({id:c.id,text:c.textContent,kind:c.closest(".snippet").dataset.kind,label:c.closest(".snippet").querySelector("button").textContent}))')
         for block in blocks:
-            activate(ref_named(block['label'].replace('复制', '复制 ', 1)))
+            activate(ref_named(block['label']))
             clipboard = subprocess.check_output(['pbpaste']).decode()
             assert clipboard == block['text'], f"{width}px clipboard mismatch: {block['id']}"
             if block['kind'] in ('sh', 'dotenv'):
@@ -75,7 +76,7 @@ with tempfile.TemporaryDirectory(prefix='xfer-browser-') as directory:
                 filename = {'sync-env': '.env', 'sync-config': 'config.yaml', 'sync-compose': 'compose.yaml'}[block['id']]
                 (root / filename).write_text(clipboard)
             print(f"PASS {width}px real clipboard: {block['id']}", flush=True)
-        expected = 'git clone https://github.com/helibin/xfer.git && cd xfer && make install && export PATH="$HOME/.local/bin:$PATH" && xfer init'
+        expected = 'make install && export PATH="$HOME/.local/bin:$PATH" && xfer init'
         assert next(b['text'] for b in blocks if b['id'] == 'source-install') == expected
         activate(ref_named('切换浅色主题'))
         assert evaluate('document.documentElement.classList.contains("light-mode")')

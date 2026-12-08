@@ -1,0 +1,69 @@
+node --check apps/web/src/main.js: exit 0
+make check: exit 0
+go vet ./...
+go test -count=1 ./...
+?   	github.com/qiniu-kit/xfer/apps/relay	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/app	4.516s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/artifact	0.760s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/cli	17.234s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/config	2.026s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/domain	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/lock	2.892s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/state	2.535s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/kodo	3.419s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/local	4.036s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/tools	4.380s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/workflows	[no test files]
+GO="go" sh apps/web/scripts/test-install.sh
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.vl8WvBDAJb/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+add /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.vl8WvBDAJb/bin space to PATH if needed, then run: xfer init
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.vl8WvBDAJb/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+xfer 1.1.0 (unknown, unknown)
+already installed at /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.vl8WvBDAJb/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.vl8WvBDAJb/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+xfer 1.0.0 (unknown, unknown)
+xfer install: release checksum not found
+xfer install: checksum verification failed
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.vl8WvBDAJb/bin space/xfer (xfer dev (unknown, unknown))
+removed /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.vl8WvBDAJb/bin space/xfer; configuration and data kept
+xfer is not installed at /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.vl8WvBDAJb/bin space/xfer
+Installer lifecycle checks passed
+
+make build: exit 0
+go build -o dist/xfer ./apps/relay
+
+make web-build: exit 0
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/web build
+npm run build -- --emptyOutDir false
+
+> @xfer/web@0.1.0 build
+> vite build --emptyOutDir false
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 4 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  0.76 kB │ gzip:  0.54 kB
+dist/assets/index-BMmWHy0d.css   9.70 kB │ gzip:  2.76 kB
+dist/assets/index-cS5Tvq-2.js   38.49 kB │ gzip: 13.49 kB
+✓ built in 159ms
+XFER_RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}" sh scripts/render-install.sh
+
+aistd doctor --dir .: exit 0
+Pinned engineering and visual v1.0 source files verified. Project conformance and visual QA are not assessed.
+
+Official qshell archive probe:
+URL=https://github.com/qiniu/qshell/releases/download/v2.22.1/qshell-v2.22.1-darwin-amd64.tar.gz
+connect-timeout=10 max-time=30
+curl: (28) Operation timed out after 29243 milliseconds with 149297 out of 8825784 bytes received
+HTTP=200 bytes=149297 seconds=30.178745
+curl_exit=28
+
+python3 apps/web/scripts/test-locales.py 0dc3d072-5f02-4a5a-9a49-9d63cd65b4f2: exit 0
+PASS zh-CN 1440px: metadata, refresh, both guides, 14 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot={'format': 'png', 'path': '/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/orca-browser-screenshots/6a250fdb-ed33-4067-8383-f98506c1fdd4-screenshot.png', 'expiresAt': '2026-12-09T15:13:54.442Z'}
+PASS en 1440px: metadata, refresh, both guides, 14 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot={'format': 'png', 'path': '/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/orca-browser-screenshots/b751d659-4609-4e54-bb9c-9175dc7ca9fc-screenshot.png', 'expiresAt': '2026-12-09T15:15:17.116Z'}
+PASS zh-CN 390px: metadata, refresh, both guides, 14 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot={'format': 'png', 'path': '/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/orca-browser-screenshots/62e1d0a2-369b-440d-932b-04c13b1c1d67-screenshot.png', 'expiresAt': '2026-12-09T15:16:37.880Z'}
+PASS en 390px: metadata, refresh, both guides, 14 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot={'format': 'png', 'path': '/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/orca-browser-screenshots/d6b45968-8cfa-4620-8259-400f3477ec50-screenshot.png', 'expiresAt': '2026-12-09T15:18:04.494Z'}
+PASS browser console: no errors

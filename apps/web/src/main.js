@@ -2,7 +2,7 @@ import './style.css'
 
 const repository = 'https://github.com/helibin/xfer'
 const syncImage = 'hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8'
-const sourceInstall = 'curl -fsSL https://xfer.vlb.cn/install.sh | XFER_VERSION=0.1.0-preview.1 sh && export PATH="$HOME/.local/bin:$PATH" && xfer init'
+const sourceInstall = 'make install && export PATH="$HOME/.local/bin:$PATH" && xfer init'
 const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const snippet = (id, label, text, kind = 'sh') => `
   <div class="snippet" data-kind="${kind}">
@@ -19,8 +19,8 @@ const upload = `demo_dir=$(mktemp -d) && cd "$demo_dir" &&
     shasum -a 256 hello.txt > SHA256SUMS
   fi) &&
   xfer upload ./payload "$prefix" &&
-  printf '本机下载时使用这个前缀：%s/\\n' "$prefix"`
-const download = `# 把下面的前缀替换成中转机最后输出的值
+  printf 'Use this prefix on the receiving machine: %s/\\n' "$prefix"`
+const download = `# Replace this prefix with the actual value printed by the relay host
 prefix='xfer-demo/REPLACE_WITH_ACTUAL_ID/'
 received_dir=$(mktemp -d) &&
   xfer download prefix "$prefix" "$received_dir" &&
@@ -117,24 +117,24 @@ document.querySelector('#app').innerHTML = `
       <ol class="flow" aria-label="Relay 传输流程"><li><strong>中转机</strong><span>能访问源文件 · 运行上传</span></li><li><strong>七牛 Kodo</strong><span>同一个 Bucket · 临时存放对象</span></li><li><strong>本机</strong><span>运行下载 · 校验文件</span></li></ol>
       <div class="prepare"><h3>先准备好</h3><ul><li>两端安装当前 Xfer Relay；选择七牛后，<code>xfer init</code> 会自动准备官方固定版本 qshell，无需自行下载、sudo 或修改系统 PATH。</li><li>同一个测试 Bucket 与可访问的网络；中转机凭据可写，本机凭据可读。AK/SK 只在各自设备的向导输入。</li><li>第一次只传小文件，无需 Docker 或 zstd；传 Docker 镜像时才额外需要这两项。</li></ul></div>
       <ol class="steps">
-        <li id="install"><div class="step-label">两台设备 · 终端</div><h3>安装当前 Relay，配置各自凭据</h3><p>需要 Git、make、Bash 和 Go 1.24+。在尚未克隆仓库的目录执行完整命令；已有仓库时在仓库根运行 <code>make install</code>。默认安装到 <code>~/.local/bin</code>，无需 sudo。</p>
+        <li id="install"><div class="step-label">两台设备 · 终端</div><h3>安装当前 Relay，配置各自凭据</h3><p>新增流程尚未公开发布。请在已提供的当前候选源码根目录运行下方命令，需要 make、Bash 和 Go 1.24+。默认安装到 <code>~/.local/bin</code>，无需 sudo；下方旧预览包的 curl 命令不包含本节新向导。</p>
           ${snippet('source-install', '源码安装完整命令', sourceInstall)}
           <p>在 <code>xfer init</code> 中选「七牛 Kodo」，填 AK/SK、同一个 Bucket 和对象前缀；暂不用 Harbor 就直接回车跳过。密钥按当前用户保存在本机权限 0600 的明文配置中，请勿分享；保存成功不代表联网鉴权已通过。</p>
           ${snippet('relay-check', '检查 Relay 安装', 'export PATH="$HOME/.local/bin:$PATH"\nxfer version\nxfer help\nxfer doctor')}
           <p class="note">应看到 <code>xfer dev</code> 或版本号，并且 <code>xfer doctor</code> 成功。PATH 只对当前终端生效；以后需要时把 export 行加入自己的 shell 配置。</p>
           <details class="legacy"><summary>只想试旧预编译包？目前仅支持 Intel Mac</summary><p>2026-12-07 官网 GET 核对：仅 <code>Darwin x86_64 / darwin-amd64</code> 的 <code>0.1.0-preview.1</code> 与 latest 包可下载，均有 SHA256；Apple Silicon、Linux amd64/arm64 尚未提供。旧包不含当前配置向导，不能照后续新向导步骤操作；首次使用建议源码安装。</p>
-            ${snippet('preview-install', '旧预览包安装命令', 'curl -fsSL https://xfer.vlb.cn/install.sh | sh')}
+            ${snippet('preview-install', '旧预览包安装命令', 'curl -fsSL https://xfer.vlb.cn/install.sh | XFER_VERSION=0.1.0-preview.1 sh')}
             <div class="inline-links"><a href="https://xfer.vlb.cn/install.sh">查看安装脚本 ↗</a><a href="https://xfer.vlb.cn/releases/0.1.0-preview.1/xfer-darwin-amd64.tar.gz">下载 Intel Mac 旧预览包 ↗</a><a href="https://xfer.vlb.cn/releases/0.1.0-preview.1/xfer-darwin-amd64.tar.gz.sha256">SHA256 校验文件 ↗</a></div>
           </details>
         </li>
         <li><div class="step-label">中转机 · 终端</div><h3>用一个小文件跑通上传</h3><p>以下命令创建独立临时目录和前缀，上传 <code>hello.txt</code> 与校验文件。记下最后输出的前缀，交给本机。</p>
           ${snippet('relay-upload', '中转机上传命令', upload)}
-          <p class="note">对象位置：<code>Bucket / xfer-demo / 本次临时目录名 / hello.txt</code> 与 <code>SHA256SUMS</code>。自定义上传前缀是完整对象前缀，不会自动再拼接 init 中的前缀。</p>
+          <p class="note">对象位置：<code>Bucket / xfer-demo / TEMP_DIRECTORY / hello.txt</code> 与 <code>SHA256SUMS</code>。自定义上传前缀是完整对象前缀，不会自动再拼接 init 中的前缀。</p>
         </li>
         <li><div class="step-label">本机 · 终端</div><h3>按同一对象前缀下载，再验证</h3><p>本机已完成第 1 步后，将示例中的 <code>REPLACE_WITH_ACTUAL_ID</code> 换成中转机输出的真实值。下载保留对象路径，所以命令会定位到校验文件所在目录。</p>
           ${snippet('relay-download', '本机下载与校验命令', download)}
           <p class="result">完成标志：看到 <code>hello.txt: OK</code> 和 <code>hello xfer</code>。前缀下载本身不自动校验；这里显式检查 SHA256。确认后只在七牛控制台清理本次测试前缀，保留其他对象。</p>
-          <p>换成真实目录时，用 <code>xfer upload ./release 你的独立前缀</code>，本机再用 <code>xfer download prefix 你的独立前缀/ ./received</code>；文件内容仍需自行核对。镜像包的 <code>.tar.zst / .ref / .sha256</code> 格式保持独立。</p>
+          <p>换成真实目录时，用 <code>xfer upload ./release YOUR_UNIQUE_PREFIX</code>，本机再用 <code>xfer download prefix YOUR_UNIQUE_PREFIX/ ./received</code>；文件内容仍需自行核对。镜像包的 <code>.tar.zst / .ref / .sha256</code> 格式保持独立。</p>
         </li>
       </ol>
       <a class="next-guide" href="#sync">需要自动分发镜像？继续看 Sync 指南 <span aria-hidden="true">↗</span></a>
@@ -211,41 +211,192 @@ if (!('CommandEvent' in window)) {
 document.querySelector('.theme-toggle').addEventListener('click', (event) => {
   const light = document.documentElement.classList.toggle('light-mode')
   event.currentTarget.setAttribute('aria-pressed', String(light))
-  event.currentTarget.setAttribute('aria-label', light ? '切换深色主题' : '切换浅色主题')
+  updateThemeLabel()
 })
 
+function updateThemeLabel() {
+  const label = document.documentElement.classList.contains('light-mode') ? '切换深色主题' : '切换浅色主题'
+  document.querySelector('.theme-toggle').setAttribute('aria-label', document.documentElement.lang === 'en' ? localeText[label] : label)
+}
+
 const localeText = {
-  '主导航': 'Primary navigation', 'Relay 指南': 'Relay guide', 'Sync 指南': 'Sync guide', '安装': 'Install', '文档': 'Docs',
-  '跳到主要内容': 'Skip to main content', '切换浅色主题': 'Switch to light theme', '切换深色主题': 'Switch to dark theme',
-  '自己掌控存储，连接不同网络': 'Own your storage. Connect different networks.', '跨网络传文件，': 'Transfer across networks,', '向多仓库分发镜像。': 'distribute images to multiple registries.',
-  '先选你要完成的任务，按指南走完第一次传输。': 'Choose a task and complete your first transfer with the guide.', '把文件带回本机': 'Bring files back home', '推送一次，分发镜像': 'Push once, distribute images',
-  '开始 Relay 指南 ': 'Start Relay guide ', '开始 Sync 指南 ': 'Start Sync guide ', 'Relay 是命令行工具 · Sync 是独立 Docker 服务': 'Relay is a CLI · Sync is an independent Docker service',
-  '从中转机出发，': 'Start on the relay host,', '在本机拿到文件。': 'get the files on your machine.', '继续查阅': 'Continue reading', '需要细节时，回到指南。': 'Return to the guide when you need details.',
-  '你的网络，你的存储。': 'Your network, your storage.', '已复制': 'Copied', '复制失败，请手动选择下方内容': 'Copy failed; select the content below manually',
-  '保存为 .env': 'Save as .env', '保存为 config.yaml': 'Save as config.yaml', '保存为 compose.yaml': 'Save as compose.yaml', '检查 Relay 安装': 'Check Relay installation',
-  '源码安装完整命令': 'Complete source install command', '中转机上传命令': 'Relay host upload command', '本机下载与校验命令': 'Download and verify on this machine',
-  '安装当前 Relay，配置各自凭据': 'Install Relay and configure credentials', '用一个小文件跑通上传': 'Run an upload with a small file', '按同一对象前缀下载，再验证': 'Download by the same object prefix and verify',
-  '镜像推到 Hub，': 'Push images to Hub,', '再分发到 ACR / TCR。': 'then distribute to ACR / TCR.', 'Xfer Relay': 'Xfer Relay', 'Xfer Sync': 'Xfer Sync',
-  '中转机': 'Relay host', '本机': 'This machine', '七牛 Kodo': 'Qiniu Kodo', '能访问源文件 · 运行上传': 'Can access source files · runs upload', '同一个 Bucket · 临时存放对象': 'Same bucket · temporary objects', '运行下载 · 校验文件': 'Runs download · verifies files',
-  '先准备好': 'Prepare first', '两端安装当前 Xfer Relay、七牛 ': 'Install current Xfer Relay on both machines; ', '；先用 ': '; first check with ', ' 检查。': '.', '同一个测试 Bucket 与可访问的网络；中转机凭据可写，本机凭据可读。AK/SK 只在各自设备的向导输入。': 'Use one test bucket and reachable network. The relay credentials need write access; this machine needs read access. Enter AK/SK only in each local wizard.', '第一次只传小文件，无需 Docker 或 zstd；传 Docker 镜像时才额外需要这两项。': 'Start with a small file. Docker and zstd are only needed for Docker image archives.',
-  '两台设备 · 终端': 'Two machines · terminal', '中转机 · 终端': 'Relay host · terminal', '适合两台设备无法直接互传，但都能访问七牛 Kodo 的情况。': 'Use this when two devices cannot connect directly but both can reach Qiniu Kodo.',
-  '需要 Git、make、Bash 和 Go 1.24+。在尚未克隆仓库的目录执行完整命令；已有仓库时在仓库根运行 ': 'Requires Git, make, Bash and Go 1.24+. Run the complete command in a directory without a checkout; run ', '。默认安装到 ': '. The default install directory is ', '，无需 sudo。': '; no sudo is required.',
-  '在 ': 'In ', ' 中选「七牛 Kodo」，填 AK/SK、同一个 Bucket 和对象前缀；暂不用 Harbor 就直接回车跳过。密钥按当前用户保存在本机权限 0600 的明文配置中，请勿分享；保存成功不代表联网鉴权已通过。': ', choose Qiniu Kodo and enter AK/SK, bucket and prefix. Press Enter to skip Harbor. Credentials are stored locally with mode 0600; do not share them. Saving does not verify network authentication.',
-  '以下命令创建独立临时目录和前缀，上传 ': 'These commands create an isolated temporary directory and prefix, then upload ', ' 与校验文件。记下最后输出的前缀，交给本机。': ' and a checksum file. Give the final prefix to the other machine.', '对象位置：': 'Object location: ', '本机下载时使用这个前缀：': 'Use this prefix on the receiving machine: ',
-  '完成标志：看到 ': 'Done when you see ', ' 和 ': ' and ', '。前缀下载本身不自动校验；这里显式检查 SHA256。确认后只在七牛控制台清理本次测试前缀，保留其他对象。': '. Prefix downloads do not verify automatically; this command checks SHA256 explicitly. After confirmation, delete only this test prefix in the Qiniu console.',
-  '需要自动分发镜像？继续看 Sync 指南': 'Need automatic image distribution? Continue to the Sync guide', '拉取固定版本的公开 Sync 镜像': 'Pull the pinned public Sync image', '分别保存三个文件': 'Save the three files separately', '检查配置并启动': 'Validate configuration and start', '让 Hub 的 Webhook 找到 Sync': 'Point the Hub webhook at Sync', '推送测试标签，核对两端结果': 'Push a test tag and compare both sides', '需要细节时，回到指南。': 'Return to the guide when you need details.',
+  "新增流程尚未公开发布。请在已提供的当前候选源码根目录运行下方命令，需要 make、Bash 和 Go 1.24+。默认安装到 ": "The new flow is not published yet. Run this command from the supplied current candidate checkout with make, Bash and Go 1.24+. The default install directory is ",
+  "，无需 sudo；下方旧预览包的 curl 命令不包含本节新向导。": "; no sudo is required. The legacy preview curl command below does not include this new wizard.",
+  "主导航": "Primary navigation",
+  "Relay 指南": "Relay guide",
+  "Sync 指南": "Sync guide",
+  "安装": "Install",
+  "文档": "Docs",
+  "跳到主要内容": "Skip to main content",
+  "切换浅色主题": "Switch to light theme",
+  "切换深色主题": "Switch to dark theme",
+  "自己掌控存储，连接不同网络": "Own your storage. Connect different networks.",
+  "跨网络传文件，": "Files across networks,",
+  "向多仓库分发镜像。": "images across registries.",
+  "先选你要完成的任务，按指南走完第一次传输。": "Choose a task and complete your first transfer with the guide.",
+  "把文件带回本机": "Bring files back home",
+  "推送一次，分发镜像": "Push once, distribute images",
+  "开始 Relay 指南 ": "Start Relay guide ",
+  "开始 Sync 指南 ": "Start Sync guide ",
+  "Relay 是命令行工具 · Sync 是独立 Docker 服务": "Relay is a CLI · Sync is an independent Docker service",
+  "从中转机出发，": "Start on the relay host,",
+  "在本机拿到文件。": "get the files on your machine.",
+  "继续查阅": "Continue reading",
+  "需要细节时，回到指南。": "Return to the guide when you need details.",
+  "你的网络，你的存储。": "Your network, your storage.",
+  "已复制": "Copied",
+  "复制失败，请手动选择下方内容": "Copy failed; select the content below manually",
+  "保存为 .env": "Save as .env",
+  "保存为 config.yaml": "Save as config.yaml",
+  "保存为 compose.yaml": "Save as compose.yaml",
+  "检查 Relay 安装": "Check Relay installation",
+  "源码安装完整命令": "Complete source install command",
+  "中转机上传命令": "Relay host upload command",
+  "本机下载与校验命令": "Download and verify on this machine",
+  "安装当前 Relay，配置各自凭据": "Install Relay and configure credentials",
+  "用一个小文件跑通上传": "Run an upload with a small file",
+  "按同一对象前缀下载，再验证": "Download by the same object prefix and verify",
+  "镜像推到 Hub，": "Push images to Hub,",
+  "再分发到 ACR / TCR。": "then distribute to ACR / TCR.",
+  "Xfer Relay": "Xfer Relay",
+  "Xfer Sync": "Xfer Sync",
+  "中转机": "Relay host",
+  "本机": "This machine",
+  "七牛 Kodo": "Qiniu Kodo",
+  "能访问源文件 · 运行上传": "Can access source files · runs upload",
+  "同一个 Bucket · 临时存放对象": "Same bucket · temporary objects",
+  "运行下载 · 校验文件": "Runs download · verifies files",
+  "先准备好": "Prepare first",
+  "两端安装当前 Xfer Relay、七牛 ": "Install current Xfer Relay on both machines; ",
+  "；先用 ": "; first check with ",
+  " 检查。": ".",
+  "同一个测试 Bucket 与可访问的网络；中转机凭据可写，本机凭据可读。AK/SK 只在各自设备的向导输入。": "Use one test bucket and reachable network. The relay credentials need write access; this machine needs read access. Enter AK/SK only in each local wizard.",
+  "第一次只传小文件，无需 Docker 或 zstd；传 Docker 镜像时才额外需要这两项。": "Start with a small file. Docker and zstd are only needed for Docker image archives.",
+  "两台设备 · 终端": "Two machines · terminal",
+  "中转机 · 终端": "Relay host · terminal",
+  "适合两台设备无法直接互传，但都能访问七牛 Kodo 的情况。": "Use this when two devices cannot connect directly but both can reach Qiniu Kodo.",
+  "需要 Git、make、Bash 和 Go 1.24+。在尚未克隆仓库的目录执行完整命令；已有仓库时在仓库根运行 ": "Requires Git, make, Bash and Go 1.24+. Run the complete command in a directory without a checkout; run ",
+  "。默认安装到 ": ". The default install directory is ",
+  "，无需 sudo。": "; no sudo is required.",
+  "在 ": "In ",
+  " 中选「七牛 Kodo」，填 AK/SK、同一个 Bucket 和对象前缀；暂不用 Harbor 就直接回车跳过。密钥按当前用户保存在本机权限 0600 的明文配置中，请勿分享；保存成功不代表联网鉴权已通过。": ", choose Qiniu Kodo and enter AK/SK, bucket and prefix. Press Enter to skip Harbor. Credentials are stored locally with mode 0600; do not share them. Saving does not verify network authentication.",
+  "以下命令创建独立临时目录和前缀，上传 ": "These commands create an isolated temporary directory and prefix, then upload ",
+  " 与校验文件。记下最后输出的前缀，交给本机。": " and a checksum file. Give the final prefix to the receiving machine.",
+  "对象位置：": "Object location: ",
+  "本机下载时使用这个前缀：": "Use this prefix on the receiving machine: ",
+  "完成标志：看到 ": "Done when you see ",
+  " 和 ": " and ",
+  "。前缀下载本身不自动校验；这里显式检查 SHA256。确认后只在七牛控制台清理本次测试前缀，保留其他对象。": ". Prefix downloads do not verify automatically; this checks SHA256 explicitly. Delete only this test prefix in Qiniu after confirmation.",
+  "需要自动分发镜像？继续看 Sync 指南": "Need automatic image distribution? Continue to the Sync guide",
+  "拉取固定版本的公开 Sync 镜像": "Pull the pinned public Sync image",
+  "分别保存三个文件": "Save the three files separately",
+  "检查配置并启动": "Validate configuration and start",
+  "让 Hub 的 Webhook 找到 Sync": "Point the Hub webhook at Sync",
+  "推送测试标签，核对两端结果": "Push a test tag and compare both sides",
+  "Hub 收镜像 ": "Hub receives images ",
+  "接收 docker push · 发送 Webhook": "Receives docker push · sends webhook",
+  "Linux Docker 服务 · 持久队列": "Linux Docker service · durable queue",
+  "目标仓库 · 核对相同 digest": "Target registries · compare the same digest",
+  "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 registry-sync 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub by policy, and writes target registries. It uses its own registry-sync image and configuration; Relay CLI and Kodo are not involved.",
+  "一台运行 Linux 容器的 Docker 主机，装好 Docker Compose；可访问公开镜像、Hub 与目标 Registry。本例固定镜像为 ": "A Docker host running Linux containers with Docker Compose and access to the public image, Hub and target registries. This example pins ",
+  "，不是多架构镜像。macOS 需 Docker 的 Linux 虚拟机；ARM 主机需自行准备 amd64 仿真，本页未验证仿真运行。": "; it is not multi-arch. macOS needs Docker's Linux VM; ARM hosts must provide amd64 emulation, which is not verified here.",
+  "Hub 读权限、ACR/TCR 写权限，以及事先建好的项目 / 命名空间。本例使用 Harbor Hub，匹配 ": "Hub read access, ACR/TCR write access, and pre-created projects/namespaces are required. This example uses Harbor Hub and matches ",
+  "，目标仍保留 ": "; targets retain ",
+  "。": ".",
+  "Hub 能访问的 HTTPS 反向代理和域名，转发至 Sync 主机；各端证书需受信任。配置中的 Hub/ACR/TCR 域名与凭据都是占位符，必须替换；公开 Sync 镜像地址保持原值。": "Use a trusted HTTPS reverse proxy and domain reachable by Hub, forwarding to the Sync host. Replace all Hub/ACR/TCR domains and credentials; keep the public Sync image address unchanged.",
+  "无需克隆源码。下方直接拉取公开的 ": "No source checkout is needed. Pull the public ",
+  "，并用 SHA256 digest 固定内容；检查结果应为 ": " below and pin it by SHA256 digest; the expected platform is ",
+  "后续命令都在此主机的 ": "Run the remaining commands in ",
+  " 目录运行。Sync 是独立容器，不使用 Relay 安装器。": ". Sync is an independent container and does not use the Relay installer.",
+  "已有完整单仓源码时，才从源码构建": "Build from source only with the complete monorepo",
+  "仅当你的源码已包含 ": "Only when your checkout contains ",
+  " 和根目录 ": " and the root ",
+  " 目标，才可在仓库根运行 ": " target may you run ",
+  "，再将 .env 的镜像值改为该本地标签。公开 GitHub main 目前仍是旧结构，克隆它不能执行此构建；首次使用请走上面的公开镜像路径。": ", then set the .env image to that local tag. Public GitHub main still has the old structure and cannot run this build; use the public image path for first use.",
+  "把 .env 的 CHANGE_ME 值替换为自己环境中的值；三个 token 各自独立。不要把真实 .env 提交到仓库。": "Replace each CHANGE_ME value in .env with your environment values; keep the three tokens independent. Never commit a real .env.",
+  "把 config.yaml 的 ": "In config.yaml, replace ",
+  " 替换成各 Registry 的主机名，不含协议或命名空间。按实际 ACR/TCR 命名空间修改策略的 PREFIX；本例两边均为 public。": " with each registry hostname, without protocol or namespace. Adjust PREFIX for your ACR/TCR namespaces; this example uses public on both sides.",
+  "Compose 只监听本机回环地址，用命名卷保存 SQLite 队列，单实例运行。不要让两个实例共用活动队列，也不要用删卷来处理启动失败。": "Compose listens only on loopback and stores the SQLite queue in a named volume. Run one instance; do not share an active queue or delete the volume to fix startup failures.",
+  "等待约 15–30 秒并重试检查，直到容器 healthy、两项健康检查成功。它们只证明服务就绪；还没有验证 Hub 投递或 ACR/TCR 复制。": "Wait 15–30 seconds and retry until the container is healthy and both checks pass. This proves readiness only; it does not verify Hub delivery or ACR/TCR replication.",
+  "反向代理主机 + Harbor 管理界面": "Reverse proxy host + Harbor UI",
+  "在你的 HTTPS 代理上将事件路径转发到 Docker 主机的 ": "Forward the event path through your HTTPS proxy to the Docker host at ",
+  "（代理同机时）。代理异机时需单独配置受保护的可达上游。保留 TLS，不记录 Authorization，不把 loopback URL 填给远端 Hub。": " when the proxy is local. For a remote proxy, configure a protected reachable upstream. Keep TLS, do not log Authorization, and never give a remote Hub a loopback URL.",
+  "在 Harbor 的 ": "In Harbor ",
+  " 添加策略：HTTP，Default 或 CloudEvents，勾选 ": " add an HTTP Default or CloudEvents policy, select ",
+  "，保持证书校验开启。Endpoint 填下方地址并替换域名；Auth Header 填 ": "; keep certificate verification enabled. Set Endpoint to the address below with your domain; set Auth Header to ",
+  " 加 .env 中实际的 ": " plus the actual ",
+  "。末段 ": ". The final ",
+  " 对应配置的 SOURCES.ID。": " matches SOURCES.ID.",
+  "本页默认示例使用 Harbor。如果 Hub 是 Zot，需要改用 Zot provider、匹配 EVENT_SOURCE 和事件路由；已拥有完整单仓源码时可查阅 ": "This example uses Harbor. For Zot, use the Zot provider and matching event source and route; with the complete monorepo, see ",
+  "。公开 GitHub main 尚未提供这份文档，不能把 Harbor 示例直接作为 Zot 配置。": ". Public GitHub main does not include this document, so do not use the Harbor example as Zot configuration.",
+  "能访问 Registry 的终端 + Docker 主机": "Terminal with registry access + Docker host",
+  "把下面三个主机名换成与你 config.yaml 一致的值。使用你已有且获准分发的本地镜像，先替换 ": "Replace the three hostnames with those in config.yaml. Use an authorized local image and first replace ",
+  "；登录时交互输入凭据。": "; enter credentials interactively.",
+  "在 Docker 主机查看 ": "On the Docker host, inspect ",
+  " 与 ": " and ",
+  "。然后在可访问三仓库的终端检查同一标签的 manifest digest：": ". Then inspect the same tag manifest digest from a terminal that can access all three registries:",
+  "完成标志：两个目标任务成功，且三处顶层 Digest 相同。": "Done when both target tasks succeed and all three top-level digests match.",
+  " 只代表入队。本页示例未连接真实 ACR/TCR；网络、账号权限、Webhook 可达性和镜像类型需在你的授权测试环境逐项验证。": " only means accepted into the queue. This example is not connected to real ACR/TCR; verify network, permissions, webhook reachability and image type in an authorized test environment.",
+  "查看安装脚本 ↗": "View install script ↗",
+  "下载 Intel Mac 旧预览包 ↗": "Download Intel Mac legacy preview ↗",
+  "SHA256 校验文件 ↗": "SHA256 checksum ↗",
+  "旧预览包安装命令": "Legacy preview install command",
+  "Bucket / xfer-demo / TEMP_DIRECTORY / hello.txt": "Bucket / xfer-demo / temporary directory / hello.txt",
+  "xfer upload ./release YOUR_UNIQUE_PREFIX": "xfer upload ./release YOUR_UNIQUE_PREFIX",
+  "xfer download prefix YOUR_UNIQUE_PREFIX/ ./received": "xfer download prefix YOUR_UNIQUE_PREFIX/ ./received",
+  "Relay 传输流程": "Relay transfer flow",
+  "Sync 镜像分发流程": "Sync image distribution flow",
+  "应看到 ": "You should see ",
+  " 或版本号，并且 ": " or a version, and ",
+  " 成功。PATH 只对当前终端生效；以后需要时把 export 行加入自己的 shell 配置。": " succeeds. PATH changes apply to this terminal; add the export line to your shell profile if needed.",
+  "只想试旧预编译包？目前仅支持 Intel Mac": "Trying the old prebuilt package? Intel Mac only",
+  "2026-12-07 官网 GET 核对：仅 ": "Website GET check on 2026-12-07: only ",
+  " 的 ": " ",
+  " 与 latest 包可下载，均有 SHA256；Apple Silicon、Linux amd64/arm64 尚未提供。旧包不含当前配置向导，不能照后续新向导步骤操作；首次使用建议源码安装。": " and latest are downloadable with SHA256; Apple Silicon and Linux amd64/arm64 are not published. The old package lacks the current init wizard; use source install for first use.",
+  "自定义上传前缀是完整对象前缀，不会自动再拼接 init 中的前缀。": "The custom upload prefix is complete and is not joined to the init prefix.",
+  "本机已完成第 1 步后，将示例中的 ": "After this machine completes step 1, replace ",
+  " 换成中转机输出的真实值。下载保留对象路径，所以命令会定位到校验文件所在目录。": " with the actual value printed by the relay host. Downloads preserve the object path and locate the checksum file.",
+  "换成真实目录时，用 ": "For a real directory, use ",
+  "，本机再用 ": ", then on this machine use ",
+  "；文件内容仍需自行核对。镜像包的 ": "; verify file contents yourself. Image archives keep the ",
+  " 格式保持独立。": " formats separate.",
+  "两端安装当前 Xfer Relay；选择七牛后，": "Install current Xfer Relay on both machines. After you choose Qiniu, ",
+  " 会自动准备官方固定版本 qshell，无需自行下载、sudo 或修改系统 PATH。": " automatically prepares the pinned official qshell release. No separate download, sudo or system PATH change is needed.",
+  "复制": "Copy ",
+  "。自定义上传前缀是完整对象前缀，不会自动再拼接 init 中的前缀。": ". The custom upload prefix is the complete object prefix; the init prefix is not added to it.",
+  "本机 · 终端": "Receiving machine · terminal",
+  "Docker 主机 · 任意工作目录": "Docker host · any working directory",
+  "拉取与检查 Sync 镜像": "Pull and inspect the Sync image",
+  "Docker 主机 · xfer-sync-local": "Docker host · xfer-sync-local",
+  "启动与健康检查": "Start and check health",
+  "推送测试镜像": "Push the test image",
+  "检查 Sync 日志": "Check Sync logs",
+  "检查源与两个目标 digest": "Compare source and both target digests",
+  "Relay 快速开始 ": "Relay quick start ",
+  "安装、配置与常见报错 ↗": "Installation, configuration and common errors ↗",
+  "Kodo 验收 ": "Kodo verification ",
+  "两台设备的真实环境检查 ↗": "Real environment checks on two machines ↗",
+  "Sync 部署 ": "Sync deployment ",
+  "本页公开镜像部署与运行边界 ↑": "Public image deployment and runtime limits on this page ↑",
+  "Sync 配置 ": "Sync configuration ",
+  "本页 Harbor 与双目标示例 ↑": "Harbor and two-target example on this page ↑",
+  "Xfer 首页": "Xfer home"
 }
 const localeAttrs = {
-  zh: { title: 'Xfer — 跨网络传文件，向多仓库分发镜像', description: 'Xfer：用 Relay 经七牛 Kodo 把文件带回本机，或用 Sync 将 Hub 镜像分发到 ACR / TCR。选择任务，按中文指南完成第一次传输。', lang: 'zh-CN', toggle: 'EN', label: '切换到英文' },
+  zh: { title: 'Xfer — 跨网络传文件，向多仓库分发镜像', description: 'Xfer：用 Relay 经七牛 Kodo 把文件带回本机，或用 Sync 将 Hub 镜像分发到 ACR / TCR。选择任务，按中文指南完成第一次传输。', lang: 'zh-CN', toggle: 'EN', label: 'Switch to English' },
   en: { title: 'Xfer — Transfer across networks, distribute images', description: 'Xfer: use Relay with Qiniu Kodo to bring files home, or Sync to distribute Hub images to ACR / TCR. Choose a task and follow the first-use guide.', lang: 'en', toggle: '中', label: '切换到简体中文' },
 }
 const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
 const originalNodes = []
 for (let node = textWalker.nextNode(); node; node = textWalker.nextNode()) if (!node.parentElement.closest('code,pre,script,style')) originalNodes.push([node, node.textContent])
-const originalLabels = [...document.querySelectorAll('[aria-label]')].map((node) => [node, node.getAttribute('aria-label')])
+const originalLabels = [...document.querySelectorAll('[aria-label]:not(.locale-toggle):not(.theme-toggle)')].map((node) => [node, node.getAttribute('aria-label')])
+const translateText = (value) => {
+  const trimmed = value.trim()
+  return localeText[value] ?? (localeText[trimmed] ? value.replace(trimmed, localeText[trimmed]) : value)
+}
 function setLocale(locale) {
   const english = locale === 'en'
-  for (const [node, original] of originalNodes) node.textContent = english ? (localeText[original] ?? original) : original
+  for (const [node, original] of originalNodes) node.textContent = english ? translateText(original) : original
   const attrs = localeAttrs[locale]
   document.documentElement.lang = attrs.lang
   document.title = attrs.title
@@ -253,16 +404,21 @@ function setLocale(locale) {
   const toggle = document.querySelector('.locale-toggle')
   toggle.textContent = attrs.toggle
   toggle.setAttribute('aria-label', attrs.label)
+  toggle.lang = english ? 'zh-CN' : 'en'
   document.querySelectorAll('.copy button').forEach((button) => {
     const label = button.querySelector('.sr-only')?.textContent || ''
     button.firstChild.textContent = english ? 'Copy ' : '复制'
     button.setAttribute('aria-label', english ? `Copy ${label}` : `复制${label}`)
   })
   for (const [node, original] of originalLabels) {
-    const translated = english ? (localeText[original] ?? original) : original
+    const translated = english ? translateText(original) : original
     node.setAttribute('aria-label', translated)
   }
-  localStorage.setItem('xfer-locale', locale)
+  updateThemeLabel()
+  document.querySelectorAll('.copy-status').forEach((status) => { status.textContent = '' })
+  try { localStorage.setItem('xfer-locale', locale) } catch { /* Language switching remains available when storage is blocked. */ }
 }
 document.querySelector('.locale-toggle').addEventListener('click', () => setLocale(document.documentElement.lang === 'en' ? 'zh' : 'en'))
-setLocale(localStorage.getItem('xfer-locale') === 'en' ? 'en' : 'zh')
+let savedLocale
+try { savedLocale = localStorage.getItem('xfer-locale') } catch { /* Default to Chinese when storage is blocked. */ }
+setLocale(savedLocale === 'en' ? 'en' : 'zh')

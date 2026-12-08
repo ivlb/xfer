@@ -153,3 +153,33 @@ python3 apps/web/scripts/test-browser.py b533e386-8b20-450e-9985-c11540ece052
 - [公开产物、容器运行与浏览器回归日志](evidence/sync-public-verification.txt)。
 
 全部变更仍仅本地提交，无push、官网部署、镜像发布或云资源写入。Orca方向键默认动作差异、屏幕阅读器及非Chromium浏览器的边界保持上一轮记录。
+
+## 2026-12-08 双语续修与下载边界
+
+基于 `1546f5e` 续修，仅改官网文案、语言状态和浏览器回归。当前候选的新向导仍未公开发布；当前源码安装命令从已提供候选的仓库根运行。旧公开 curl 示例固定 `0.1.0-preview.1`，并明确不含新向导。两种语言共享同一份技术命令；示例前缀、注释与 shell 输出用相同的英文占位说明。
+
+语言切换覆盖 Relay / Sync 正文、导航、代码区名称、复制反馈、主题切换按钮、标题、描述和 `html.lang`；语言选择按钮使用目标语言并声明自身 `lang`。实现保留 localStorage 被禁用时的容错分支，缺省简体中文；本次运行时只验收正常存储下的持久性。
+
+本地生产构建快照预览为 <http://127.0.0.1:4174/>，由保留终端 `term_ae77f41d-906f-4005-9449-96eaa26703d6` 服务，根目录 `/tmp/xfer-bilingual-preview-20261208`。原有 `apps/web/dist` 的入口与旧归档保持原样，没有部署、push 或上传新产物。
+
+### 官方 qshell 下载的实际边界
+
+新的独立 GET 请求目标：`https://github.com/qiniu/qshell/releases/download/v2.22.1/qshell-v2.22.1-darwin-amd64.tar.gz`。请求设置 connect timeout 10 秒、总时限 30 秒；HTTP 200，实际接收 149,297 / 8,825,784 bytes，用时 30.178745 秒，`curl` 退出 28。HTTP 200 只说明归档地址可达，这次请求没有取得完整归档，未做该请求文件的完整 SHA256 验收，不能算公开产物下载成功。
+
+CLI 当前代码的完整下载上限是 10 分钟，与上述 30 秒网络探针不同；本次没有等满 10 分钟，也没有证明真实入口 `xfer init` 在该网络下能完成官方归档下载。固定哈希与本地替身测试不替代官方大归档下载或真实七牛权限验收。本次没有改动 qshell、SFTP 或 Sync 实现。
+
+### 续修验证结果
+
+- `node --check apps/web/src/main.js`、`make check`、`make build`、`make web-build`、`aistd doctor --dir .` 均退出 0；AISTD 只检查标准快照完整性。
+- `python3 apps/web/scripts/test-locales.py 0dc3d072-5f02-4a5a-9a49-9d63cd65b4f2` 退出 0。在 1440×900 与 390×844 各测试中英两种语言，共 56 次复制按钮真实点击，用 macOS `pbpaste` 与显示命令逐字比对；两种语言的 14 段命令字节一致。
+- 四种状态都验证标题、描述、`html.lang`、locale 刷新持久性、Relay/Sync 两条导航和首屏入口、无页面横向溢出、主题切换及随语言更新的主题标签。英文全文及可访问标签无未映射中文，目标语言选择按钮除外，该按钮显式声明自身语言。
+- 复制拒绝负例通过临时令 Clipboard API 返回拒绝来验证两种语言的失败文案；真实成功复制与这个负例区分记录。每个负例后重新导航恢复真实 Clipboard API。
+- Orca 在重载后偶发鼠标命中未改变语言，测试使用原生键盘 Enter 激活语言按钮并检查实际 DOM/存储；其他导航和复制按钮仍用真实鼠标点击。没有把点击回执当作语言切换或复制成功的证据。
+- 浏览器控制台无条目，无截断；已查看中英文桌面与 390px 截图，两条首屏路径及 CTA 均可见。没有执行 VoiceOver 人工验收，也没有重跑旧 `test-browser.py` 的 Docker/真实云容器部分；本次新增浏览器回归聚焦官网双语行为。
+
+完整命令与浏览器输出：[bilingual-20261208.txt](evidence/bilingual-20261208.txt)。以下是本次最终构建的实际截图：
+
+- [zh-1440px](evidence/bilingual-20261208-zh-1440px.png)
+- [en-1440px](evidence/bilingual-20261208-en-1440px.png)
+- [zh-390px](evidence/bilingual-20261208-zh-390px.png)
+- [en-390px](evidence/bilingual-20261208-en-390px.png)
