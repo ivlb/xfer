@@ -17,6 +17,7 @@ import (
 	"github.com/qiniu-kit/xfer/apps/relay/internal/state"
 	"github.com/qiniu-kit/xfer/apps/relay/internal/storage/kodo"
 	"github.com/qiniu-kit/xfer/apps/relay/internal/storage/local"
+	"github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp"
 )
 
 var Version = "dev"
@@ -159,9 +160,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	tasks := state.Store{Dir: paths.Tasks}
-	if selected.Type == "qiniu" {
-		scope := sha256.Sum256([]byte(selected.Bucket + "\x00" + selected.Prefix))
-		tasks.Dir = filepath.Join(paths.Tasks, fmt.Sprintf("kodo-%x", scope))
+	if selected.Type == "qiniu" || selected.Type == "sftp" {
+		scope := sha256.Sum256([]byte(selected.Bucket + "\x00" + selected.Prefix + "\x00" + selected.Address + "\x00" + selected.User + "\x00" + selected.Root))
+		tasks.Dir = filepath.Join(paths.Tasks, fmt.Sprintf("%s-%x", selected.Type, scope))
 	}
 	resumeID := ""
 	if cmd == "task" {
@@ -195,8 +196,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		if len(args) == 2 && args[0] == "resume" {
-			if selected.Type == "qiniu" {
-				return fail(domain.E(domain.UnsupportedCapability, "Kodo task resume is not supported"), jsonOutput, stdout, stderr, "")
+			if selected.Type != "local" {
+				return fail(domain.E(domain.UnsupportedCapability, "remote task resume is not supported; retry the original command"), jsonOutput, stdout, stderr, "")
 			}
 			t, e := tasks.Load(args[1])
 			if e != nil {
@@ -214,6 +215,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	a := app.App{Provider: local.Store{Root: paths.Objects}, Tasks: tasks, Tmp: paths.Tmp, MaxWorkingBytes: profile.MaxWorkingBytes}
+	if selected.Type == "sftp" && (cmd == "put" || cmd == "get") {
+		store, err := sftp.Open(ctx, selected)
+		if err != nil {
+			return fail(err, jsonOutput, stdout, stderr, "")
+		}
+		defer store.Close()
+		a.Provider = store
+	}
 	if selected.Type == "qiniu" && (cmd == "put" || cmd == "get") {
 		if cmd == "put" && opts.overwrite {
 			return fail(domain.E(domain.UnsupportedCapability, "Kodo does not support overwriting remote references"), jsonOutput, stdout, stderr, "")

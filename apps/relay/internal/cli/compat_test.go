@@ -12,11 +12,14 @@ import (
 )
 
 func TestWorkflowInit(t *testing.T) {
+	oldEnsure := ensureQshell
+	ensureQshell = func(context.Context, string) (string, error) { return "/tmp/qshell", nil }
+	t.Cleanup(func() { ensureQshell = oldEnsure })
 	home := t.TempDir()
 	path := filepath.Join(home, "workflow.json")
 	var out bytes.Buffer
 	run := func(keys string) error {
-		return runWorkflowWizard(bufio.NewReader(strings.NewReader(keys)), &out, path)
+		return runWorkflowWizard(context.Background(), bufio.NewReader(strings.NewReader(keys)), &out, path)
 	}
 	if err := run("\x1b[B\r"); err == nil || !os.IsNotExist(statError(path)) {
 		t.Fatalf("cancel menu: %v", err)

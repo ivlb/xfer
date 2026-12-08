@@ -30,7 +30,8 @@ p code, li > code { font-size: .88em; overflow-wrap: anywhere; }
 nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-inline-start: auto; }
 nav a { display: inline-flex; align-items: center; min-block-size: 44px; font-size: .88rem; color: var(--muted); }
 nav a:hover, .inline-links a:hover, .docs-links a:hover { color: var(--lime); }
-.theme-toggle { flex: none; min-inline-size: 44px; min-block-size: 44px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 1.25rem; }
+.theme-toggle, .locale-toggle { flex: none; min-inline-size: 44px; min-block-size: 44px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 1.25rem; }
+.locale-toggle { font: 700 .75rem/1 var(--font-code); }
 .hero { background: var(--surface); border-block-end: 1px solid var(--line); }
 .hero-inner { inline-size: min(var(--max), calc(100% - 64px)); margin-inline: auto; padding-block: 40px 24px; }
 .eyebrow { margin-block-end: 24px; color: var(--lime); font: 700 .75rem/1.5 var(--font-code); letter-spacing: .08em; }

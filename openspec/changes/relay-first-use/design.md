@@ -1,0 +1,5 @@
+# Design
+
+The existing Bash compatibility workflows retain their object layout and use qshell v2.22.1 from qiniu/qshell, pinned by GitHub release SHA256. Installation stages and verifies before rename; managed binaries are selected by absolute path. Native put/get retains Kodo SDK and gains SFTP through pkg/sftp and x/crypto/ssh: known_hosts verification, existing user keys or agent, SFTP subsystem only, canonical configured root, immutable object directories and atomic publication. SSH init merges a new named profile without replacing existing profiles, stores no SSH password, validates connectivity before commit, and preserves existing workflow.json.
+
+Website retains semantic CSS tokens, green terminal identity, native controls and two guides. Both locales share command bytes and persist explicit selection. New candidate curl example points at a fixed version and is explicitly pending publication; local temporary HTTP release provides acceptance. Errors use safe domain messages; no credential logging. Rollback is the previous local commit and retained configuration backups; no remote mutation is authorized.

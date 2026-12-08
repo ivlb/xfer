@@ -2,7 +2,7 @@ import './style.css'
 
 const repository = 'https://github.com/helibin/xfer'
 const syncImage = 'hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8'
-const sourceInstall = 'git clone https://github.com/helibin/xfer.git && cd xfer && make install && export PATH="$HOME/.local/bin:$PATH" && xfer init'
+const sourceInstall = 'curl -fsSL https://xfer.vlb.cn/install.sh | XFER_VERSION=0.1.0-preview.1 sh && export PATH="$HOME/.local/bin:$PATH" && xfer init'
 const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const snippet = (id, label, text, kind = 'sh') => `
   <div class="snippet" data-kind="${kind}">
@@ -96,6 +96,7 @@ document.querySelector('#app').innerHTML = `
     <a class="brand" href="#top" aria-label="Xfer 首页"><span class="brand-mark" aria-hidden="true">↗</span>Xfer</a>
     <nav aria-label="主导航"><a href="#relay">Relay 指南</a><a href="#sync">Sync 指南</a><a href="#install">安装</a><a href="#docs">文档</a></nav>
     <button class="theme-toggle" type="button" aria-label="切换浅色主题" aria-pressed="false">◐</button>
+    <button class="locale-toggle" type="button" aria-label="Switch to English">EN</button>
   </header>
   <main id="top">
     <section class="hero">
@@ -114,13 +115,13 @@ document.querySelector('#app').innerHTML = `
     <section class="guide section-pad" id="relay">
       <div class="guide-heading"><p class="eyebrow">01 / Xfer Relay</p><h2>从中转机出发，<br><span>在本机拿到文件。</span></h2><p>适合两台设备无法直接互传，但都能访问七牛 Kodo 的情况。</p></div>
       <ol class="flow" aria-label="Relay 传输流程"><li><strong>中转机</strong><span>能访问源文件 · 运行上传</span></li><li><strong>七牛 Kodo</strong><span>同一个 Bucket · 临时存放对象</span></li><li><strong>本机</strong><span>运行下载 · 校验文件</span></li></ol>
-      <div class="prepare"><h3>先准备好</h3><ul><li>两端安装当前 Xfer Relay、七牛 <code>qshell</code>；先用 <code>qshell version</code> 检查。</li><li>同一个测试 Bucket 与可访问的网络；中转机凭据可写，本机凭据可读。AK/SK 只在各自设备的向导输入。</li><li>第一次只传小文件，无需 Docker 或 zstd；传 Docker 镜像时才额外需要这两项。</li></ul></div>
+      <div class="prepare"><h3>先准备好</h3><ul><li>两端安装当前 Xfer Relay；选择七牛后，<code>xfer init</code> 会自动准备官方固定版本 qshell，无需自行下载、sudo 或修改系统 PATH。</li><li>同一个测试 Bucket 与可访问的网络；中转机凭据可写，本机凭据可读。AK/SK 只在各自设备的向导输入。</li><li>第一次只传小文件，无需 Docker 或 zstd；传 Docker 镜像时才额外需要这两项。</li></ul></div>
       <ol class="steps">
         <li id="install"><div class="step-label">两台设备 · 终端</div><h3>安装当前 Relay，配置各自凭据</h3><p>需要 Git、make、Bash 和 Go 1.24+。在尚未克隆仓库的目录执行完整命令；已有仓库时在仓库根运行 <code>make install</code>。默认安装到 <code>~/.local/bin</code>，无需 sudo。</p>
           ${snippet('source-install', '源码安装完整命令', sourceInstall)}
           <p>在 <code>xfer init</code> 中选「七牛 Kodo」，填 AK/SK、同一个 Bucket 和对象前缀；暂不用 Harbor 就直接回车跳过。密钥按当前用户保存在本机权限 0600 的明文配置中，请勿分享；保存成功不代表联网鉴权已通过。</p>
-          ${snippet('relay-check', '检查 Relay 安装', 'export PATH="$HOME/.local/bin:$PATH"\nxfer version\nxfer help\nqshell version')}
-          <p class="note">应看到 <code>xfer dev</code> 或版本号及 qshell 版本。PATH 只对当前终端生效；以后需要时把 export 行加入自己的 shell 配置。</p>
+          ${snippet('relay-check', '检查 Relay 安装', 'export PATH="$HOME/.local/bin:$PATH"\nxfer version\nxfer help\nxfer doctor')}
+          <p class="note">应看到 <code>xfer dev</code> 或版本号，并且 <code>xfer doctor</code> 成功。PATH 只对当前终端生效；以后需要时把 export 行加入自己的 shell 配置。</p>
           <details class="legacy"><summary>只想试旧预编译包？目前仅支持 Intel Mac</summary><p>2026-12-07 官网 GET 核对：仅 <code>Darwin x86_64 / darwin-amd64</code> 的 <code>0.1.0-preview.1</code> 与 latest 包可下载，均有 SHA256；Apple Silicon、Linux amd64/arm64 尚未提供。旧包不含当前配置向导，不能照后续新向导步骤操作；首次使用建议源码安装。</p>
             ${snippet('preview-install', '旧预览包安装命令', 'curl -fsSL https://xfer.vlb.cn/install.sh | sh')}
             <div class="inline-links"><a href="https://xfer.vlb.cn/install.sh">查看安装脚本 ↗</a><a href="https://xfer.vlb.cn/releases/0.1.0-preview.1/xfer-darwin-amd64.tar.gz">下载 Intel Mac 旧预览包 ↗</a><a href="https://xfer.vlb.cn/releases/0.1.0-preview.1/xfer-darwin-amd64.tar.gz.sha256">SHA256 校验文件 ↗</a></div>
@@ -188,9 +189,9 @@ async function copy(button, target) {
   let message
   try {
     await navigator.clipboard.writeText(target.textContent)
-    message = '已复制'
+    message = document.documentElement.lang === 'en' ? 'Copied' : '已复制'
   } catch {
-    message = '复制失败，请手动选择下方内容'
+    message = document.documentElement.lang === 'en' ? 'Copy failed; select the content below manually' : '复制失败，请手动选择下方内容'
   }
   if (message === lastMessage) message += '\u00a0'
   lastMessage = message
@@ -212,3 +213,56 @@ document.querySelector('.theme-toggle').addEventListener('click', (event) => {
   event.currentTarget.setAttribute('aria-pressed', String(light))
   event.currentTarget.setAttribute('aria-label', light ? '切换深色主题' : '切换浅色主题')
 })
+
+const localeText = {
+  '主导航': 'Primary navigation', 'Relay 指南': 'Relay guide', 'Sync 指南': 'Sync guide', '安装': 'Install', '文档': 'Docs',
+  '跳到主要内容': 'Skip to main content', '切换浅色主题': 'Switch to light theme', '切换深色主题': 'Switch to dark theme',
+  '自己掌控存储，连接不同网络': 'Own your storage. Connect different networks.', '跨网络传文件，': 'Transfer across networks,', '向多仓库分发镜像。': 'distribute images to multiple registries.',
+  '先选你要完成的任务，按指南走完第一次传输。': 'Choose a task and complete your first transfer with the guide.', '把文件带回本机': 'Bring files back home', '推送一次，分发镜像': 'Push once, distribute images',
+  '开始 Relay 指南 ': 'Start Relay guide ', '开始 Sync 指南 ': 'Start Sync guide ', 'Relay 是命令行工具 · Sync 是独立 Docker 服务': 'Relay is a CLI · Sync is an independent Docker service',
+  '从中转机出发，': 'Start on the relay host,', '在本机拿到文件。': 'get the files on your machine.', '继续查阅': 'Continue reading', '需要细节时，回到指南。': 'Return to the guide when you need details.',
+  '你的网络，你的存储。': 'Your network, your storage.', '已复制': 'Copied', '复制失败，请手动选择下方内容': 'Copy failed; select the content below manually',
+  '保存为 .env': 'Save as .env', '保存为 config.yaml': 'Save as config.yaml', '保存为 compose.yaml': 'Save as compose.yaml', '检查 Relay 安装': 'Check Relay installation',
+  '源码安装完整命令': 'Complete source install command', '中转机上传命令': 'Relay host upload command', '本机下载与校验命令': 'Download and verify on this machine',
+  '安装当前 Relay，配置各自凭据': 'Install Relay and configure credentials', '用一个小文件跑通上传': 'Run an upload with a small file', '按同一对象前缀下载，再验证': 'Download by the same object prefix and verify',
+  '镜像推到 Hub，': 'Push images to Hub,', '再分发到 ACR / TCR。': 'then distribute to ACR / TCR.', 'Xfer Relay': 'Xfer Relay', 'Xfer Sync': 'Xfer Sync',
+  '中转机': 'Relay host', '本机': 'This machine', '七牛 Kodo': 'Qiniu Kodo', '能访问源文件 · 运行上传': 'Can access source files · runs upload', '同一个 Bucket · 临时存放对象': 'Same bucket · temporary objects', '运行下载 · 校验文件': 'Runs download · verifies files',
+  '先准备好': 'Prepare first', '两端安装当前 Xfer Relay、七牛 ': 'Install current Xfer Relay on both machines; ', '；先用 ': '; first check with ', ' 检查。': '.', '同一个测试 Bucket 与可访问的网络；中转机凭据可写，本机凭据可读。AK/SK 只在各自设备的向导输入。': 'Use one test bucket and reachable network. The relay credentials need write access; this machine needs read access. Enter AK/SK only in each local wizard.', '第一次只传小文件，无需 Docker 或 zstd；传 Docker 镜像时才额外需要这两项。': 'Start with a small file. Docker and zstd are only needed for Docker image archives.',
+  '两台设备 · 终端': 'Two machines · terminal', '中转机 · 终端': 'Relay host · terminal', '适合两台设备无法直接互传，但都能访问七牛 Kodo 的情况。': 'Use this when two devices cannot connect directly but both can reach Qiniu Kodo.',
+  '需要 Git、make、Bash 和 Go 1.24+。在尚未克隆仓库的目录执行完整命令；已有仓库时在仓库根运行 ': 'Requires Git, make, Bash and Go 1.24+. Run the complete command in a directory without a checkout; run ', '。默认安装到 ': '. The default install directory is ', '，无需 sudo。': '; no sudo is required.',
+  '在 ': 'In ', ' 中选「七牛 Kodo」，填 AK/SK、同一个 Bucket 和对象前缀；暂不用 Harbor 就直接回车跳过。密钥按当前用户保存在本机权限 0600 的明文配置中，请勿分享；保存成功不代表联网鉴权已通过。': ', choose Qiniu Kodo and enter AK/SK, bucket and prefix. Press Enter to skip Harbor. Credentials are stored locally with mode 0600; do not share them. Saving does not verify network authentication.',
+  '以下命令创建独立临时目录和前缀，上传 ': 'These commands create an isolated temporary directory and prefix, then upload ', ' 与校验文件。记下最后输出的前缀，交给本机。': ' and a checksum file. Give the final prefix to the other machine.', '对象位置：': 'Object location: ', '本机下载时使用这个前缀：': 'Use this prefix on the receiving machine: ',
+  '完成标志：看到 ': 'Done when you see ', ' 和 ': ' and ', '。前缀下载本身不自动校验；这里显式检查 SHA256。确认后只在七牛控制台清理本次测试前缀，保留其他对象。': '. Prefix downloads do not verify automatically; this command checks SHA256 explicitly. After confirmation, delete only this test prefix in the Qiniu console.',
+  '需要自动分发镜像？继续看 Sync 指南': 'Need automatic image distribution? Continue to the Sync guide', '拉取固定版本的公开 Sync 镜像': 'Pull the pinned public Sync image', '分别保存三个文件': 'Save the three files separately', '检查配置并启动': 'Validate configuration and start', '让 Hub 的 Webhook 找到 Sync': 'Point the Hub webhook at Sync', '推送测试标签，核对两端结果': 'Push a test tag and compare both sides', '需要细节时，回到指南。': 'Return to the guide when you need details.',
+}
+const localeAttrs = {
+  zh: { title: 'Xfer — 跨网络传文件，向多仓库分发镜像', description: 'Xfer：用 Relay 经七牛 Kodo 把文件带回本机，或用 Sync 将 Hub 镜像分发到 ACR / TCR。选择任务，按中文指南完成第一次传输。', lang: 'zh-CN', toggle: 'EN', label: '切换到英文' },
+  en: { title: 'Xfer — Transfer across networks, distribute images', description: 'Xfer: use Relay with Qiniu Kodo to bring files home, or Sync to distribute Hub images to ACR / TCR. Choose a task and follow the first-use guide.', lang: 'en', toggle: '中', label: '切换到简体中文' },
+}
+const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+const originalNodes = []
+for (let node = textWalker.nextNode(); node; node = textWalker.nextNode()) if (!node.parentElement.closest('code,pre,script,style')) originalNodes.push([node, node.textContent])
+const originalLabels = [...document.querySelectorAll('[aria-label]')].map((node) => [node, node.getAttribute('aria-label')])
+function setLocale(locale) {
+  const english = locale === 'en'
+  for (const [node, original] of originalNodes) node.textContent = english ? (localeText[original] ?? original) : original
+  const attrs = localeAttrs[locale]
+  document.documentElement.lang = attrs.lang
+  document.title = attrs.title
+  document.querySelector('meta[name="description"]').content = attrs.description
+  const toggle = document.querySelector('.locale-toggle')
+  toggle.textContent = attrs.toggle
+  toggle.setAttribute('aria-label', attrs.label)
+  document.querySelectorAll('.copy button').forEach((button) => {
+    const label = button.querySelector('.sr-only')?.textContent || ''
+    button.firstChild.textContent = english ? 'Copy ' : '复制'
+    button.setAttribute('aria-label', english ? `Copy ${label}` : `复制${label}`)
+  })
+  for (const [node, original] of originalLabels) {
+    const translated = english ? (localeText[original] ?? original) : original
+    node.setAttribute('aria-label', translated)
+  }
+  localStorage.setItem('xfer-locale', locale)
+}
+document.querySelector('.locale-toggle').addEventListener('click', () => setLocale(document.documentElement.lang === 'en' ? 'zh' : 'en'))
+setLocale(localStorage.getItem('xfer-locale') === 'en' ? 'en' : 'zh')

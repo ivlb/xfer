@@ -3,10 +3,12 @@ package config
 import (
 	"errors"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
@@ -74,6 +76,11 @@ type Storage struct {
 	DownloadOrigin string `yaml:"downloadOrigin,omitempty" json:"downloadOrigin,omitempty"`
 	AccessKeyRef   string `yaml:"accessKeyRef,omitempty" json:"accessKeyRef,omitempty"`
 	SecretKeyRef   string `yaml:"secretKeyRef,omitempty" json:"secretKeyRef,omitempty"`
+	Address        string `yaml:"address,omitempty" json:"address,omitempty"`
+	User           string `yaml:"user,omitempty" json:"user,omitempty"`
+	Root           string `yaml:"root,omitempty" json:"root,omitempty"`
+	IdentityFile   string `yaml:"identityFile,omitempty" json:"identityFile,omitempty"`
+	KnownHosts     string `yaml:"knownHosts,omitempty" json:"knownHosts,omitempty"`
 }
 type Config struct {
 	Version        int                `yaml:"version" json:"version"`
@@ -121,7 +128,17 @@ func Load(file, profile string) (Config, Profile, error) {
 }
 
 func (s Storage) valid() bool {
+	if s.Type != "sftp" && (s.Address != "" || s.User != "" || s.Root != "" || s.IdentityFile != "" || s.KnownHosts != "") {
+		return false
+	}
 	switch s.Type {
+	case "sftp":
+		host, port, err := net.SplitHostPort(s.Address)
+		n, portErr := strconv.Atoi(port)
+		return err == nil && host != "" && !strings.ContainsAny(host, " /\\\t\r\n") && portErr == nil && n > 0 && n <= 65535 &&
+			s.User != "" && !strings.ContainsAny(s.User, " /\\\t\r\n\x00") && strings.HasPrefix(s.Root, "/") && s.Root != "/" && !strings.ContainsAny(s.Root, "\x00\r\n") &&
+			filepath.IsAbs(s.KnownHosts) && (s.IdentityFile == "" || filepath.IsAbs(s.IdentityFile)) &&
+			s.CredentialRef == "" && s.AccessKeyRef == "" && s.SecretKeyRef == "" && s.Bucket == "" && s.Prefix == "" && s.DownloadOrigin == ""
 	case "local":
 		return s.Bucket == "" && s.Prefix == "" && s.DownloadOrigin == "" && s.AccessKeyRef == "" && s.SecretKeyRef == "" &&
 			(s.CredentialRef == "" || ValidCredentialRef(s.CredentialRef))
@@ -134,6 +151,8 @@ func (s Storage) valid() bool {
 		return false
 	}
 }
+
+func ValidStorage(s Storage) bool { return s.valid() }
 
 func ValidCredentialRef(ref string) bool {
 	if !strings.HasPrefix(ref, "env:") || len(ref) <= 4 {

@@ -7,6 +7,9 @@ mkdir -p "$WORKDIR"/{tmp,logs,inbox,done,failed,download}
 export TMPDIR="$WORKDIR/tmp"
 mkdir -p "$TMPDIR"
 
+# Always use the verified, user-local executable selected by Xfer.
+qshell() { "${XFER_QSHELL:?请重新运行 xfer init}" "$@"; }
+
 need_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "缺少命令: $1"
 }

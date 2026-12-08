@@ -14,10 +14,10 @@ make install
 
 没有 `make` 时，可用 `bash install.sh`。默认安装到 `~/.local/bin`，不会要求 `sudo`。
 
-**只想试官网安装？** 截至 2026 年 11 月 20 日，官网只发布了 Intel Mac 的 `0.1.0-preview.1`，尚未包含本文的新向导和新版卸载逻辑。`uname -sm` 显示 `Darwin x86_64` 时可运行：
+**只想试官网安装？** 截至 2026 年 12 月 8 日，官网仍只发布 Intel Mac 的 `0.1.0-preview.1` 旧预览；当前候选尚未公开发布。新版本发布后，固定版本安装命令为：
 
 ```bash
-curl -fsSL https://xfer.vlb.cn/install.sh | sh
+curl -fsSL https://xfer.vlb.cn/install.sh | XFER_VERSION=0.1.0-preview.1 sh
 ```
 
 两种方式安装后，都在终端检查：
@@ -29,18 +29,20 @@ xfer version
 
 看到 `xfer` 和版本号就表示安装成功；源码构建可能显示 `xfer dev`。`export` 只对当前终端生效，要让以后打开的终端也能找到它，可把这一行加到 `~/.zshrc`（zsh）或 `~/.bashrc`（Bash）。
 
-## 第二步：配置七牛
+## 第二步：配置七牛或自有中转机
 
-先在七牛控制台准备一个你有读写权限的对象存储空间，以及对应的 Access Key 和 Secret Key。上传、下载还需要安装七牛的 `qshell`；先运行 `qshell version`，确认终端能找到它。第一次建议用测试空间，不必安装 Docker 或 zstd。
+先在七牛控制台准备一个你有读写权限的对象存储空间，以及对应的 Access Key 和 Secret Key。选择七牛时，`xfer init` 会在用户数据目录准备官方固定版本 qshell（v2.22.1），先做 SHA256 校验再原子安装；不改系统 PATH、不使用 sudo。普通 `xfer put/get` 直接复用 Go SDK，不需要 qshell。第一次建议用测试空间，不必安装 Docker 或 zstd。
 
 ```bash
 xfer init
 ```
 
-1. 用 **↑ / ↓** 选中「七牛 Kodo」，按 **回车**。不用输入编号。
+1. 用 **↑ / ↓** 选中「七牛 Kodo」或「自有服务器 SSH/SFTP」，按 **回车**。不用输入编号。
 2. 按提示粘贴 **AK** 和 **SK**，分别按回车。输入不显示是正常的。
 3. 填 **Bucket**（七牛控制台显示的空间名称，不是下载网址）。**对象前缀**相当于空间里的一个目录；第一次可以直接回车使用 `xfer`。
-4. 暂时不用 Harbor，在「Harbor 地址」处直接回车。看到「已保存七牛配置」即完成；需要取消时按 **Ctrl+C**。
+4. 暂时不用 Harbor，在「Harbor 地址」处直接回车。看到「已保存七牛配置」即完成；需要取消时按 **Ctrl+C**。中途取消、下载超时或校验失败都不会替换旧配置。
+
+选择 SSH/SFTP 时填写服务器 `host:port`、用户、已存在的远端绝对目录、可选私钥路径和 `known_hosts`。Xfer 只使用 SSH agent/密钥认证和 SFTP 子系统，先验证主机身份与目录，再追加 profile；不执行远程命令、不覆盖已有 profile、不保存密码。对象写入配置目录下的受限子目录并以摘要校验后原子发布。
 
 配置按当前用户保存，换目录也能用，不需要项目 `.env`。AK/SK 存在权限为 `0600` 的本地明文 `workflow.json` 中，请勿分享。默认位置是 macOS 的 `~/Library/Application Support/xfer/` 或 Linux 的 `~/.config/xfer/`（支持 `XDG_CONFIG_HOME`），也可用绝对路径 `XFER_HOME` 隔离。旧版使用 `.env` 的用户升级后需重新初始化一次；旧文件不会被自动导入或删除。`put/get` 使用独立的 `config.yaml`。
 
@@ -89,7 +91,8 @@ curl -fsSL https://xfer.vlb.cn/install.sh | sh -s -- --uninstall
 | `xfer: command not found` | 先执行第一步的 `export PATH=...`，再用 `command -v xfer` 确认运行的是哪一个文件。 |
 | `release not found` 或 `404` | 该版本或平台的安装包未发布。先检查 `uname -sm`，不要重复执行同一命令；可以改走源码安装。 |
 | `xfer init` 还要求选择 `.env` 目录 | 运行的是旧版。先安装仓库里的新版本，再运行 `xfer init`。 |
-| 找不到 `qshell` 或七牛鉴权失败 | 先用 `qshell version` 检查工具，再核对 AK/SK、Bucket 和读写权限。`xfer init` 保存成功不代表已联网验证密钥。 |
+| qshell 官方下载超时或校验失败 | 检查网络后重跑 `xfer init`；归档会保留在用户数据目录，校验通过前不会替换可用文件。普通 `xfer put/get` 不依赖 qshell。 |
+| SSH 主机身份或目录验证失败 | 核对 `known_hosts` 指纹、密钥授权和远端专用目录；Xfer 不会绕过主机校验或回退到远程 shell。 |
 
 ## 上传
 

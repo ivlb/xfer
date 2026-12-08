@@ -78,7 +78,7 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		if len(args) != 0 {
 			return fail(domain.E(domain.InvalidConfig, "用法: xfer init"), false, out, stderr, "")
 		}
-		if err := workflowInit(in, out, path); err != nil {
+		if err := workflowInit(ctx, in, out, path); err != nil {
 			return fail(err, false, out, stderr, "")
 		}
 		return 0
@@ -90,12 +90,23 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 	if name == "harbor" && cfg.HarborRegistry == "" {
 		return fail(domain.E(domain.InvalidConfig, "请先运行 xfer init 配置 Harbor"), false, out, stderr, "")
 	}
+	qshell := os.Getenv("XFER_QSHELL")
+	if qshell == "" {
+		qshell, _ = exec.LookPath("qshell")
+	}
+	if qshell == "" {
+		qshell, err = ensureQshell(ctx, paths.Data)
+		if err != nil {
+			return fail(err, false, out, stderr, "")
+		}
+	}
 	script, err := workflows.Script(name)
 	if err != nil {
 		return fail(domain.E(domain.Internal, "缺少工作流脚本"), false, out, stderr, "")
 	}
 	cmd := exec.CommandContext(ctx, "bash", append([]string{"-c", string(script), "xfer " + name}, args...)...)
 	cmd.Env = append(os.Environ(),
+		"XFER_QSHELL="+qshell,
 		"WORKDIR="+filepath.Join(paths.Data, "workflow"),
 		"QINIU_AK="+cfg.AccessKey, "QINIU_SK="+cfg.SecretKey,
 		"QINIU_BUCKET="+cfg.Bucket, "QINIU_PREFIX="+cfg.Prefix,

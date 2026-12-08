@@ -21,6 +21,11 @@
       "name": "xfer-global-init",
       "created_at": "2026-11-20T13:18:35.444300",
       "status": "proposed"
+    },
+    {
+      "name": "relay-first-use",
+      "created_at": "2026-12-08T14:59:47.256808",
+      "status": "proposed"
     }
   ],
   "archived": []
