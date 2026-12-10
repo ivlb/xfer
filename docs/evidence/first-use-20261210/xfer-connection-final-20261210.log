@@ -1,0 +1,10 @@
+$ go test -race -count=1 -v -run TestConnection -timeout 35s ./apps/relay/internal/cli
+=== RUN   TestConnectionUnconfiguredAndJSONContract
+--- PASS: TestConnectionUnconfiguredAndJSONContract (0.01s)
+=== RUN   TestConnectionQiniuReadOnlyHTTP
+    connection_test.go:185: read-only HTTP fixture: region queries=1 authenticated lists=4; auth, network, timeout and cancellation checked
+--- PASS: TestConnectionQiniuReadOnlyHTTP (0.55s)
+PASS
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/cli	2.641s
+
+EXIT_CODE=0 SECONDS=7.282

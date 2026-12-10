@@ -1,0 +1,157 @@
+$ python3 apps/web/scripts/test-release.py --base http://127.0.0.1:4174 --version 0.1.0-local.20261210.1 --commit 51b023c55becd4dce8b7b9c4e825891c80883e27 --directory /tmp/xfer-candidate-20261210
+$ file /tmp/xfer-candidate-20261210/darwin-amd64/xfer
+exit=0
+/tmp/xfer-candidate-20261210/darwin-amd64/xfer: Mach-O 64-bit executable x86_64
+
+$ go version -m /tmp/xfer-candidate-20261210/darwin-amd64/xfer
+exit=0
+/tmp/xfer-candidate-20261210/darwin-amd64/xfer: go1.27.3
+	path	github.com/qiniu-kit/xfer/apps/relay
+	mod	github.com/qiniu-kit/xfer	v0.0.0-20261210060811-51b023c55bec+dirty	
+	dep	github.com/BurntSushi/toml	v1.3.2	h1:o7IhLm0Msx3BaB+n3Ag7L8EVlByGnpq14C4YWiu/gL8=
+	dep	github.com/alex-ant/gomath	v0.0.0-20160516115720-89013a210a82	h1:7dONQ3WNZ1zy960TmkxJPuwoolZwL7xKtpcM04MBnt4=
+	dep	github.com/gofrs/flock	v0.8.1	h1:+gYjHKf32LDeiEEFhQaotPbLuUXjY5ZqxKgXy7n59aw=
+	dep	github.com/kr/fs	v0.1.0	h1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=
+	dep	github.com/pkg/sftp	v1.13.10	h1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=
+	dep	github.com/qiniu/go-sdk/v7	v7.30.1	h1:jnJL7N8l9GUMK59D8Js5LEqQPtEacJUDiHAJjYS9zfA=
+	dep	golang.org/x/crypto	v0.46.0	h1:cKRW/pmt1pKAfetfu+RCEvjvZkA9RimPbh7bhFjGVBU=
+	dep	golang.org/x/sync	v0.3.0	h1:ftCYgMx6zT/asHUrPw8BLLscYtGznsLAnjq5RH9P66E=
+	dep	golang.org/x/sys	v0.39.0	h1:CvCKL8MeisomCi6qNZ+wbb0DN9E5AATixKsvNtMoMFk=
+	dep	golang.org/x/term	v0.38.0	h1:PQ5pkm/rLO6HnxFR7N2lJHOZX6Kez5Y1gDSJla6jo7Q=
+	dep	gopkg.in/yaml.v3	v3.0.1	h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+	dep	modernc.org/fileutil	v1.0.0	h1:Z1AFLZwl6BO8A5NldQg/xTSjGLetp+1Ubvl4alfGx8w=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	DefaultGODEBUG=containermaxprocs=0,cryptocustomrand=1,decoratemappings=0,httpservecontentmaxranges=1,tlssecpmlkem=0,tlssha1=1,tracebacklabels=0,updatemaxprocs=0,urlstrictcolons=0,x509sha256skid=0,x509sslcertoverrideplatform=0
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=darwin
+	build	GOAMD64=v1
+	build	vcs=git
+	build	vcs.revision=51b023c55becd4dce8b7b9c4e825891c80883e27
+	build	vcs.time=2026-12-10T06:08:11Z
+	build	vcs.modified=true
+
+PASS HTTP 200, SHA256=00487a8467a3a93cc21628193eb56bbff85199195dfdb691598cb01d88f72bf7, machine=Mach-O 64-bit executable x86_64, metadata={'version': '0.1.0-local.20261210.1', 'commit': '51b023c55becd4dce8b7b9c4e825891c80883e27', 'buildTime': '2026-12-10T06:08:12Z', 'os': 'darwin', 'arch': 'amd64'}
+$ file /tmp/xfer-candidate-20261210/darwin-arm64/xfer
+exit=0
+/tmp/xfer-candidate-20261210/darwin-arm64/xfer: Mach-O 64-bit executable arm64
+
+$ go version -m /tmp/xfer-candidate-20261210/darwin-arm64/xfer
+exit=0
+/tmp/xfer-candidate-20261210/darwin-arm64/xfer: go1.27.3
+	path	github.com/qiniu-kit/xfer/apps/relay
+	mod	github.com/qiniu-kit/xfer	v0.0.0-20261210060811-51b023c55bec+dirty	
+	dep	github.com/BurntSushi/toml	v1.3.2	h1:o7IhLm0Msx3BaB+n3Ag7L8EVlByGnpq14C4YWiu/gL8=
+	dep	github.com/alex-ant/gomath	v0.0.0-20160516115720-89013a210a82	h1:7dONQ3WNZ1zy960TmkxJPuwoolZwL7xKtpcM04MBnt4=
+	dep	github.com/gofrs/flock	v0.8.1	h1:+gYjHKf32LDeiEEFhQaotPbLuUXjY5ZqxKgXy7n59aw=
+	dep	github.com/kr/fs	v0.1.0	h1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=
+	dep	github.com/pkg/sftp	v1.13.10	h1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=
+	dep	github.com/qiniu/go-sdk/v7	v7.30.1	h1:jnJL7N8l9GUMK59D8Js5LEqQPtEacJUDiHAJjYS9zfA=
+	dep	golang.org/x/crypto	v0.46.0	h1:cKRW/pmt1pKAfetfu+RCEvjvZkA9RimPbh7bhFjGVBU=
+	dep	golang.org/x/sync	v0.3.0	h1:ftCYgMx6zT/asHUrPw8BLLscYtGznsLAnjq5RH9P66E=
+	dep	golang.org/x/sys	v0.39.0	h1:CvCKL8MeisomCi6qNZ+wbb0DN9E5AATixKsvNtMoMFk=
+	dep	golang.org/x/term	v0.38.0	h1:PQ5pkm/rLO6HnxFR7N2lJHOZX6Kez5Y1gDSJla6jo7Q=
+	dep	gopkg.in/yaml.v3	v3.0.1	h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+	dep	modernc.org/fileutil	v1.0.0	h1:Z1AFLZwl6BO8A5NldQg/xTSjGLetp+1Ubvl4alfGx8w=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	DefaultGODEBUG=containermaxprocs=0,cryptocustomrand=1,decoratemappings=0,httpservecontentmaxranges=1,tlssecpmlkem=0,tlssha1=1,tracebacklabels=0,updatemaxprocs=0,urlstrictcolons=0,x509sha256skid=0,x509sslcertoverrideplatform=0
+	build	CGO_ENABLED=0
+	build	GOARCH=arm64
+	build	GOOS=darwin
+	build	GOARM64=v8.0
+	build	vcs=git
+	build	vcs.revision=51b023c55becd4dce8b7b9c4e825891c80883e27
+	build	vcs.time=2026-12-10T06:08:11Z
+	build	vcs.modified=true
+
+PASS HTTP 200, SHA256=eec3123a23d3e09534226d6341a6d22a58f8c81f7fae26b02db3ecfad960e89f, machine=Mach-O 64-bit executable arm64, metadata={'version': '0.1.0-local.20261210.1', 'commit': '51b023c55becd4dce8b7b9c4e825891c80883e27', 'buildTime': '2026-12-10T06:08:12Z', 'os': 'darwin', 'arch': 'arm64'}
+$ file /tmp/xfer-candidate-20261210/linux-amd64/xfer
+exit=0
+/tmp/xfer-candidate-20261210/linux-amd64/xfer: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=VCXIkMb3iPo6wEy2DOHT/DAd_B1uGnBovdj09qnmn/3uVNjQildCTIT897DVMu/I-dPGwC1JBFBNIHlLKH7, BuildID[sha1]=4de649248bf22b04d53476790842ff9cc5fc02b8, with debug_info, not stripped
+
+$ go version -m /tmp/xfer-candidate-20261210/linux-amd64/xfer
+exit=0
+/tmp/xfer-candidate-20261210/linux-amd64/xfer: go1.27.3
+	path	github.com/qiniu-kit/xfer/apps/relay
+	mod	github.com/qiniu-kit/xfer	v0.0.0-20261210060811-51b023c55bec+dirty	
+	dep	github.com/BurntSushi/toml	v1.3.2	h1:o7IhLm0Msx3BaB+n3Ag7L8EVlByGnpq14C4YWiu/gL8=
+	dep	github.com/alex-ant/gomath	v0.0.0-20160516115720-89013a210a82	h1:7dONQ3WNZ1zy960TmkxJPuwoolZwL7xKtpcM04MBnt4=
+	dep	github.com/gofrs/flock	v0.8.1	h1:+gYjHKf32LDeiEEFhQaotPbLuUXjY5ZqxKgXy7n59aw=
+	dep	github.com/kr/fs	v0.1.0	h1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=
+	dep	github.com/pkg/sftp	v1.13.10	h1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=
+	dep	github.com/qiniu/go-sdk/v7	v7.30.1	h1:jnJL7N8l9GUMK59D8Js5LEqQPtEacJUDiHAJjYS9zfA=
+	dep	golang.org/x/crypto	v0.46.0	h1:cKRW/pmt1pKAfetfu+RCEvjvZkA9RimPbh7bhFjGVBU=
+	dep	golang.org/x/sync	v0.3.0	h1:ftCYgMx6zT/asHUrPw8BLLscYtGznsLAnjq5RH9P66E=
+	dep	golang.org/x/sys	v0.39.0	h1:CvCKL8MeisomCi6qNZ+wbb0DN9E5AATixKsvNtMoMFk=
+	dep	golang.org/x/term	v0.38.0	h1:PQ5pkm/rLO6HnxFR7N2lJHOZX6Kez5Y1gDSJla6jo7Q=
+	dep	gopkg.in/yaml.v3	v3.0.1	h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+	dep	modernc.org/fileutil	v1.0.0	h1:Z1AFLZwl6BO8A5NldQg/xTSjGLetp+1Ubvl4alfGx8w=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	DefaultGODEBUG=containermaxprocs=0,cryptocustomrand=1,decoratemappings=0,httpservecontentmaxranges=1,tlssecpmlkem=0,tlssha1=1,tracebacklabels=0,updatemaxprocs=0,urlstrictcolons=0,x509sha256skid=0,x509sslcertoverrideplatform=0
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	GOAMD64=v1
+	build	vcs=git
+	build	vcs.revision=51b023c55becd4dce8b7b9c4e825891c80883e27
+	build	vcs.time=2026-12-10T06:08:11Z
+	build	vcs.modified=true
+
+PASS HTTP 200, SHA256=64e4777fef89134a5e38fd27665424bf59a045d065078a8719ffc9816e49a277, machine=ELF 64-bit LSB executable, x86-64, metadata={'version': '0.1.0-local.20261210.1', 'commit': '51b023c55becd4dce8b7b9c4e825891c80883e27', 'buildTime': '2026-12-10T06:08:12Z', 'os': 'linux', 'arch': 'amd64'}
+$ file /tmp/xfer-candidate-20261210/linux-arm64/xfer
+exit=0
+/tmp/xfer-candidate-20261210/linux-arm64/xfer: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=ApUtgEHuxtR7O3m-MkSU/8PGGrpjNtl1seZ7LtLAO/FfxHrxb3s9E1tclPVzMZ/Q-nwiwCDau7CRzG_HhY8, BuildID[sha1]=a682f03516af12224f08dddf8ea0b840b33c9c36, with debug_info, not stripped
+
+$ go version -m /tmp/xfer-candidate-20261210/linux-arm64/xfer
+exit=0
+/tmp/xfer-candidate-20261210/linux-arm64/xfer: go1.27.3
+	path	github.com/qiniu-kit/xfer/apps/relay
+	mod	github.com/qiniu-kit/xfer	v0.0.0-20261210060811-51b023c55bec+dirty	
+	dep	github.com/BurntSushi/toml	v1.3.2	h1:o7IhLm0Msx3BaB+n3Ag7L8EVlByGnpq14C4YWiu/gL8=
+	dep	github.com/alex-ant/gomath	v0.0.0-20160516115720-89013a210a82	h1:7dONQ3WNZ1zy960TmkxJPuwoolZwL7xKtpcM04MBnt4=
+	dep	github.com/gofrs/flock	v0.8.1	h1:+gYjHKf32LDeiEEFhQaotPbLuUXjY5ZqxKgXy7n59aw=
+	dep	github.com/kr/fs	v0.1.0	h1:Jskdu9ieNAYnjxsi0LbQp1ulIKZV1LAFgK1tWhpZgl8=
+	dep	github.com/pkg/sftp	v1.13.10	h1:+5FbKNTe5Z9aspU88DPIKJ9z2KZoaGCu6Sr6kKR/5mU=
+	dep	github.com/qiniu/go-sdk/v7	v7.30.1	h1:jnJL7N8l9GUMK59D8Js5LEqQPtEacJUDiHAJjYS9zfA=
+	dep	golang.org/x/crypto	v0.46.0	h1:cKRW/pmt1pKAfetfu+RCEvjvZkA9RimPbh7bhFjGVBU=
+	dep	golang.org/x/sync	v0.3.0	h1:ftCYgMx6zT/asHUrPw8BLLscYtGznsLAnjq5RH9P66E=
+	dep	golang.org/x/sys	v0.39.0	h1:CvCKL8MeisomCi6qNZ+wbb0DN9E5AATixKsvNtMoMFk=
+	dep	golang.org/x/term	v0.38.0	h1:PQ5pkm/rLO6HnxFR7N2lJHOZX6Kez5Y1gDSJla6jo7Q=
+	dep	gopkg.in/yaml.v3	v3.0.1	h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+	dep	modernc.org/fileutil	v1.0.0	h1:Z1AFLZwl6BO8A5NldQg/xTSjGLetp+1Ubvl4alfGx8w=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	DefaultGODEBUG=containermaxprocs=0,cryptocustomrand=1,decoratemappings=0,httpservecontentmaxranges=1,tlssecpmlkem=0,tlssha1=1,tracebacklabels=0,updatemaxprocs=0,urlstrictcolons=0,x509sha256skid=0,x509sslcertoverrideplatform=0
+	build	CGO_ENABLED=0
+	build	GOARCH=arm64
+	build	GOOS=linux
+	build	GOARM64=v8.0
+	build	vcs=git
+	build	vcs.revision=51b023c55becd4dce8b7b9c4e825891c80883e27
+	build	vcs.time=2026-12-10T06:08:11Z
+	build	vcs.modified=true
+
+PASS HTTP 200, SHA256=593aa67429b058afe63e6e98fbc376f2171ed0579f637e2e61afa04d53df359a, machine=ELF 64-bit LSB executable, ARM aarch64, metadata={'version': '0.1.0-local.20261210.1', 'commit': '51b023c55becd4dce8b7b9c4e825891c80883e27', 'buildTime': '2026-12-10T06:08:12Z', 'os': 'linux', 'arch': 'arm64'}
+$ sh -c 'curl -fsSL http://127.0.0.1:4174/install.sh | XFER_VERSION=0.1.0-local.20261210.1 sh'
+exit=0
+installed /private/tmp/xfer-candidate-20261210/bin space/xfer (xfer 0.1.0-local.20261210.1 (51b023c55becd4dce8b7b9c4e825891c80883e27, 2026-12-10T06:08:12Z))
+add /private/tmp/xfer-candidate-20261210/bin space to PATH if needed, then run: xfer init
+
+$ '/tmp/xfer-candidate-20261210/bin space/xfer' version --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","version":"0.1.0-local.20261210.1","commit":"51b023c55becd4dce8b7b9c4e825891c80883e27","buildTime":"2026-12-10T06:08:12Z","os":"darwin","arch":"amd64"}
+
+$ '/tmp/xfer-candidate-20261210/bin space/xfer' doctor --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","checks":[{"name":"cli","status":"ok"},{"name":"config","status":"ok"},{"name":"working-byte-limit","status":"ok","detail":"10737418240"},{"name":"data","status":"ok"},{"name":"tasks","status":"ok"},{"name":"tmp","status":"ok"},{"name":"objects","status":"ok"}]}
+
+PASS native automatic selection and installation: darwin/amd64; executable=/tmp/xfer-candidate-20261210/bin space/xfer
+
+EXIT_CODE=0 SECONDS=3.274

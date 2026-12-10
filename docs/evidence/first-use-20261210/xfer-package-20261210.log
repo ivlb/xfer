@@ -1,0 +1,3 @@
+$ sh apps/web/scripts/package-release.sh
+
+EXIT_CODE=0 SECONDS=20.669

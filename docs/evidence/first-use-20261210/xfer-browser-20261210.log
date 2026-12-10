@@ -1,0 +1,24 @@
+$ python3 apps/web/scripts/test-locales.py 7701d729-fb35-41ee-bc38-d1d75c380cf2
+PASS zh-CN 1440px download click 1: [{'filename': 'xfer-darwin-amd64.tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px download click 2: [{'filename': 'xfer-darwin-arm64.tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px download click 3: [{'filename': 'xfer-linux-amd64.tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px download click 4: [{'filename': 'xfer-linux-arm64.tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px: metadata, refresh, three steps, downloads, both guides, 16 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/evidence/first-use-20261210-zh-CN-1440px.png
+PASS en 1440px download click 1: [{'filename': 'xfer-darwin-amd64 (1).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 1440px download click 2: [{'filename': 'xfer-darwin-arm64 (1).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 1440px download click 3: [{'filename': 'xfer-linux-amd64 (1).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 1440px download click 4: [{'filename': 'xfer-linux-arm64 (1).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 1440px: metadata, refresh, three steps, downloads, both guides, 16 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/evidence/first-use-20261210-en-1440px.png
+PASS zh-CN 390px download click 1: [{'filename': 'xfer-darwin-amd64 (2).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 390px download click 2: [{'filename': 'xfer-darwin-arm64 (2).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 390px download click 3: [{'filename': 'xfer-linux-amd64 (2).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 390px download click 4: [{'filename': 'xfer-linux-arm64 (2).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 390px: metadata, refresh, three steps, downloads, both guides, 16 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/evidence/first-use-20261210-zh-CN-390px.png
+PASS en 390px download click 1: [{'filename': 'xfer-darwin-amd64 (3).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 2: [{'filename': 'xfer-darwin-arm64 (3).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 3: [{'filename': 'xfer-linux-amd64 (3).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 4: [{'filename': 'xfer-linux-arm64 (3).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px: metadata, refresh, three steps, downloads, both guides, 16 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/evidence/first-use-20261210-en-390px.png
+PASS browser console: no errors
+
+EXIT_CODE=0 SECONDS=763.673

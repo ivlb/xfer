@@ -115,6 +115,37 @@ func TestConnectionQiniuReadOnlyHTTP(t *testing.T) {
 	if discovery.Load() == 0 || lists.Load() < 3 {
 		t.Fatal("did not perform discovery and authenticated HTTP requests")
 	}
+	status.Store(200)
+	t.Setenv("CONNECTION_AK", workflow.AccessKey)
+	t.Setenv("CONNECTION_SK", workflow.SecretKey)
+	configFile := filepath.Join(home, "config.yaml")
+	if err := os.WriteFile(configFile, []byte(`version: 1
+currentProfile: relay
+profiles:
+  relay: {storage: qiniu, maxWorkingBytes: 1048576}
+storages:
+  qiniu:
+    type: qiniu
+    bucket: connection-test
+    prefix: demo
+    downloadOrigin: https://download.invalid
+    accessKeyRef: env:CONNECTION_AK
+    secretKeyRef: env:CONNECTION_SK
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var yamlOut, yamlErr bytes.Buffer
+	if code := Run(context.Background(), []string{"test", "--profile", "relay", "--json"}, &yamlOut, &yamlErr); code != 0 {
+		t.Fatalf("YAML Qiniu connection: %d %s %s", code, yamlOut.String(), yamlErr.String())
+	}
+	t.Setenv("CONNECTION_SK", "")
+	yamlOut.Reset()
+	if code := Run(context.Background(), []string{"test", "--json"}, &yamlOut, &yamlErr); code != 1 || !strings.Contains(yamlOut.String(), domain.AuthFailed) || strings.Contains(yamlOut.String(), "CONNECTION_SK") {
+		t.Fatalf("YAML missing credential: %d %s %s", code, yamlOut.String(), yamlErr.String())
+	}
+	if err := os.Remove(configFile); err != nil {
+		t.Fatal(err)
+	}
 	for _, canceled := range []bool{false, true} {
 		stalled.Store(true)
 		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)

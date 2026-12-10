@@ -102,8 +102,11 @@ for width, height in [(1440, 900), (390, 844)]:
         capture = browser('screenshot')
         destination = Path(__file__).resolve().parents[1] / 'evidence' / f'first-use-20261210-{language}-{width}px.png'
         shutil.copyfile(capture['path'], destination)
+        evaluate('(document.documentElement.style.scrollBehavior="auto")')
         for anchor in ['install', 'configure', 'transfer']:
-            activate(f'#relay .flow a[href="#{anchor}"]')
+            browser('focus', '--selector', f'#relay .flow a[href="#{anchor}"]')
+            browser('keypress', '--key', 'Enter')
+            assert abs(evaluate(f'document.getElementById("{anchor}").getBoundingClientRect().top') - 24) < 2
             capture = browser('screenshot')
             path = destination.with_name(destination.stem + f'-{anchor}.png')
             shutil.copyfile(capture['path'], path)

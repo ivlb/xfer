@@ -1,0 +1,15 @@
+$ python3 /tmp/xfer-capture-steps.py 7701d729-fb35-41ee-bc38-d1d75c380cf2
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: zh-CN 1440px install {'hash': '#install', 'y': 23.7890625, 'width': 1440, 'client': 1440}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: zh-CN 1440px configure {'hash': '#configure', 'y': 23.96875, 'width': 1440, 'client': 1440}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: zh-CN 1440px transfer {'hash': '#transfer', 'y': 24.015625, 'width': 1440, 'client': 1440}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: en 1440px install {'hash': '#install', 'y': 23.7890625, 'width': 1440, 'client': 1440}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: en 1440px configure {'hash': '#configure', 'y': 23.96875, 'width': 1440, 'client': 1440}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: en 1440px transfer {'hash': '#transfer', 'y': 24.1484375, 'width': 1440, 'client': 1440}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: zh-CN 390px install {'hash': '#install', 'y': 24.03125, 'width': 390, 'client': 390}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: zh-CN 390px configure {'hash': '#configure', 'y': 24.1484375, 'width': 390, 'client': 390}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: zh-CN 390px transfer {'hash': '#transfer', 'y': 23.765625, 'width': 390, 'client': 390}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: en 390px install {'hash': '#install', 'y': 24.1796875, 'width': 390, 'client': 390}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: en 390px configure {'hash': '#configure', 'y': 23.796875, 'width': 390, 'client': 390}
+PASS trusted keyboard activation, target geometry, no overflow and screenshot: en 390px transfer {'hash': '#transfer', 'y': 24.046875, 'width': 390, 'client': 390}
+
+EXIT_CODE=0 SECONDS=98.572

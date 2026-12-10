@@ -1,0 +1,4 @@
+$ sh apps/web/scripts/package-release.sh
+Unsupported release platform: freebsd/amd64
+
+EXIT_CODE=2 SECONDS=0.109

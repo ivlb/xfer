@@ -1,0 +1,65 @@
+$ go test -race -count=1 -timeout 90s -v ./apps/relay/internal/cli ./apps/relay/internal/storage/kodo ./apps/relay/internal/storage/sftp ./apps/relay/internal/tools
+=== RUN   TestVersionWithoutConfigAndRedactedShow
+--- PASS: TestVersionWithoutConfigAndRedactedShow (0.00s)
+=== RUN   TestFailureDoesNotPrintRawPath
+--- PASS: TestFailureDoesNotPrintRawPath (0.00s)
+=== RUN   TestKodoConfigDoesNotRequireCredentialsUntilTransfer
+--- PASS: TestKodoConfigDoesNotRequireCredentialsUntilTransfer (0.01s)
+=== RUN   TestWorkflowInit
+--- PASS: TestWorkflowInit (0.00s)
+=== RUN   TestWorkflowCleanup
+=== RUN   TestWorkflowCleanup/downloaded
+=== RUN   TestWorkflowCleanup/cached
+=== RUN   TestWorkflowCleanup/partial
+=== RUN   TestWorkflowCleanup/failed
+=== RUN   TestWorkflowCleanup/keep
+=== RUN   TestWorkflowCleanup/retagged
+--- PASS: TestWorkflowCleanup (20.39s)
+    --- PASS: TestWorkflowCleanup/downloaded (2.60s)
+    --- PASS: TestWorkflowCleanup/cached (3.32s)
+    --- PASS: TestWorkflowCleanup/partial (2.08s)
+    --- PASS: TestWorkflowCleanup/failed (3.16s)
+    --- PASS: TestWorkflowCleanup/keep (2.87s)
+    --- PASS: TestWorkflowCleanup/retagged (6.35s)
+=== RUN   TestConnectionUnconfiguredAndJSONContract
+--- PASS: TestConnectionUnconfiguredAndJSONContract (0.00s)
+=== RUN   TestConnectionQiniuReadOnlyHTTP
+    connection_test.go:154: read-only HTTP fixture: region queries=1 authenticated lists=3; auth, network, timeout and cancellation checked
+--- PASS: TestConnectionQiniuReadOnlyHTTP (0.91s)
+PASS
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/cli	27.606s
+=== RUN   TestSDKInsertUsesObjectScopedInsertOnlyPolicy
+--- PASS: TestSDKInsertUsesObjectScopedInsertOnlyPolicy (0.05s)
+=== RUN   TestStorePublishesOnlyVerifiedPayload
+--- PASS: TestStorePublishesOnlyVerifiedPayload (0.00s)
+=== RUN   TestConcurrentReferenceWinnerIsPreserved
+--- PASS: TestConcurrentReferenceWinnerIsPreserved (0.00s)
+=== RUN   TestSignedDownloadRejectsRedirect
+--- PASS: TestSignedDownloadRejectsRedirect (0.03s)
+PASS
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/kodo	3.259s
+=== RUN   TestFixtureServer
+    sftp_test.go:207: only used by the real CLI integration script
+--- SKIP: TestFixtureServer (0.00s)
+=== RUN   TestSFTPAgentIdentityAndPaths
+--- PASS: TestSFTPAgentIdentityAndPaths (0.15s)
+=== RUN   TestSFTPCancelRetryAndConcurrentPublish
+--- PASS: TestSFTPCancelRetryAndConcurrentPublish (0.22s)
+=== RUN   TestSFTPFileKeyAfterUnrelatedAgentKey
+--- PASS: TestSFTPFileKeyAfterUnrelatedAgentKey (0.04s)
+=== RUN   TestSFTPStalledUploadTimeout
+--- PASS: TestSFTPStalledUploadTimeout (30.04s)
+=== RUN   TestIdleTimeoutRenewsDuringActiveTransfer
+--- PASS: TestIdleTimeoutRenewsDuringActiveTransfer (0.30s)
+PASS
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp	35.231s
+=== RUN   TestEnsureQshellVerifiesAndInstallsAtomically
+--- PASS: TestEnsureQshellVerifiesAndInstallsAtomically (0.02s)
+=== RUN   TestEnsureQshellCanceledBodyKeepsOldBinaryAndRetries
+--- PASS: TestEnsureQshellCanceledBodyKeepsOldBinaryAndRetries (0.01s)
+=== RUN   TestEnsureQshellRejectsChecksumWithoutReplacing
+--- PASS: TestEnsureQshellRejectsChecksumWithoutReplacing (0.01s)
+PASS
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/tools	5.390s
+
+EXIT_CODE=0 SECONDS=58.015

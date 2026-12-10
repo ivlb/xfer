@@ -1,0 +1,36 @@
+$ make check build
+go vet ./...
+go test -count=1 ./...
+?   	github.com/qiniu-kit/xfer/apps/relay	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/app	4.316s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/artifact	1.780s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/cli	22.034s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/config	2.604s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/domain	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/lock	1.146s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/state	4.363s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/kodo	4.939s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/local	3.799s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp	33.686s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/tools	5.562s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/workflows	[no test files]
+GO="go" sh apps/web/scripts/test-install.sh
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.L8BLVahGfI/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+add /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.L8BLVahGfI/bin space to PATH if needed, then run: xfer init
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.L8BLVahGfI/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+xfer 1.1.0 (unknown, unknown)
+already installed at /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.L8BLVahGfI/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.L8BLVahGfI/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+xfer 1.0.0 (unknown, unknown)
+xfer install: release checksum not found
+xfer install: checksum verification failed
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.L8BLVahGfI/bin space/xfer (xfer dev (unknown, unknown))
+removed /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.L8BLVahGfI/bin space/xfer; configuration and data kept
+xfer is not installed at /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.L8BLVahGfI/bin space/xfer
+xfer install: release binary does not match requested version: 9.9.9
+xfer install: unsupported operating system: freebsd
+xfer install: unsupported architecture: riscv64
+Installer lifecycle checks passed
+go build -o dist/xfer ./apps/relay
+
+EXIT_CODE=0 SECONDS=63.794

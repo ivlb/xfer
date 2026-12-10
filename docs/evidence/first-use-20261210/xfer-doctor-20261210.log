@@ -1,0 +1,4 @@
+$ /Users/macadmin/.local/bin/aistd doctor --dir .
+Pinned engineering and visual v1.0 source files verified. Project conformance and visual QA are not assessed.
+
+EXIT_CODE=0 SECONDS=0.154
