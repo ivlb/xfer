@@ -272,14 +272,16 @@ def main():
                 for kind in ['intact', 'same-size-tamper', 'truncated', 'appended', 'symlink', 'directory', 'missing', 'manifest-size']:
                     key = f'recovery-{kind}.txt'
                     (sender_dir / key).write_bytes(recovery_data)
-                    command = [str(binary), 'upload', key, '--json']
-                    run(command, env, cwd=sender_dir)
+                    upload = [str(binary), 'upload', key, '--json']
+                    run(upload, env, cwd=sender_dir)
+                    command = [str(binary), 'put', str(sender_dir / key), '--key', key, '--json']
                     raw = Path(cfg['root']) / key
                     object_dir = Path(cfg['root']) / 'objects' / base64.urlsafe_b64encode(key.encode()).decode().rstrip('=')
                     retained = object_dir / 'payload'
                     manifest_file = object_dir / 'manifest.json'
                     original_manifest = manifest_file.read_bytes()
                     raw.unlink()
+                    assert json.loads(run(upload, env, cwd=sender_dir, code=1).stdout)['errorCode'] == 'CONFLICT'
                     outside_recovery = fixture_root / 'outside-recovery'
                     outside_recovery.write_bytes(recovery_data)
                     code, error = 1, 'CHECKSUM_MISMATCH'
