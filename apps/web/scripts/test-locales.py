@@ -6,17 +6,26 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
 ORCA = os.environ.get('ORCA_CLI_COMMAND', 'orca')
 page = sys.argv[1]
 
 
 def browser(command, *args):
-    result = subprocess.run([ORCA, command, '--page', page, *args, '--json'],
-                            capture_output=True, text=True)
-    response = json.loads(result.stdout)
-    assert result.returncode == 0 and response['ok'], (command, args, response, result.stderr)
-    return response['result']
+    for attempt in range(15):
+        result = subprocess.run([ORCA, command, '--page', page, *args, '--json'],
+                                capture_output=True, text=True)
+        response = json.loads(result.stdout)
+        if response.get('ok'):
+            return response['result']
+        message = response.get('error', {}).get('message', '')
+        # Orca explicitly confirms these pointer actions never reached the page.
+        if command in ('focus', 'click', 'hover') and 'input was not sent' in message and attempt < 14:
+            print(f'RETRY protected {command}: Orca is preserving user input; action was not sent', flush=True)
+            time.sleep(2)
+            continue
+        raise AssertionError((command, args, response, result.stderr))
 
 
 def evaluate(expression):
