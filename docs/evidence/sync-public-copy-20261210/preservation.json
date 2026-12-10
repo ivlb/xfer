@@ -1,0 +1,24 @@
+{
+  "existing_files_checked": 131,
+  "changed": [],
+  "roots": [
+    "/tmp/xfer-bilingual-preview-20261208/assets",
+    "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.1",
+    "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2",
+    "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.3",
+    "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-preview.1",
+    "/tmp/xfer-bilingual-preview-20261208/releases/latest",
+    "/tmp/xfer-bilingual-preview-20261208/releases/xfer-sync/1.3.2-local.20261210.1",
+    "apps/web/dist/assets",
+    "apps/web/dist/releases/0.1.0-local.20261210.2",
+    "apps/web/dist/releases/0.1.0-local.20261210.3",
+    "apps/web/dist/releases/0.1.0-preview.1",
+    "apps/web/dist/releases/latest",
+    "apps/web/dist/releases/xfer-sync/1.3.2-local.20261210.1",
+    "dist/releases/0.1.0-local.20261210.2",
+    "dist/releases/0.1.0-local.20261210.3",
+    "dist/releases/latest",
+    "dist/releases/xfer-sync/1.3.2-local.20261210.1"
+  ],
+  "source_base": "7f6598ccb0b94a76e3dd0a5bcf73c97fef16fa9a"
+}

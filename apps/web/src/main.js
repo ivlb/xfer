@@ -125,9 +125,12 @@ document.querySelector('#app').innerHTML = `
     <section class="guide sync-section section-pad" id="sync">
       <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
       <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
-      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>本地候选固定 linux/amd64，默认只配置 HUB_TOKEN，管理与指标路由关闭。xfer-sync 公开固定标签尚未证实，本页提供本地镜像归档；旧 1.3.1 不支持此最简配置。</li></ul></div>
+      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>本地预览固定 linux/amd64，仅需 HUB_TOKEN，管理与指标默认关闭。</li></ul></div>
       <ol class="steps">
-        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>加载固定版本的本地 Sync 候选</h3><p>下载归档并核对 SHA256 后导入 Docker；这不会拉取或发布公网镜像。需要 Linux amd64 容器运行环境。</p>
+        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>选择 Sync 镜像来源</h3>
+          <p><strong>已发布镜像：</strong>将 VERSION 占位值换成发布方确认的版本。当前尚未证实新名称有可匿名拉取的标签；公开镜像请按对应版本文档配置。</p>
+          ${snippet('sync-pull', '公开镜像地址 · 先替换 VERSION', 'VERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull "hub.vlb.cn/public/xfer-sync:${VERSION}"')}
+          <p><strong>当前本地预览：</strong>下载、校验并加载已验证的 linux/amd64 归档，继续使用下方 .env 和最简配置。</p>
           ${snippet('sync-build', '加载与检查 Sync 镜像', `mkdir -p xfer-sync-local && cd xfer-sync-local &&\n  curl -fsSLO ${syncArchiveURL} &&\n  curl -fsSLO ${syncArchiveURL}.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c ${syncArchive}.sha256; else shasum -a 256 -c ${syncArchive}.sha256; fi) &&\n  gzip -dc ${syncArchive} | docker load &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}'`)}
           <p class="note">后续命令都在此主机的 <code>xfer-sync-local</code> 目录运行。Sync 是独立容器，不使用 Relay 安装器。</p>
           <p class="note">已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。</p><a href="/guides/sync-1.3.1.md">旧 1.3.1 完整配置与兼容说明 ↗</a>
@@ -226,9 +229,13 @@ const localeText = {
   "Harbor 2.14 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Harbor 2.14 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Zot 2.1.23 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Zot 2.1.23 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub and writes them to target registries according to policy. It uses an independent Docker image and configuration, without the Relay CLI or Kodo.",
-  "本地候选固定 linux/amd64，默认只配置 HUB_TOKEN，管理与指标路由关闭。xfer-sync 公开固定标签尚未证实，本页提供本地镜像归档；旧 1.3.1 不支持此最简配置。": "The local candidate targets linux/amd64. Only HUB_TOKEN is configured by default, with administration and metrics disabled. A public fixed xfer-sync tag is unconfirmed; this page provides a local image archive. Version 1.3.1 does not support this minimal configuration.",
-  "加载固定版本的本地 Sync 候选": "Load the pinned local Sync candidate",
-  "下载归档并核对 SHA256 后导入 Docker；这不会拉取或发布公网镜像。需要 Linux amd64 容器运行环境。": "Download the archive, verify SHA256 and import it into Docker. This does not pull or publish a public image. A Linux amd64 container runtime is required.",
+  "本地预览固定 linux/amd64，仅需 HUB_TOKEN，管理与指标默认关闭。": "The local preview targets linux/amd64 and needs only HUB_TOKEN. Administration and metrics are disabled by default.",
+  "选择 Sync 镜像来源": "Choose a Sync image source",
+  "已发布镜像：": "Published image: ",
+  "将 VERSION 占位值换成发布方确认的版本。当前尚未证实新名称有可匿名拉取的标签；公开镜像请按对应版本文档配置。": "Replace the VERSION placeholder with a publisher-confirmed version. Anonymous pull access to a tag under the new name is unconfirmed; follow that release's configuration documentation.",
+  "公开镜像地址 · 先替换 VERSION": "Public image address · replace VERSION first",
+  "当前本地预览：": "Current local preview: ",
+  "下载、校验并加载已验证的 linux/amd64 归档，继续使用下方 .env 和最简配置。": "Download, verify and load the validated linux/amd64 archive, then use the .env and minimal configuration below.",
   "加载与检查 Sync 镜像": "Load and inspect the Sync image",
   "已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。": "For registry-sync:1.3.1, keep its complete authentication configuration. The minimal example below requires the new candidate.",
   "旧 1.3.1 完整配置与兼容说明 ↗": "Version 1.3.1 configuration and compatibility notes ↗",

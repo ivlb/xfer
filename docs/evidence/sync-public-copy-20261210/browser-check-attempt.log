@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sync-public-copy-20261210/browser-check.py", line 56, in <module>
+    assert subprocess.check_output(['pbpaste']).decode() == state['blocks'][key]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sync-public-copy-20261210/browser-check.py", line 58, in <module>
+    browser('wait', '--selector', selector + ' + .copy-status:not(:empty)')
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sync-public-copy-20261210/browser-check.py", line 21, in browser
+    response = json.loads(subprocess.check_output([orca, command, '--page', page, *args, '--json'], text=True))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.12/3.12.8/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.12/3.12.8/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/Applications/Orca.app/Contents/Resources/bin/orca', 'wait', '--page', '5d65eda9-44d1-4fa9-a952-2606d2093560', '--selector', 'button[commandfor="sync-pull"] + .copy-status:not(:empty)', '--json']' returned non-zero exit status 1.

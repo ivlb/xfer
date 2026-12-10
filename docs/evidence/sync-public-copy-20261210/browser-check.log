@@ -1,0 +1,7 @@
+PASS zh 1440px: two paths, visible literal VERSION placeholder, actual public/local clipboard, unchanged local snippets/config, no page overflow
+PASS en 1440px: two paths, visible literal VERSION placeholder, actual public/local clipboard, unchanged local snippets/config, no page overflow
+PASS zh 390px: two paths, visible literal VERSION placeholder, actual public/local clipboard, unchanged local snippets/config, no page overflow
+PASS en 390px: two paths, visible literal VERSION placeholder, actual public/local clipboard, unchanged local snippets/config, no page overflow
+PASS copied public command passes a literal image argument to a Docker stub; no redirect and no public pull attempted
+PASS unchanged local archive downloads over HTTP and matches SHA256: b1561965666a4a4f9074f19828eaa26b4698aae98a221cc2132064dbf34c4453
+PASS browser console: no errors

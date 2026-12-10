@@ -1,0 +1,42 @@
+[
+  {
+    "language": "zh",
+    "width": 1440,
+    "clipboard": [
+      "sync-pull",
+      "sync-build"
+    ],
+    "text": "Docker 主机 · 任意工作目录\n选择 Sync 镜像来源\n\n已发布镜像：将 VERSION 占位值换成发布方确认的版本。当前尚未证实新名称有可匿名拉取的标签；公开镜像请按对应版本文档配置。\n\n公开镜像地址 · 先替换 VERSION\n复制\n公开镜像地址 · 先替换 VERSION\nVERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull \"hub.vlb.cn/public/xfer-sync:${VERSION}\"\n\n当前本地预览：下载、校验并加载已验证的 linux/amd64 归档，继续使用下方 .env 和最简配置。\n\n加载与检查 Sync 镜像\n复制\n加载与检查 Sync 镜像\nmkdir -p xfer-sync-local && cd xfer-sync-local &&\n  curl -fsSLO http://127.0.0.1:4174/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz &&\n  curl -fsSLO http://127.0.0.1:4174/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c xfer-sync-linux-amd64.tar.gz.sha256; else shasum -a 256 -c xfer-sync-linux-amd64.tar.gz.sha256; fi) &&\n  gzip -dc xfer-sync-linux-amd64.tar.gz | docker load &&\n  docker image inspect xfer-sync:1.3.2-local.20261210.1 --format '{{.Os}}/{{.Architecture}}'\n\n后续命令都在此主机的 xfer-sync-local 目录运行。Sync 是独立容器，不使用 Relay 安装器。\n\n已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。\n\n旧 1.3.1 完整配置与兼容说明 ↗",
+    "public_command": "VERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull \"hub.vlb.cn/public/xfer-sync:${VERSION}\""
+  },
+  {
+    "language": "en",
+    "width": 1440,
+    "clipboard": [
+      "sync-pull",
+      "sync-build"
+    ],
+    "text": "Docker host · any working directory\nChoose a Sync image source\n\nPublished image: Replace the VERSION placeholder with a publisher-confirmed version. Anonymous pull access to a tag under the new name is unconfirmed; follow that release's configuration documentation.\n\nPublic image address · replace VERSION first\nCopy\nPublic image address · replace VERSION first\nVERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull \"hub.vlb.cn/public/xfer-sync:${VERSION}\"\n\nCurrent local preview: Download, verify and load the validated linux/amd64 archive, then use the .env and minimal configuration below.\n\nLoad and inspect the Sync image\nCopy\nLoad and inspect the Sync image\nmkdir -p xfer-sync-local && cd xfer-sync-local &&\n  curl -fsSLO http://127.0.0.1:4174/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz &&\n  curl -fsSLO http://127.0.0.1:4174/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c xfer-sync-linux-amd64.tar.gz.sha256; else shasum -a 256 -c xfer-sync-linux-amd64.tar.gz.sha256; fi) &&\n  gzip -dc xfer-sync-linux-amd64.tar.gz | docker load &&\n  docker image inspect xfer-sync:1.3.2-local.20261210.1 --format '{{.Os}}/{{.Architecture}}'\n\nRun the remaining commands in xfer-sync-local. Sync is an independent container and does not use the Relay installer.\n\nFor registry-sync:1.3.1, keep its complete authentication configuration. The minimal example below requires the new candidate.\n\nVersion 1.3.1 configuration and compatibility notes ↗",
+    "public_command": "VERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull \"hub.vlb.cn/public/xfer-sync:${VERSION}\""
+  },
+  {
+    "language": "zh",
+    "width": 390,
+    "clipboard": [
+      "sync-pull",
+      "sync-build"
+    ],
+    "text": "Docker 主机 · 任意工作目录\n选择 Sync 镜像来源\n\n已发布镜像：将 VERSION 占位值换成发布方确认的版本。当前尚未证实新名称有可匿名拉取的标签；公开镜像请按对应版本文档配置。\n\n公开镜像地址 · 先替换 VERSION\n复制\n公开镜像地址 · 先替换 VERSION\nVERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull \"hub.vlb.cn/public/xfer-sync:${VERSION}\"\n\n当前本地预览：下载、校验并加载已验证的 linux/amd64 归档，继续使用下方 .env 和最简配置。\n\n加载与检查 Sync 镜像\n复制\n加载与检查 Sync 镜像\nmkdir -p xfer-sync-local && cd xfer-sync-local &&\n  curl -fsSLO http://127.0.0.1:4174/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz &&\n  curl -fsSLO http://127.0.0.1:4174/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c xfer-sync-linux-amd64.tar.gz.sha256; else shasum -a 256 -c xfer-sync-linux-amd64.tar.gz.sha256; fi) &&\n  gzip -dc xfer-sync-linux-amd64.tar.gz | docker load &&\n  docker image inspect xfer-sync:1.3.2-local.20261210.1 --format '{{.Os}}/{{.Architecture}}'\n\n后续命令都在此主机的 xfer-sync-local 目录运行。Sync 是独立容器，不使用 Relay 安装器。\n\n已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。\n\n旧 1.3.1 完整配置与兼容说明 ↗",
+    "public_command": "VERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull \"hub.vlb.cn/public/xfer-sync:${VERSION}\""
+  },
+  {
+    "language": "en",
+    "width": 390,
+    "clipboard": [
+      "sync-pull",
+      "sync-build"
+    ],
+    "text": "Docker host · any working directory\nChoose a Sync image source\n\nPublished image: Replace the VERSION placeholder with a publisher-confirmed version. Anonymous pull access to a tag under the new name is unconfirmed; follow that release's configuration documentation.\n\nPublic image address · replace VERSION first\nCopy\nPublic image address · replace VERSION first\nVERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull \"hub.vlb.cn/public/xfer-sync:${VERSION}\"\n\nCurrent local preview: Download, verify and load the validated linux/amd64 archive, then use the .env and minimal configuration below.\n\nLoad and inspect the Sync image\nCopy\nLoad and inspect the Sync image\nmkdir -p xfer-sync-local && cd xfer-sync-local &&\n  curl -fsSLO http://127.0.0.1:4174/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz &&\n  curl -fsSLO http://127.0.0.1:4174/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c xfer-sync-linux-amd64.tar.gz.sha256; else shasum -a 256 -c xfer-sync-linux-amd64.tar.gz.sha256; fi) &&\n  gzip -dc xfer-sync-linux-amd64.tar.gz | docker load &&\n  docker image inspect xfer-sync:1.3.2-local.20261210.1 --format '{{.Os}}/{{.Architecture}}'\n\nRun the remaining commands in xfer-sync-local. Sync is an independent container and does not use the Relay installer.\n\nFor registry-sync:1.3.1, keep its complete authentication configuration. The minimal example below requires the new candidate.\n\nVersion 1.3.1 configuration and compatibility notes ↗",
+    "public_command": "VERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull \"hub.vlb.cn/public/xfer-sync:${VERSION}\""
+  }
+]
