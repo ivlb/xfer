@@ -1,0 +1,4 @@
+PASS final zh-CN 1440px: captions, locale, no document overflow, installer and source/Sync diagram screenshots
+PASS final en 1440px: captions, locale, no document overflow, installer and source/Sync diagram screenshots
+PASS final zh-CN 390px: captions, locale, no document overflow, installer and source/Sync diagram screenshots
+PASS final en 390px: captions, locale, no document overflow, installer and source/Sync diagram screenshots

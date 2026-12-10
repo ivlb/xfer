@@ -1,0 +1,541 @@
+diff --git a/apps/relay/internal/cli/cli.go b/apps/relay/internal/cli/cli.go
+index 8e8a52e..cb3e132 100644
+--- a/apps/relay/internal/cli/cli.go
++++ b/apps/relay/internal/cli/cli.go
+@@ -50,17 +50,36 @@ type check struct {
+ }
+ 
+ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+-	if len(args) != 0 {
+-		if _, ok := workflowUsage[args[0]]; ok {
+-			return workflow(ctx, args[0], args[1:], os.Stdin, stdout, stderr)
+-		}
+-	}
+ 	jsonOutput := false
+ 	for _, arg := range args {
+ 		if arg == "--json" {
+ 			jsonOutput = true
+ 		}
+ 	}
++	if len(args) != 0 {
++		if _, ok := workflowUsage[args[0]]; ok {
++			if len(args) == 2 && (args[1] == "--help" || args[1] == "-h" || args[1] == "help") {
++				fmt.Fprint(stdout, workflowUsage[args[0]])
++				return 0
++			}
++			// SSH uses the native transfer pipeline; Kodo retains its existing workflow.
++			native := false
++			if args[0] == "upload" || args[0] == "download" {
++				paths, err := config.ResolvePaths()
++				if err != nil {
++					return fail(err, jsonOutput, stdout, stderr, "")
++				}
++				cfg, profile, err := config.Load(paths.Config, "")
++				if err != nil {
++					return fail(err, jsonOutput, stdout, stderr, "")
++				}
++				native = cfg.Storages[profile.Storage].Type == "sftp"
++			}
++			if !native {
++				return workflow(ctx, args[0], args[1:], os.Stdin, stdout, stderr)
++			}
++		}
++	}
+ 	opts, positionals, err := parse(args)
+ 	if err != nil {
+ 		return fail(err, jsonOutput, stdout, stderr, "")
+@@ -225,7 +244,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+ 		}
+ 	}
+ 	a := app.App{Provider: local.Store{Root: paths.Objects}, Tasks: tasks, Tmp: paths.Tmp, MaxWorkingBytes: profile.MaxWorkingBytes}
+-	if selected.Type == "sftp" && (cmd == "put" || cmd == "get") {
++	if selected.Type == "sftp" && (cmd == "put" || cmd == "get" || cmd == "upload" || cmd == "download") {
+ 		store, err := sftp.Open(ctx, selected)
+ 		if err != nil {
+ 			return fail(err, jsonOutput, stdout, stderr, "")
+@@ -249,6 +268,35 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+ 		a.MaxWorkingBytes = min(a.MaxWorkingBytes, kodo.MaxSize)
+ 	}
+ 	var t state.Task
++	if cmd == "upload" || cmd == "download" {
++		if len(args) != 1 || opts.key != "" || opts.output != "" || opts.overwrite {
++			return fail(domain.E(domain.InvalidConfig, "usage: xfer upload <file> | xfer download <filename>"), jsonOutput, stdout, stderr, "")
++		}
++		if cmd == "upload" {
++			info, e := os.Lstat(args[0])
++			if e != nil || !info.Mode().IsRegular() {
++				return fail(domain.E(domain.InvalidPath, "upload requires a regular file"), jsonOutput, stdout, stderr, "")
++			}
++			opts.key = filepath.Base(args[0])
++			if _, e := a.Provider.Stat(ctx, opts.key); e == nil {
++				return fail(domain.E(domain.Conflict, "filename already exists on server"), jsonOutput, stdout, stderr, "")
++			} else if domain.Code(e) != domain.NotFound {
++				return fail(e, jsonOutput, stdout, stderr, "")
++			}
++			cmd = "put"
++		} else {
++			if filepath.Base(args[0]) != args[0] || domain.ValidKey(args[0]) != nil {
++				return fail(domain.E(domain.InvalidPath, "download requires a filename without a remote path"), jsonOutput, stdout, stderr, "")
++			}
++			opts.output = args[0]
++			if _, e := os.Lstat(opts.output); e == nil {
++				return fail(domain.E(domain.Conflict, "local filename already exists"), jsonOutput, stdout, stderr, "")
++			} else if !errors.Is(e, os.ErrNotExist) {
++				return fail(domain.E(domain.InvalidPath, "cannot check local filename"), jsonOutput, stdout, stderr, "")
++			}
++			cmd = "get"
++		}
++	}
+ 	switch cmd {
+ 	case "put":
+ 		if len(args) != 1 || opts.key == "" || opts.output != "" {
+diff --git a/apps/relay/internal/cli/compat.go b/apps/relay/internal/cli/compat.go
+index b7735ef..84553a7 100644
+--- a/apps/relay/internal/cli/compat.go
++++ b/apps/relay/internal/cli/compat.go
+@@ -128,7 +128,7 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
+ 
+ var workflowUsage = map[string]string{
+ 	"init":     "用法: xfer init\n",
+-	"upload":   "用法: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
+-	"download": "用法: xfer download <镜像|@镜像列表文件> [下载目录]\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n",
++	"upload":   "SSH: xfer upload <文件>\n七牛: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
++	"download": "SSH: xfer download <文件名>  (保存到当前目录)\n七牛: xfer download <镜像|@镜像列表文件> [下载目录]\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n",
+ 	"harbor":   "用法: xfer harbor <镜像|本地镜像包|@镜像列表文件>\n      xfer harbor pull <镜像>\n      xfer harbor login\n",
+ }
+diff --git a/apps/relay/internal/cli/init.go b/apps/relay/internal/cli/init.go
+index 6b63380..ea54cb1 100644
+--- a/apps/relay/internal/cli/init.go
++++ b/apps/relay/internal/cli/init.go
+@@ -265,7 +265,7 @@ func initSSH(ctx context.Context, in *bufio.Reader, out io.Writer, t *term.Termi
+ 	if err != nil {
+ 		return domain.E(domain.InvalidConfig, "无法保存配置")
+ 	}
+-	fmt.Fprintf(out, "已添加 SSH/SFTP profile %s，原配置已保留；使用 xfer put/get，七牛 upload/download 仍使用原配置。\r\n", name)
++	fmt.Fprintf(out, "已添加 SSH/SFTP profile %s，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。\r\n", name)
+ 	return nil
+ }
+ 
+diff --git a/apps/relay/internal/storage/sftp/sftp.go b/apps/relay/internal/storage/sftp/sftp.go
+index 348f1ab..2c8c9d7 100644
+--- a/apps/relay/internal/storage/sftp/sftp.go
++++ b/apps/relay/internal/storage/sftp/sftp.go
+@@ -130,6 +130,24 @@ func (s *Store) object(key string) string {
+ 	return path.Join(s.root, "objects", base64.RawURLEncoding.EncodeToString([]byte(key)))
+ }
+ 
++// A hard link publishes complete bytes atomically without replacing a server file.
++// Metadata stays in the legacy layout so existing clients can still read new uploads.
++func (s *Store) publishFile(key string, m domain.Manifest) error {
++	if m.Kind != "file" || strings.Contains(key, "/") {
++		return nil
++	}
++	if key == "objects" || strings.HasPrefix(key, ".") {
++		return domain.E(domain.InvalidPath, "SFTP filename is reserved")
++	}
++	if err := s.safe(s.root, true); err != nil {
++		return err
++	}
++	if err := s.client.Link(path.Join(s.object(key), "payload"), path.Join(s.root, key)); err != nil {
++		return domain.E(domain.Conflict, "cannot publish server filename; it may exist or the server may not support hard links; legacy object kept for recovery")
++	}
++	return nil
++}
++
+ // Reject symlinks and require the server's canonical path to stay under the configured root.
+ func (s *Store) safe(p string, directory bool) error {
+ 	info, err := s.client.Lstat(p)
+@@ -205,9 +223,19 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
+ 	if opts.Overwrite {
+ 		return domain.ObjectInfo{}, domain.E(domain.UnsupportedCapability, "SFTP 不覆盖远端对象；请使用新 key")
+ 	}
++	if m.Kind == "file" && !strings.Contains(key, "/") {
++		if key == "objects" || strings.HasPrefix(key, ".") {
++			return domain.ObjectInfo{}, domain.E(domain.InvalidPath, "SFTP filename is reserved")
++		}
++		if _, e := s.client.Lstat(path.Join(s.root, key)); e == nil {
++			return domain.ObjectInfo{}, domain.E(domain.Conflict, "server filename already exists")
++		} else if !errors.Is(e, os.ErrNotExist) {
++			return domain.ObjectInfo{}, domain.E(domain.Internal, "cannot check server filename")
++		}
++	}
+ 	if old, err := s.Stat(ctx, key); err == nil {
+ 		if old.Manifest.Digest == m.Digest && old.Manifest.Kind == m.Kind {
+-			return old, nil
++			return old, s.publishFile(key, m)
+ 		}
+ 		return domain.ObjectInfo{}, domain.E(domain.Conflict, "SFTP key 已存在；请使用新 key")
+ 	} else if domain.Code(err) != domain.NotFound {
+@@ -246,6 +274,10 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
+ 	if err != nil {
+ 		return domain.ObjectInfo{}, domain.E(domain.Internal, "无法创建 SFTP 文件")
+ 	}
++	if err := f.Chmod(0600); err != nil {
++		f.Close()
++		return domain.ObjectInfo{}, domain.E(domain.Internal, "无法限制 SFTP 文件权限")
++	}
+ 	h := sha256.New()
+ 	n, copyErr := io.Copy(io.MultiWriter(f, h), r)
+ 	closeErr := f.Close()
+@@ -277,6 +309,9 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
+ 	if err := s.client.Rename(tmp, s.object(key)); err != nil {
+ 		return domain.ObjectInfo{}, domain.E(domain.Conflict, "SFTP 发布失败或 key 已存在；可用相同 key 重试")
+ 	}
++	if err := s.publishFile(key, m); err != nil {
++		return domain.ObjectInfo{}, err
++	}
+ 	return domain.ObjectInfo{Manifest: m}, nil
+ }
+ 
+diff --git a/apps/relay/internal/storage/sftp/sftp_test.go b/apps/relay/internal/storage/sftp/sftp_test.go
+index 85a81c7..a1bc8ed 100644
+--- a/apps/relay/internal/storage/sftp/sftp_test.go
++++ b/apps/relay/internal/storage/sftp/sftp_test.go
+@@ -394,6 +394,60 @@ func TestSFTPFileKeyAfterUnrelatedAgentKey(t *testing.T) {
+ 	s.Close()
+ }
+ 
++func TestSFTPRawFileAndLegacyRead(t *testing.T) {
++	f := newFixture(t, t.TempDir())
++	t.Setenv("SSH_AUTH_SOCK", "")
++	s, err := Open(context.Background(), f.Config)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer s.Close()
++	data := []byte("usable without xfer\n")
++	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); err != nil {
++		t.Fatal(err)
++	}
++	raw := filepath.Join(f.Config.Root, "hello.txt")
++	got, err := os.ReadFile(raw)
++	if err != nil || !bytes.Equal(got, data) {
++		t.Fatalf("raw server file: %q %v", got, err)
++	}
++	info, _ := os.Stat(raw)
++	if info.Mode().Perm() != 0600 {
++		t.Fatal("raw file permissions", info.Mode())
++	}
++	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); domain.Code(err) != domain.Conflict {
++		t.Fatal("existing raw name", err)
++	}
++	for _, key := range []string{"objects", ".hidden"} {
++		if _, err := s.Put(context.Background(), key, bytes.NewReader(data), manifest(key, data), domain.PutOptions{}); domain.Code(err) != domain.InvalidPath {
++			t.Fatal("reserved filename", key, err)
++		}
++	}
++	if err := os.Remove(raw); err != nil {
++		t.Fatal(err)
++	}
++	// The retained manifest/payload directory is exactly the pre-change layout.
++	r, m, err := s.Get(context.Background(), "hello.txt")
++	if err != nil {
++		t.Fatal("legacy read", err)
++	}
++	got, err = io.ReadAll(r)
++	r.Close()
++	if err != nil || !bytes.Equal(got, data) || m.Manifest.Digest != manifest("hello.txt", got).Digest {
++		t.Fatal("legacy content", err)
++	}
++	if err := os.WriteFile(raw, []byte("foreign file"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); domain.Code(err) != domain.Conflict {
++		t.Fatal("unmanaged file overwritten", err)
++	}
++	got, _ = os.ReadFile(raw)
++	if string(got) != "foreign file" {
++		t.Fatal("unmanaged file changed")
++	}
++}
++
+ func TestSFTPStalledUploadTimeout(t *testing.T) {
+ 	f := newFixture(t, t.TempDir())
+ 	t.Setenv("SSH_AUTH_SOCK", "")
+diff --git a/apps/sync/contracts/openapi.yaml b/apps/sync/contracts/openapi.yaml
+index 01dc51c..2eab3d5 100644
+--- a/apps/sync/contracts/openapi.yaml
++++ b/apps/sync/contracts/openapi.yaml
+@@ -8,6 +8,10 @@ info:
+     The administrator token has both permissions. API responses use Cache-Control: no-store
+     and a server-generated X-Request-ID for log correlation. Serve public traffic over HTTPS.
+     Unknown, duplicate or empty query parameters are rejected. Clients must ignore unknown response fields.
++    In the local 1.3.2 candidate, omitted HTTP.ADMIN_TOKEN_ENV disables the administrator
++    identity. Batch routes are absent (plain-text HTTP 404) unless an administrator or
++    scoped API_CLIENTS are explicitly configured. Scoped client permissions remain unchanged.
++    Omitted HTTP.METRICS_TOKEN_ENV makes /metrics absent (plain-text HTTP 404).
+ paths:
+   /v1/events/zot/{sourceID}:
+     post:
+@@ -102,6 +106,7 @@ paths:
+         '400': {$ref: '#/components/responses/BadRequest'}
+         '401': {$ref: '#/components/responses/Unauthorized'}
+         '403': {$ref: '#/components/responses/Forbidden'}
++        '404': {$ref: '#/components/responses/NotFound'}
+         '503': {$ref: '#/components/responses/Unavailable'}
+   /v1/batches/{id}:
+     get:
+@@ -176,6 +181,7 @@ paths:
+       responses:
+         '200': {description: Prometheus exposition., content: {text/plain: {schema: {type: string}}}}
+         '401': {$ref: '#/components/responses/Unauthorized'}
++        '404': {$ref: '#/components/responses/NotFound'}
+ components:
+   parameters:
+     BatchID: {name: id, in: path, required: true, schema: {type: integer, format: int64, minimum: 1}}
+@@ -189,7 +195,7 @@ components:
+     BadRequest: {description: Invalid request., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+     Unauthorized: {description: Missing or invalid credentials., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+     Forbidden: {description: Authenticated API client lacks the required permission., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+-    NotFound: {description: Unconfigured source or missing batch., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
++    NotFound: {description: Unconfigured source or missing batch; disabled optional routes return plain-text HTTP 404., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}, text/plain: {schema: {type: string}}}}
+     Unavailable: {description: Backend unavailable or service not ready., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+   schemas:
+     Status:
+diff --git a/apps/sync/internal/config/load.go b/apps/sync/internal/config/load.go
+index 8aebe83..66eb56c 100644
+--- a/apps/sync/internal/config/load.go
++++ b/apps/sync/internal/config/load.go
+@@ -184,11 +184,15 @@ func (c *Config) validate() error {
+ 		tokenDigests[digest] = owner
+ 		return nil
+ 	}
+-	if err := checkToken("HTTP.METRICS_TOKEN_ENV", c.HTTP.MetricsTokenEnv, "metrics"); err != nil {
+-		return err
++	if c.HTTP.MetricsTokenEnv != "" {
++		if err := checkToken("HTTP.METRICS_TOKEN_ENV", c.HTTP.MetricsTokenEnv, "metrics"); err != nil {
++			return err
++		}
+ 	}
+-	if err := checkToken("HTTP.ADMIN_TOKEN_ENV", c.HTTP.AdminTokenEnv, "admin"); err != nil {
+-		return err
++	if c.HTTP.AdminTokenEnv != "" {
++		if err := checkToken("HTTP.ADMIN_TOKEN_ENV", c.HTTP.AdminTokenEnv, "admin"); err != nil {
++			return err
++		}
+ 	}
+ 	sources, targets := map[string]string{}, map[string]string{}
+ 	if len(c.Sources) == 0 {
+diff --git a/apps/sync/internal/httpapi/batches.go b/apps/sync/internal/httpapi/batches.go
+index 7136669..bedb02c 100644
+--- a/apps/sync/internal/httpapi/batches.go
++++ b/apps/sync/internal/httpapi/batches.go
+@@ -32,7 +32,10 @@ type batchResponse struct {
+ }
+ 
+ func registerBatchAPI(mux *http.ServeMux, cfg config.HTTP, backend model.Backend, logger *slog.Logger) {
+-	clients := []apiClient{{id: "admin", token: tokenFromEnv(cfg.AdminTokenEnv), read: true, retry: true}}
++	var clients []apiClient
++	if cfg.AdminTokenEnv != "" {
++		clients = append(clients, apiClient{id: "admin", token: tokenFromEnv(cfg.AdminTokenEnv), read: true, retry: true})
++	}
+ 	for _, client := range cfg.APIClients {
+ 		clients = append(clients, apiClient{
+ 			id: client.ID, token: tokenFromEnv(client.TokenEnv),
+diff --git a/apps/sync/internal/httpapi/http.go b/apps/sync/internal/httpapi/http.go
+index 7941cc4..595cc7f 100644
+--- a/apps/sync/internal/httpapi/http.go
++++ b/apps/sync/internal/httpapi/http.go
+@@ -141,7 +141,10 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
+ 			webhook(w, r, sourceType)
+ 		})
+ 	}
+-	registerBatchAPI(mux, cfg.HTTP, backend, logger)
++	// Scoped API clients remain usable when the administration principal is disabled.
++	if cfg.HTTP.AdminTokenEnv != "" || len(cfg.HTTP.APIClients) > 0 {
++		registerBatchAPI(mux, cfg.HTTP, backend, logger)
++	}
+ 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) { reply(w, 200, "live") })
+ 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
+ 		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+@@ -153,14 +156,16 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
+ 		reply(w, 200, "ready")
+ 	})
+ 	metrics := promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
+-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
+-		if !authorized(r, metricsToken) {
+-			reply(w, 401, "unauthorized")
+-			return
+-		}
+-		w.Header().Set("Cache-Control", "no-store")
+-		metrics.ServeHTTP(w, r)
+-	})
++	if cfg.HTTP.MetricsTokenEnv != "" {
++		mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
++			if !authorized(r, metricsToken) {
++				reply(w, 401, "unauthorized")
++				return
++			}
++			w.Header().Set("Cache-Control", "no-store")
++			metrics.ServeHTTP(w, r)
++		})
++	}
+ 	return mux
+ }
+ 
+diff --git a/apps/sync/internal/httpapi/optional_http_test.go b/apps/sync/internal/httpapi/optional_http_test.go
+new file mode 100644
+index 0000000..0c24e9d
+--- /dev/null
++++ b/apps/sync/internal/httpapi/optional_http_test.go
+@@ -0,0 +1,67 @@
++package httpapi
++
++import (
++	"net/http/httptest"
++	"testing"
++
++	"registry-sync/internal/config"
++)
++
++func TestOptionalHTTPRoutesAndScopedClients(t *testing.T) {
++	t.Setenv("OPTIONAL_ADMIN", "fixture-admin")
++	t.Setenv("OPTIONAL_METRICS", "fixture-metrics")
++	t.Setenv("OPTIONAL_READER", "fixture-reader")
++	for _, tc := range []struct {
++		name, admin, metrics string
++		client               bool
++	}{
++		{"disabled", "", "", false},
++		{"metrics only", "", "OPTIONAL_METRICS", false},
++		{"admin only", "OPTIONAL_ADMIN", "", false},
++		{"both enabled", "OPTIONAL_ADMIN", "OPTIONAL_METRICS", false},
++		{"client without admin", "", "", true},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			cfg := &config.Config{HTTP: config.HTTP{AdminTokenEnv: tc.admin, MetricsTokenEnv: tc.metrics}}
++			if tc.client {
++				cfg.HTTP.APIClients = []config.APIClient{{ID: "reader", TokenEnv: "OPTIONAL_READER", Permissions: []string{config.TasksRead}}}
++			}
++			handler := New(cfg, &fakeBackend{}, nil)
++			request := func(method, path, token string, want int) {
++				t.Helper()
++				r := httptest.NewRequest(method, path, nil)
++				if token != "" {
++					r.Header.Set("Authorization", "Bearer "+token)
++				}
++				w := httptest.NewRecorder()
++				handler.ServeHTTP(w, r)
++				if w.Code != want {
++					t.Fatalf("%s %s: %d %s want %d", method, path, w.Code, w.Body, want)
++				}
++			}
++			for _, token := range []string{"", "wrong", "fixture-admin", "fixture-reader"} {
++				metrics := 404
++				if tc.metrics != "" {
++					metrics = 401
++				}
++				request("GET", "/metrics", token, metrics)
++				batches := 404
++				if tc.admin != "" || tc.client {
++					batches = 401
++				}
++				if tc.admin != "" && token == "fixture-admin" || tc.client && token == "fixture-reader" {
++					batches = 200
++				}
++				request("GET", "/v1/batches", token, batches)
++			}
++			if tc.metrics != "" {
++				request("GET", "/metrics", "fixture-metrics", 200)
++			}
++			if tc.client {
++				request("POST", "/v1/batches/7/retry", "fixture-reader", 403)
++				request("POST", "/v1/batches/7/retry", "fixture-admin", 401)
++			}
++			request("GET", "/health/live", "", 200)
++		})
++	}
++}
+diff --git a/apps/web/public/install.sh b/apps/web/public/install.sh
+index 46094c7..007c6d3 100644
+--- a/apps/web/public/install.sh
++++ b/apps/web/public/install.sh
+@@ -2,9 +2,11 @@
+ set -eu
+ 
+ DEFAULT_RELEASE_BASE_URL="http://localhost:4173/releases"
++DEFAULT_VERSION="0.1.0-local.20261210.2"
+ RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-$DEFAULT_RELEASE_BASE_URL}"
+-VERSION="${XFER_VERSION:-latest}"
++VERSION="${XFER_VERSION:-$DEFAULT_VERSION}"
+ INSTALL_DIR="${XFER_INSTALL_DIR:-$HOME/.local/bin}"
++requested_install_dir="$INSTALL_DIR"
+ 
+ fail() {
+   printf 'xfer install: %s\n' "$*" >&2
+@@ -114,12 +116,54 @@ fi
+ check_destination
+ if [ -f "$destination" ] && cmp -s "$staged" "$destination"; then
+   printf 'already installed at %s (%s)\n' "$destination" "$version_output"
+-  exit 0
+-fi
+-action=installed
+-if [ -f "$destination" ]; then action=updated; fi
+-mv -f "$staged" "$destination"
+-printf '%s %s (%s)\n' "$action" "$destination" "$version_output"
+-if [ "$action" = installed ]; then
+-  printf 'add %s to PATH if needed, then run: xfer init\n' "$INSTALL_DIR"
++else
++  action=installed
++  if [ -f "$destination" ]; then action=updated; fi
++  mv -f "$staged" "$destination"
++  printf '%s %s (%s)\n' "$action" "$destination" "$version_output"
+ fi
++case ":$PATH:" in
++  *":$INSTALL_DIR:"*|*":$requested_install_dir:"*) printf 'Run: xfer init\n' ;;
++  *)
++    # A child process cannot change its parent PATH. Only known default shell files
++    # receive an idempotent line; custom bin directories and other shells stay manual.
++    profile=''
++    login_profile=''
++    if [ "$requested_install_dir" = "$HOME/.local/bin" ]; then
++      case "${SHELL:-}" in
++        */zsh) if [ -z "${ZDOTDIR:-}" ]; then profile="$HOME/.zshrc"; fi ;;
++        */bash)
++          profile="$HOME/.bashrc"
++          login_profile="$HOME/.bash_profile"
++          # Bash login shells read only the first existing file in this order.
++          for candidate in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
++            if [ -e "$candidate" ] || [ -L "$candidate" ]; then login_profile="$candidate"; break; fi
++          done
++          ;;
++      esac
++    fi
++    line='export PATH="$HOME/.local/bin:$PATH" # xfer installer'
++    path_saved=0
++    path_complete=1
++    for startup in "$profile" "$login_profile"; do
++      [ -n "$startup" ] || continue
++      if [ ! -L "$startup" ] && { [ ! -e "$startup" ] || [ -f "$startup" ]; }; then
++        if ! grep -Fqx "$line" "$startup" 2>/dev/null; then
++          if ! printf '\n%s\n' "$line" >> "$startup"; then path_complete=0; continue; fi
++        fi
++        path_saved=1
++        printf 'PATH saved in %s\n' "$startup"
++      else
++        path_complete=0
++      fi
++    done
++    if [ "$path_saved" = 1 ] && [ "$path_complete" = 1 ]; then
++      printf 'Open a new interactive shell to use xfer. This terminal is unchanged.\n'
++    elif [ "$path_saved" = 1 ]; then
++      printf 'Some PATH configuration was saved; finish configuring your shell manually. This terminal is unchanged.\n'
++    else
++      printf 'PATH is missing %s; add it to your shell startup configuration. No shell file was changed.\n' "$INSTALL_DIR"
++    fi
++    printf 'Use now without restarting: "%s/xfer" init\n' "$INSTALL_DIR"
++    ;;
++esac
+diff --git a/apps/web/scripts/render-install.sh b/apps/web/scripts/render-install.sh
+index d2736bc..a419528 100644
+--- a/apps/web/scripts/render-install.sh
++++ b/apps/web/scripts/render-install.sh
+@@ -3,5 +3,7 @@ set -eu
+ 
+ base="${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}"
+ escaped_base=$(printf '%s' "${base%/}" | sed 's/[\\&|]/\\&/g')
+-sed "s|DEFAULT_RELEASE_BASE_URL=\"[^\"]*\"|DEFAULT_RELEASE_BASE_URL=\"$escaped_base\"|" public/install.sh > dist/install.sh
++version="${XFER_VERSION:-0.1.0-local.20261210.2}"
++case "$version" in ''|[!0-9]*|*[!a-zA-Z0-9._-]*) printf 'Invalid fixed release version\n' >&2; exit 2 ;; esac
++sed -e "s|DEFAULT_RELEASE_BASE_URL=\"[^\"]*\"|DEFAULT_RELEASE_BASE_URL=\"$escaped_base\"|" -e "s|DEFAULT_VERSION=\"[^\"]*\"|DEFAULT_VERSION=\"$version\"|" public/install.sh > dist/install.sh
+ chmod +x dist/install.sh

@@ -1,0 +1,26 @@
+GO="go" sh apps/web/scripts/test-install.sh
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+PATH is missing /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space; add it to your shell startup configuration. No shell file was changed.
+Use now without restarting: "/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space/xfer" init
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+xfer 1.1.0 (unknown, unknown)
+already installed at /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+xfer 1.0.0 (unknown, unknown)
+xfer install: release checksum not found
+xfer install: checksum verification failed
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space/xfer (xfer dev (unknown, unknown))
+removed /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space/xfer; configuration and data kept
+xfer is not installed at /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/bin space/xfer
+xfer install: release binary does not match requested version: 9.9.9
+xfer install: unsupported operating system: freebsd
+xfer install: unsupported architecture: riscv64
+PATH saved in /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/path-home/.bashrc
+PATH saved in /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/path-home/.bash_profile
+Open a new interactive shell to use xfer. This terminal is unchanged.
+bash: no job control in this shell
+xfer 0.1.0-local.20261210.2 (unknown, unknown)
+bash: no job control in this shell
+xfer 0.1.0-local.20261210.2 (unknown, unknown)
+apps/web/scripts/test-install.sh: line 104: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.Bt5SKW0Nby/legacy-login: Is a directory
+make: *** [installer-check] Error 1

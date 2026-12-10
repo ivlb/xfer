@@ -1,0 +1,115 @@
+$ docker compose -p xfer-minimal-eef25fc8de -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-ot1xiwm5/compose.json config --quiet
+
+exit=0
+$ docker compose -p xfer-minimal-eef25fc8de -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-ot1xiwm5/compose.json up -d --wait --wait-timeout 60
+ Network xfer-minimal-eef25fc8de_default Creating 
+ Volume xfer-minimal-eef25fc8de_queue Creating 
+ Network xfer-minimal-eef25fc8de_default Creating 
+ Volume xfer-minimal-eef25fc8de_queue Creating 
+ Volume xfer-minimal-eef25fc8de_queue Created 
+ Volume xfer-minimal-eef25fc8de_queue Created 
+ Network xfer-minimal-eef25fc8de_default Created 
+ Network xfer-minimal-eef25fc8de_default Created 
+ Container xfer-minimal-eef25fc8de-target-1 Creating 
+ Container xfer-minimal-eef25fc8de-sync-1 Creating 
+ Container xfer-minimal-eef25fc8de-source-1 Creating 
+ Container xfer-minimal-eef25fc8de-source-1 Created 
+ Container xfer-minimal-eef25fc8de-target-1 Created 
+ Container xfer-minimal-eef25fc8de-sync-1 Created 
+ Container xfer-minimal-eef25fc8de-target-1 Starting 
+ Container xfer-minimal-eef25fc8de-sync-1 Starting 
+ Container xfer-minimal-eef25fc8de-source-1 Starting 
+ Container xfer-minimal-eef25fc8de-sync-1 Started 
+ Container xfer-minimal-eef25fc8de-target-1 Started 
+ Container xfer-minimal-eef25fc8de-source-1 Started 
+ Container xfer-minimal-eef25fc8de-source-1 Waiting 
+ Container xfer-minimal-eef25fc8de-target-1 Waiting 
+ Container xfer-minimal-eef25fc8de-sync-1 Waiting 
+ Container xfer-minimal-eef25fc8de-source-1 Healthy 
+ Container xfer-minimal-eef25fc8de-target-1 Healthy 
+ Container xfer-minimal-eef25fc8de-sync-1 Healthy 
+
+exit=0
+$ docker compose -p xfer-minimal-eef25fc8de -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-ot1xiwm5/compose.json port source 5000
+invalid IP:0
+
+exit=0
+$ docker compose -p xfer-minimal-eef25fc8de -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-ot1xiwm5/compose.json port target 5000
+invalid IP:0
+
+exit=0
+$ docker compose -p xfer-minimal-eef25fc8de -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-ot1xiwm5/compose.json port sync 8080
+invalid IP:0
+
+exit=0
+$ docker compose -p xfer-minimal-eef25fc8de -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-ot1xiwm5/compose.json logs --no-color
+sync-1  | {"time":"2026-12-10T13:16:55.313207707Z","level":"INFO","msg":"service_started","address":":8080"}
+source-1  | {"time":"2026-12-10T13:16:56.468037247Z","level":"info","message":"configuration settings","params":{"distSpecVersion":"1.1.1","GoVersion":"go1.27.3","Commit":"v2.1.23-d7915e82e6693255338ef7fa9bb15300c82db020","ReleaseTag":"v2.1.23","BinaryType":"-events-imagetrust-lint-metrics-mgmt-profile-scrub-search-sync-ui-userprefs","Storage":{"RootDirectory":"/var/lib/registry","MaxRepos":0,"MaxRepoBytes":0,"Dedupe":true,"RemoteCache":false,"RedirectBlobURL":false,"HydrateBlobOnRead":false,"GC":true,"Commit":false,"GCDelay":3600000000000,"GCInterval":3600000000000,"GCTimeWindow":"","Retention":{"DryRun":false,"Delay":3600000000000,"Policies":null},"StorageDriver":null,"CacheDriver":null,"GCMaxSchedulerDelay":0,"SubPaths":null,"FastRestart":null},"HTTP":{"Address":"0.0.0.0","ExternalURL":"","Port":"5000","AllowOrigin":"","ReadTimeout":60000000000,"WriteTimeout":60000000000,"ShutdownTimeout":30000000000,"TLS":null,"Auth":{"FailDelay":0,"HTPasswd":{"Path":""},"LDAP":null,"Bearer":null,"OpenID":null,"APIKey":false,"SessionKeysFile":"","SessionDriver":null},"AccessControl":null,"Realm":"","Ratelimit":null,"Compat":["docker2s2"]},"Log":{"Level":"info","Output":"","Audit":""},"Extensions":{"Search":null,"Sync":null,"Metrics":null,"Scrub":null,"Lint":null,"UI":null,"Mgmt":null,"APIKey":null,"Trust":null,"Events":{"Enable":true,"Sinks":[{"Username":"","Password":"","File":null,"Token":"******","Type":"http","Address":"http://sync:8080/v1/events/zot/hub","Channel":"","Timeout":0,"Proxy":null,"Headers":null}],"Source":"https://hub.fixture","TypePrefix":"zotregistry"}},"scheduler":null,"cluster":null},"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:358","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.468308051Z","level":"info","message":"jwt bearer authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:362","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.467717042Z","level":"info","message":"configuration settings","params":{"distSpecVersion":"1.1.1","GoVersion":"go1.27.3","Commit":"v2.1.23-d7915e82e6693255338ef7fa9bb15300c82db020","ReleaseTag":"v2.1.23","BinaryType":"-events-imagetrust-lint-metrics-mgmt-profile-scrub-search-sync-ui-userprefs","Storage":{"RootDirectory":"/var/lib/registry","MaxRepos":0,"MaxRepoBytes":0,"Dedupe":true,"RemoteCache":false,"RedirectBlobURL":false,"HydrateBlobOnRead":false,"GC":true,"Commit":false,"GCDelay":3600000000000,"GCInterval":3600000000000,"GCTimeWindow":"","Retention":{"DryRun":false,"Delay":3600000000000,"Policies":null},"StorageDriver":null,"CacheDriver":null,"GCMaxSchedulerDelay":0,"SubPaths":null,"FastRestart":null},"HTTP":{"Address":"0.0.0.0","ExternalURL":"","Port":"5000","AllowOrigin":"","ReadTimeout":60000000000,"WriteTimeout":60000000000,"ShutdownTimeout":30000000000,"TLS":null,"Auth":{"FailDelay":0,"HTPasswd":{"Path":""},"LDAP":null,"Bearer":null,"OpenID":null,"APIKey":false,"SessionKeysFile":"","SessionDriver":null},"AccessControl":null,"Realm":"","Ratelimit":null,"Compat":["docker2s2"]},"Log":{"Level":"info","Output":"","Audit":""},"Extensions":null,"scheduler":null,"cluster":null},"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:358","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.468412373Z","level":"info","message":"jwt bearer authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:362","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.468595636Z","level":"info","message":"oidc bearer authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:363","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.468723172Z","level":"info","message":"basic authentication (htpasswd)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:364","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.468792056Z","level":"info","message":"basic authentication (LDAP)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:365","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.468913851Z","level":"info","message":"basic authentication (API key)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:366","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.468978521Z","level":"info","message":"OpenID authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:367","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.469079975Z","level":"info","message":"mutual TLS authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:368","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.469359535Z","level":"info","message":"runtime params","cpus":16,"max. open files":1048575,"listen backlog":"4096","max. inotify watches":"1048576","caller":"zotregistry.dev/zot/v2/pkg/api/runtime.go:18","func":"zotregistry.dev/zot/v2/pkg/api.DumpRuntimeParams","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.46949515Z","level":"info","message":"events disabled in configuration","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_events.go:17","func":"zotregistry.dev/zot/v2/pkg/extensions.NewEventRecorder","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.611430574Z","level":"info","message":"enabling sync staging session cleanup","module":"gc","delay":10800000000000,"interval":3600000000000,"roots":1,"caller":"zotregistry.dev/zot/v2/pkg/storage/gc/sync_staging.go:64","func":"zotregistry.dev/zot/v2/pkg/storage/gc.RunSyncSessionReaperPeriodically","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.46837238Z","level":"info","message":"oidc bearer authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:363","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.468412067Z","level":"info","message":"basic authentication (htpasswd)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:364","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.611946181Z","level":"info","message":"cve config not provided, skipping cve-db update","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_search.go:87","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableSearchExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.468446266Z","level":"info","message":"basic authentication (LDAP)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:365","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.468518399Z","level":"info","message":"basic authentication (API key)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:366","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.612027195Z","level":"info","message":"metrics config not provided, skipping metrics config update","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_metrics.go:20","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableMetricsExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.468576119Z","level":"info","message":"OpenID authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:367","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.468618744Z","level":"info","message":"mutual TLS authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:368","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.468928648Z","level":"info","message":"runtime params","cpus":16,"max. open files":1048575,"listen backlog":"4096","max. inotify watches":"1048576","caller":"zotregistry.dev/zot/v2/pkg/api/runtime.go:18","func":"zotregistry.dev/zot/v2/pkg/api.DumpRuntimeParams","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.469165834Z","level":"info","message":"setting up event sinks","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_events.go:31","func":"zotregistry.dev/zot/v2/pkg/extensions.NewEventRecorder","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.548434624Z","level":"info","message":"enabling sync staging session cleanup","module":"gc","delay":10800000000000,"interval":3600000000000,"roots":1,"caller":"zotregistry.dev/zot/v2/pkg/storage/gc/sync_staging.go:64","func":"zotregistry.dev/zot/v2/pkg/storage/gc.RunSyncSessionReaperPeriodically","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.548764682Z","level":"info","message":"cve config not provided, skipping cve-db update","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_search.go:87","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableSearchExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.548817278Z","level":"info","message":"metrics config not provided, skipping metrics config update","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_metrics.go:20","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableMetricsExtension","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.612098799Z","level":"info","message":"scrub config not provided, skipping scrub","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_scrub.go:49","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableScrubExtension","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.612144863Z","level":"info","message":"sync config not provided or disabled, so not enabling sync","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_sync.go:121","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableSyncExtension","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.61347034Z","level":"warn","message":"skipping enabling swagger because given zot binary doesn't include this feature, please build a binary that does so","caller":"zotregistry.dev/zot/v2/pkg/debug/swagger/swagger_disabled.go:19","func":"zotregistry.dev/zot/v2/pkg/debug/swagger.SetupSwaggerRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.613807064Z","level":"warn","message":"skipping enabling graphql playground extension because given zot binary doesn't include this feature, please build a binary that does so","caller":"zotregistry.dev/zot/v2/pkg/debug/gqlplayground/gqlplayground_disabled.go:16","func":"zotregistry.dev/zot/v2/pkg/debug/gqlplayground.SetupGQLPlaygroundRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.613986567Z","level":"info","message":"setting up metrics routes","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_metrics.go:27","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupMetricsRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.614244004Z","level":"info","message":"skip enabling the search route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_search.go:112","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupSearchRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.548861679Z","level":"info","message":"scrub config not provided, skipping scrub","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_scrub.go:49","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableScrubExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.548914965Z","level":"info","message":"sync config not provided or disabled, so not enabling sync","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_sync.go:121","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableSyncExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.550787043Z","level":"warn","message":"skipping enabling swagger because given zot binary doesn't include this feature, please build a binary that does so","caller":"zotregistry.dev/zot/v2/pkg/debug/swagger/swagger_disabled.go:19","func":"zotregistry.dev/zot/v2/pkg/debug/swagger.SetupSwaggerRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.551067077Z","level":"warn","message":"skipping enabling graphql playground extension because given zot binary doesn't include this feature, please build a binary that does so","caller":"zotregistry.dev/zot/v2/pkg/debug/gqlplayground/gqlplayground_disabled.go:16","func":"zotregistry.dev/zot/v2/pkg/debug/gqlplayground.SetupGQLPlaygroundRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.551239972Z","level":"info","message":"setting up metrics routes","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_metrics.go:27","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupMetricsRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.614393358Z","level":"info","message":"skip enabling the image trust routes as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_image_trust.go:34","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupImageTrustRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.61472016Z","level":"info","message":"skip enabling the mgmt route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_mgmt.go:92","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupMgmtRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.614814047Z","level":"info","message":"skip enabling the user preferences route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_userprefs.go:33","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupUserPreferencesRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.614945878Z","level":"info","message":"skip enabling the ui route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_ui.go:67","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupUIRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:16:56.762085863Z","level":"info","message":"no repositories found in storage, finished.","component":"dedupe","caller":"zotregistry.dev/zot/v2/pkg/storage/common/common.go:1294","func":"zotregistry.dev/zot/v2/pkg/storage/common.(*DedupeTaskGenerator).Next","goroutine":105}
+source-1  | {"time":"2026-12-10T13:16:56.551424767Z","level":"info","message":"skip enabling the search route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_search.go:112","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupSearchRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.551909928Z","level":"info","message":"skip enabling the image trust routes as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_image_trust.go:34","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupImageTrustRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.552086436Z","level":"info","message":"skip enabling the mgmt route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_mgmt.go:92","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupMgmtRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.552375421Z","level":"info","message":"skip enabling the user preferences route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_userprefs.go:33","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupUserPreferencesRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.552481631Z","level":"info","message":"skip enabling the ui route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_ui.go:67","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupUIRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:16:56.695891141Z","level":"info","message":"no repositories found in storage, finished.","component":"dedupe","caller":"zotregistry.dev/zot/v2/pkg/storage/common/common.go:1294","func":"zotregistry.dev/zot/v2/pkg/storage/common.(*DedupeTaskGenerator).Next","goroutine":105}
+
+exit=0
+$ docker compose -p xfer-minimal-eef25fc8de -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-ot1xiwm5/compose.json down --volumes --remove-orphans
+ Container xfer-minimal-eef25fc8de-target-1 Stopping 
+ Container xfer-minimal-eef25fc8de-sync-1 Stopping 
+ Container xfer-minimal-eef25fc8de-source-1 Stopping 
+ Container xfer-minimal-eef25fc8de-source-1 Stopped 
+ Container xfer-minimal-eef25fc8de-source-1 Removing 
+ Container xfer-minimal-eef25fc8de-source-1 Removed 
+ Container xfer-minimal-eef25fc8de-sync-1 Stopped 
+ Container xfer-minimal-eef25fc8de-sync-1 Removing 
+ Container xfer-minimal-eef25fc8de-target-1 Stopped 
+ Container xfer-minimal-eef25fc8de-target-1 Removing 
+ Container xfer-minimal-eef25fc8de-sync-1 Removed 
+ Container xfer-minimal-eef25fc8de-target-1 Removed 
+ Network xfer-minimal-eef25fc8de_default Removing 
+ Volume xfer-minimal-eef25fc8de_queue Removing 
+ Volume xfer-minimal-eef25fc8de_queue Removed 
+ Network xfer-minimal-eef25fc8de_default Removed 
+
+exit=0

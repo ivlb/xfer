@@ -1,0 +1,21 @@
+ M apps/web/dist/index.html
+ M apps/web/dist/install.sh
+ M apps/web/dist/releases/latest/xfer-darwin-amd64.tar.gz
+ M apps/web/dist/releases/latest/xfer-darwin-amd64.tar.gz.sha256
+ M apps/web/scripts/test-locales.py
+ M apps/web/src/main.js
+?? apps/web/dist/assets/index-DNkJg3h4.js
+?? apps/web/dist/assets/index-DPE6mOBL.css
+?? apps/web/dist/assets/index-Dkop89OH.js
+?? apps/web/dist/assets/index-zqiwybzH.js
+?? apps/web/dist/guides/
+?? apps/web/dist/releases/0.1.0-local.20261210.2/
+?? apps/web/dist/releases/latest/xfer-darwin-arm64.tar.gz
+?? apps/web/dist/releases/latest/xfer-darwin-arm64.tar.gz.sha256
+?? apps/web/dist/releases/latest/xfer-linux-amd64.tar.gz
+?? apps/web/dist/releases/latest/xfer-linux-amd64.tar.gz.sha256
+?? apps/web/dist/releases/latest/xfer-linux-arm64.tar.gz
+?? apps/web/dist/releases/latest/xfer-linux-arm64.tar.gz.sha256
+?? apps/web/public/guides/sync-1.3.1.md
+?? docs/evidence/candidate-20261210-2/
+?? docs/xfer-paused-20261210.md

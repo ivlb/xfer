@@ -1,0 +1,8 @@
+{
+  "image": "xfer-sync:1.3.2-local.20261210.1",
+  "manifest_digest": "sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93",
+  "only_secret": "HUB_TOKEN",
+  "zot": "real isolated Zot 2.1.23 source/target",
+  "harbor": "HTTP fixture replay only",
+  "cloud_writes": false
+}

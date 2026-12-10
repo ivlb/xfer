@@ -1,0 +1,13 @@
+PASS en 390px download click 1: [{'filename': 'xfer-darwin-amd64 (11).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 2: [{'filename': 'xfer-darwin-arm64 (11).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 3: [{'filename': 'xfer-linux-amd64 (11).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 4: [{'filename': 'xfer-linux-arm64 (11).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-locales.py", line 88, in <module>
+    activate(f'button[commandfor="{identifier}"]')
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-locales.py", line 31, in activate
+    browser('click', '--selector', selector)
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-locales.py", line 18, in browser
+    assert result.returncode == 0 and response['ok'], (command, args, response, result.stderr)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('click', ('--selector', 'button[commandfor="sync-compose"]'), {'id': '4200fff7-fb92-4ea1-b700-d3e74230d5c2', 'ok': False, 'error': {'code': 'browser_error', 'message': 'CDP error (Input.dispatchMouseEvent): The user is typing with an input method in Orca, so the input was not sent to keep their unfinished text. Retry in a moment.'}, '_meta': {'runtimeId': 'a3572d6a-ad14-46f2-a6f4-763e6ac08622'}}, '')

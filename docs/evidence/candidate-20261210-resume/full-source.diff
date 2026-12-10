@@ -1,0 +1,1592 @@
+diff --git a/README.md b/README.md
+index 860e0d0..e0348d8 100644
+--- a/README.md
++++ b/README.md
+@@ -4,21 +4,20 @@
+ 
+ ## 第一步：安装
+ 
+-本地候选 `0.1.0-local.20261210.1` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[本机入门页](http://127.0.0.1:4174/#install)选择平台下载，或在两台设备各自运行自动选包安装：
++本地候选 `0.1.0-local.20261210.2` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[本机入门页](http://127.0.0.1:4174/#install)选择平台下载，或在两台设备各自运行自动选包安装：
+ 
+ ```bash
+-curl -fsSL http://127.0.0.1:4174/install.sh | XFER_VERSION=0.1.0-local.20261210.1 sh
+-export PATH="$HOME/.local/bin:$PATH"
++curl -fsSL http://127.0.0.1:4174/install.sh | sh
+ xfer version
+ ```
+ 
+-本机 HTTP 预览只在运行它的电脑上可达；这些新功能尚未公开发布。自动安装会校验 SHA256，默认安装到 `~/.local/bin`，无需 Go 或 sudo。直接下载后解压，把 `xfer` 放入 PATH，或用完整路径运行。PATH 的 export 对当前终端生效；需要长期使用时再加入自己的 shell 配置。
++本机 HTTP 预览只在运行它的电脑上可达；这些新功能尚未公开发布。安装器固定本次可下载版本、自动选平台并校验 SHA256，默认安装到 `~/.local/bin`，无需 Go 或 sudo。已有 PATH 时直接运行；缺少时仅为默认 Bash/Zsh 保存配置，打开新的交互 Shell 后生效，当前终端使用安装器打印的完整路径。未知 Shell、自定义目录、ZDOTDIR 和符号链接配置文件由用户自行配置，安装器不擅自修改。子 Shell 不能改变父终端 PATH。
+ 
+ 开发者源码安装、公开旧包和发布验证边界见[开发指南](docs/development.md)。
+ 
+ ## 第二步：配置七牛或自有中转机
+ 
+-先在七牛控制台准备一个你有读写权限的对象存储空间，以及对应的 Access Key 和 Secret Key。选择七牛时，`xfer init` 会在用户数据目录准备官方固定版本 qshell（v2.22.1），先做 SHA256 校验再原子安装；不改系统 PATH、不使用 sudo。普通 `xfer put/get` 直接复用 Go SDK，不需要 qshell。第一次建议用测试空间，不必安装 Docker 或 zstd。
++选择七牛时，先准备有读写权限的 Bucket 与 AK/SK；向导会自动准备所需工具。选择 SSH 时，准备下述专用服务器目录。普通文件传输不需要 Docker 或 zstd。
+ 
+ ```bash
+ xfer init
+@@ -33,20 +32,24 @@ xfer init
+ 
+ 先由服务器管理员准备专用目录（例如 `/srv/xfer-relay`）、SFTP 子系统和授权公钥，并通过可信渠道核对 SSH 主机指纹，写入两端各自的 `known_hosts`。不能把未核对的 `ssh-keyscan` 输出直接视为可信。向导填写实际 `host:port`，不读取 `~/.ssh/config` 的别名或跳板配置；加密私钥先由用户通过 `ssh-add` 加入现有 agent。
+ 
+-中转机和下载机各运行一次 `xfer init`，选择 SSH/SFTP、填同一服务器和目录。新增 profile 会成为 `put/get` 的默认 profile；原有 `workflow.json` 七牛配置和 YAML 中其他 profile/storage 保留。文件示例：
++中转机和下载机各运行一次 `xfer init`，选择 SSH/SFTP、填同一服务器和目录。新增 profile 成为默认中转，原有七牛配置与其他 profile 保留。两端在各自不同的本地目录操作：
+ 
+ ```sh
+ # 中转机：在本机创建并上传文件，记下打印的 SHA256
+ printf 'hello xfer\n' > hello.txt
+-xfer put ./hello.txt --key first-use/hello.txt --json
++xfer upload hello.txt --json
+ 
+ # 下载机：完成自己的 xfer init 后执行
+-xfer get first-use/hello.txt -o ./received-hello.txt --json
+-shasum -a 256 ./received-hello.txt
+-cat ./received-hello.txt
++xfer download hello.txt --json
++shasum -a 256 hello.txt
++cat hello.txt
+ ```
+ 
+-成功标志是两端 `digest` 与本地 SHA256 一致、内容为 `hello xfer`。同 key 同内容重复上传可成功；同 key 不同内容返回 `CONFLICT`，换新 key 即可，SFTP 不提供远端覆盖、删除或 task resume。握手/传输最多容忍 30 秒网络无进展；SIGINT 取消返回 130，失败或中断后可重跑原 `put/get`。发布前的暂存目录不作为对象可见，断连后可能残留权限 0700 的 `.part-*`，由服务器管理员确认没有活动上传后清理。
++成功标志是两端 `digest` 与本地 SHA256 一致、内容为 `hello xfer`。接收默认写入当前目录；上传和下载都拒绝已有同名文件。服务器配置目录中的 `hello.txt` 是原始文件，可直接 `cat`，不是自定义对象封装；它与 `objects/` 中受限 payload 为同一文件的硬链接，权限 0600。保留元数据供摘要校验和旧客户端读取，不要独立修改或删除；修改原始文件将导致下载校验失败。
++
++旧 `xfer put <path> --key <key>` 与 `xfer get <key> -o <path>` 参数及旧对象继续可读；带路径的旧 key 保留旧存储布局。新文件名不能是隐藏名称或保留名称 objects。服务器须支持 SFTP hardlink 扩展且目录位于同一文件系统；数据先写入私有暂存目录、校验后发布对象，再以不覆盖硬链接原子发布服务器文件。硬链接不支持、目标冲突或断连时不修改既有文件；可能保留完整旧布局对象，管理员确认后可读取恢复，或用旧 put 命令在恢复硬链接能力后重试。不要自动回滚删除服务器数据。
++
++SFTP 不提供远端覆盖、删除或 task resume；握手/传输最多容忍 30 秒无进展，SIGINT 退出 130。发布前的暂存目录不作为对象可见；断连残留的 0700 `.part-*` 仅由管理员在确认无活动上传后清理。
+ 
+ 配置按当前用户保存，换目录也能用，不需要项目 `.env`。AK/SK 存在权限为 `0600` 的本地明文 `workflow.json` 中，请勿分享。默认位置是 macOS 的 `~/Library/Application Support/xfer/` 或 Linux 的 `~/.config/xfer/`（支持 `XDG_CONFIG_HOME`），也可用绝对路径 `XFER_HOME` 隔离。旧版使用 `.env` 的用户升级后需重新初始化一次；旧文件不会被自动导入或删除。`put/get` 使用独立的 `config.yaml`。
+ 
+@@ -72,7 +75,7 @@ demo_dir=$(mktemp -d) && cd "$demo_dir" &&
+ 
+ | 想做什么 | 从源码安装 | 官网新版安装器发布后 |
+ | --- | --- | --- |
+-| 升级 | 更新仓库后再运行 `make install` | 重跑原安装命令，安装官网 `latest` |
++| 升级 | 更新仓库后再运行 `make install` | 重跑原安装命令，安装脚本固定且已提供的版本 |
+ | 回退 | 从所需版本的源码运行 `make install` | 用 `XFER_VERSION` 指定仍可下载的版本 |
+ | 卸载 | 在仓库根目录运行 `make uninstall` | 使用 `--uninstall` 参数 |
+ 
+@@ -94,7 +97,7 @@ curl -fsSL https://xfer.vlb.cn/install.sh | sh -s -- --uninstall
+ 
+ | 看到什么 | 怎么做 |
+ | --- | --- |
+-| `xfer: command not found` | 先执行第一步的 `export PATH=...`，再用 `command -v xfer` 确认运行的是哪一个文件。 |
++| `xfer: command not found` | 按安装器提示打开新交互 Shell，或用打印的完整路径；未知 Shell 请手动配置 PATH。 |
+ | `release not found` 或 `404` | 该版本或平台的安装包未发布。先检查 `uname -sm`，不要重复执行同一命令；可以改走源码安装。 |
+ | `xfer init` 还要求选择 `.env` 目录 | 运行的是旧版。先安装仓库里的新版本，再运行 `xfer init`。 |
+ | qshell 官方下载超时或校验失败 | 检查网络后重跑 `xfer init`；归档会保留在用户数据目录，校验通过前不会替换可用文件。普通 `xfer put/get` 不依赖 qshell。 |
+diff --git a/apps/relay/internal/cli/cli.go b/apps/relay/internal/cli/cli.go
+index 8e8a52e..cb3e132 100644
+--- a/apps/relay/internal/cli/cli.go
++++ b/apps/relay/internal/cli/cli.go
+@@ -50,17 +50,36 @@ type check struct {
+ }
+ 
+ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+-	if len(args) != 0 {
+-		if _, ok := workflowUsage[args[0]]; ok {
+-			return workflow(ctx, args[0], args[1:], os.Stdin, stdout, stderr)
+-		}
+-	}
+ 	jsonOutput := false
+ 	for _, arg := range args {
+ 		if arg == "--json" {
+ 			jsonOutput = true
+ 		}
+ 	}
++	if len(args) != 0 {
++		if _, ok := workflowUsage[args[0]]; ok {
++			if len(args) == 2 && (args[1] == "--help" || args[1] == "-h" || args[1] == "help") {
++				fmt.Fprint(stdout, workflowUsage[args[0]])
++				return 0
++			}
++			// SSH uses the native transfer pipeline; Kodo retains its existing workflow.
++			native := false
++			if args[0] == "upload" || args[0] == "download" {
++				paths, err := config.ResolvePaths()
++				if err != nil {
++					return fail(err, jsonOutput, stdout, stderr, "")
++				}
++				cfg, profile, err := config.Load(paths.Config, "")
++				if err != nil {
++					return fail(err, jsonOutput, stdout, stderr, "")
++				}
++				native = cfg.Storages[profile.Storage].Type == "sftp"
++			}
++			if !native {
++				return workflow(ctx, args[0], args[1:], os.Stdin, stdout, stderr)
++			}
++		}
++	}
+ 	opts, positionals, err := parse(args)
+ 	if err != nil {
+ 		return fail(err, jsonOutput, stdout, stderr, "")
+@@ -225,7 +244,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+ 		}
+ 	}
+ 	a := app.App{Provider: local.Store{Root: paths.Objects}, Tasks: tasks, Tmp: paths.Tmp, MaxWorkingBytes: profile.MaxWorkingBytes}
+-	if selected.Type == "sftp" && (cmd == "put" || cmd == "get") {
++	if selected.Type == "sftp" && (cmd == "put" || cmd == "get" || cmd == "upload" || cmd == "download") {
+ 		store, err := sftp.Open(ctx, selected)
+ 		if err != nil {
+ 			return fail(err, jsonOutput, stdout, stderr, "")
+@@ -249,6 +268,35 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+ 		a.MaxWorkingBytes = min(a.MaxWorkingBytes, kodo.MaxSize)
+ 	}
+ 	var t state.Task
++	if cmd == "upload" || cmd == "download" {
++		if len(args) != 1 || opts.key != "" || opts.output != "" || opts.overwrite {
++			return fail(domain.E(domain.InvalidConfig, "usage: xfer upload <file> | xfer download <filename>"), jsonOutput, stdout, stderr, "")
++		}
++		if cmd == "upload" {
++			info, e := os.Lstat(args[0])
++			if e != nil || !info.Mode().IsRegular() {
++				return fail(domain.E(domain.InvalidPath, "upload requires a regular file"), jsonOutput, stdout, stderr, "")
++			}
++			opts.key = filepath.Base(args[0])
++			if _, e := a.Provider.Stat(ctx, opts.key); e == nil {
++				return fail(domain.E(domain.Conflict, "filename already exists on server"), jsonOutput, stdout, stderr, "")
++			} else if domain.Code(e) != domain.NotFound {
++				return fail(e, jsonOutput, stdout, stderr, "")
++			}
++			cmd = "put"
++		} else {
++			if filepath.Base(args[0]) != args[0] || domain.ValidKey(args[0]) != nil {
++				return fail(domain.E(domain.InvalidPath, "download requires a filename without a remote path"), jsonOutput, stdout, stderr, "")
++			}
++			opts.output = args[0]
++			if _, e := os.Lstat(opts.output); e == nil {
++				return fail(domain.E(domain.Conflict, "local filename already exists"), jsonOutput, stdout, stderr, "")
++			} else if !errors.Is(e, os.ErrNotExist) {
++				return fail(domain.E(domain.InvalidPath, "cannot check local filename"), jsonOutput, stdout, stderr, "")
++			}
++			cmd = "get"
++		}
++	}
+ 	switch cmd {
+ 	case "put":
+ 		if len(args) != 1 || opts.key == "" || opts.output != "" {
+diff --git a/apps/relay/internal/cli/compat.go b/apps/relay/internal/cli/compat.go
+index b7735ef..84553a7 100644
+--- a/apps/relay/internal/cli/compat.go
++++ b/apps/relay/internal/cli/compat.go
+@@ -128,7 +128,7 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
+ 
+ var workflowUsage = map[string]string{
+ 	"init":     "用法: xfer init\n",
+-	"upload":   "用法: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
+-	"download": "用法: xfer download <镜像|@镜像列表文件> [下载目录]\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n",
++	"upload":   "SSH: xfer upload <文件>\n七牛: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
++	"download": "SSH: xfer download <文件名>  (保存到当前目录)\n七牛: xfer download <镜像|@镜像列表文件> [下载目录]\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n",
+ 	"harbor":   "用法: xfer harbor <镜像|本地镜像包|@镜像列表文件>\n      xfer harbor pull <镜像>\n      xfer harbor login\n",
+ }
+diff --git a/apps/relay/internal/cli/init.go b/apps/relay/internal/cli/init.go
+index 6b63380..ea54cb1 100644
+--- a/apps/relay/internal/cli/init.go
++++ b/apps/relay/internal/cli/init.go
+@@ -265,7 +265,7 @@ func initSSH(ctx context.Context, in *bufio.Reader, out io.Writer, t *term.Termi
+ 	if err != nil {
+ 		return domain.E(domain.InvalidConfig, "无法保存配置")
+ 	}
+-	fmt.Fprintf(out, "已添加 SSH/SFTP profile %s，原配置已保留；使用 xfer put/get，七牛 upload/download 仍使用原配置。\r\n", name)
++	fmt.Fprintf(out, "已添加 SSH/SFTP profile %s，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。\r\n", name)
+ 	return nil
+ }
+ 
+diff --git a/apps/relay/internal/storage/sftp/sftp.go b/apps/relay/internal/storage/sftp/sftp.go
+index 348f1ab..2c8c9d7 100644
+--- a/apps/relay/internal/storage/sftp/sftp.go
++++ b/apps/relay/internal/storage/sftp/sftp.go
+@@ -130,6 +130,24 @@ func (s *Store) object(key string) string {
+ 	return path.Join(s.root, "objects", base64.RawURLEncoding.EncodeToString([]byte(key)))
+ }
+ 
++// A hard link publishes complete bytes atomically without replacing a server file.
++// Metadata stays in the legacy layout so existing clients can still read new uploads.
++func (s *Store) publishFile(key string, m domain.Manifest) error {
++	if m.Kind != "file" || strings.Contains(key, "/") {
++		return nil
++	}
++	if key == "objects" || strings.HasPrefix(key, ".") {
++		return domain.E(domain.InvalidPath, "SFTP filename is reserved")
++	}
++	if err := s.safe(s.root, true); err != nil {
++		return err
++	}
++	if err := s.client.Link(path.Join(s.object(key), "payload"), path.Join(s.root, key)); err != nil {
++		return domain.E(domain.Conflict, "cannot publish server filename; it may exist or the server may not support hard links; legacy object kept for recovery")
++	}
++	return nil
++}
++
+ // Reject symlinks and require the server's canonical path to stay under the configured root.
+ func (s *Store) safe(p string, directory bool) error {
+ 	info, err := s.client.Lstat(p)
+@@ -205,9 +223,19 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
+ 	if opts.Overwrite {
+ 		return domain.ObjectInfo{}, domain.E(domain.UnsupportedCapability, "SFTP 不覆盖远端对象；请使用新 key")
+ 	}
++	if m.Kind == "file" && !strings.Contains(key, "/") {
++		if key == "objects" || strings.HasPrefix(key, ".") {
++			return domain.ObjectInfo{}, domain.E(domain.InvalidPath, "SFTP filename is reserved")
++		}
++		if _, e := s.client.Lstat(path.Join(s.root, key)); e == nil {
++			return domain.ObjectInfo{}, domain.E(domain.Conflict, "server filename already exists")
++		} else if !errors.Is(e, os.ErrNotExist) {
++			return domain.ObjectInfo{}, domain.E(domain.Internal, "cannot check server filename")
++		}
++	}
+ 	if old, err := s.Stat(ctx, key); err == nil {
+ 		if old.Manifest.Digest == m.Digest && old.Manifest.Kind == m.Kind {
+-			return old, nil
++			return old, s.publishFile(key, m)
+ 		}
+ 		return domain.ObjectInfo{}, domain.E(domain.Conflict, "SFTP key 已存在；请使用新 key")
+ 	} else if domain.Code(err) != domain.NotFound {
+@@ -246,6 +274,10 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
+ 	if err != nil {
+ 		return domain.ObjectInfo{}, domain.E(domain.Internal, "无法创建 SFTP 文件")
+ 	}
++	if err := f.Chmod(0600); err != nil {
++		f.Close()
++		return domain.ObjectInfo{}, domain.E(domain.Internal, "无法限制 SFTP 文件权限")
++	}
+ 	h := sha256.New()
+ 	n, copyErr := io.Copy(io.MultiWriter(f, h), r)
+ 	closeErr := f.Close()
+@@ -277,6 +309,9 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
+ 	if err := s.client.Rename(tmp, s.object(key)); err != nil {
+ 		return domain.ObjectInfo{}, domain.E(domain.Conflict, "SFTP 发布失败或 key 已存在；可用相同 key 重试")
+ 	}
++	if err := s.publishFile(key, m); err != nil {
++		return domain.ObjectInfo{}, err
++	}
+ 	return domain.ObjectInfo{Manifest: m}, nil
+ }
+ 
+diff --git a/apps/relay/internal/storage/sftp/sftp_test.go b/apps/relay/internal/storage/sftp/sftp_test.go
+index 85a81c7..a1bc8ed 100644
+--- a/apps/relay/internal/storage/sftp/sftp_test.go
++++ b/apps/relay/internal/storage/sftp/sftp_test.go
+@@ -394,6 +394,60 @@ func TestSFTPFileKeyAfterUnrelatedAgentKey(t *testing.T) {
+ 	s.Close()
+ }
+ 
++func TestSFTPRawFileAndLegacyRead(t *testing.T) {
++	f := newFixture(t, t.TempDir())
++	t.Setenv("SSH_AUTH_SOCK", "")
++	s, err := Open(context.Background(), f.Config)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer s.Close()
++	data := []byte("usable without xfer\n")
++	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); err != nil {
++		t.Fatal(err)
++	}
++	raw := filepath.Join(f.Config.Root, "hello.txt")
++	got, err := os.ReadFile(raw)
++	if err != nil || !bytes.Equal(got, data) {
++		t.Fatalf("raw server file: %q %v", got, err)
++	}
++	info, _ := os.Stat(raw)
++	if info.Mode().Perm() != 0600 {
++		t.Fatal("raw file permissions", info.Mode())
++	}
++	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); domain.Code(err) != domain.Conflict {
++		t.Fatal("existing raw name", err)
++	}
++	for _, key := range []string{"objects", ".hidden"} {
++		if _, err := s.Put(context.Background(), key, bytes.NewReader(data), manifest(key, data), domain.PutOptions{}); domain.Code(err) != domain.InvalidPath {
++			t.Fatal("reserved filename", key, err)
++		}
++	}
++	if err := os.Remove(raw); err != nil {
++		t.Fatal(err)
++	}
++	// The retained manifest/payload directory is exactly the pre-change layout.
++	r, m, err := s.Get(context.Background(), "hello.txt")
++	if err != nil {
++		t.Fatal("legacy read", err)
++	}
++	got, err = io.ReadAll(r)
++	r.Close()
++	if err != nil || !bytes.Equal(got, data) || m.Manifest.Digest != manifest("hello.txt", got).Digest {
++		t.Fatal("legacy content", err)
++	}
++	if err := os.WriteFile(raw, []byte("foreign file"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); domain.Code(err) != domain.Conflict {
++		t.Fatal("unmanaged file overwritten", err)
++	}
++	got, _ = os.ReadFile(raw)
++	if string(got) != "foreign file" {
++		t.Fatal("unmanaged file changed")
++	}
++}
++
+ func TestSFTPStalledUploadTimeout(t *testing.T) {
+ 	f := newFixture(t, t.TempDir())
+ 	t.Setenv("SSH_AUTH_SOCK", "")
+diff --git a/apps/relay/scripts/test-first-use.py b/apps/relay/scripts/test-first-use.py
+index b9276ca..b8014fa 100644
+--- a/apps/relay/scripts/test-first-use.py
++++ b/apps/relay/scripts/test-first-use.py
+@@ -25,7 +25,7 @@ import threading
+ import time
+ 
+ REPO = Path(__file__).resolve().parents[3]
+-VERSION = '0.1.0-local.20261210.1'
++VERSION = '0.1.0-local.20261210.2'
+ 
+ 
+ def run(args, env=None, cwd=None, code=0, timeout=90):
+@@ -252,6 +252,22 @@ def main():
+                 receiver_env = {**env, 'XFER_HOME': str(receiver)}
+                 ssh_init(str(binary), receiver_env, cfg)
+                 run([str(binary), 'test', '--json'], receiver_env)
++                sender_dir = root / 'sender-working-directory'
++                receiver_dir = root / 'receiver-working-directory'
++                sender_dir.mkdir()
++                receiver_dir.mkdir()
++                (sender_dir / 'hello.txt').write_bytes(payload.read_bytes())
++                sent = json.loads(run([str(binary), 'upload', 'hello.txt', '--json'], env, cwd=sender_dir).stdout)
++                got = json.loads(run([str(binary), 'download', 'hello.txt', '--json'], receiver_env, cwd=receiver_dir).stdout)
++                assert sent['digest'] == got['digest'] == expected
++                assert (receiver_dir / 'hello.txt').read_bytes() == payload.read_bytes()
++                server_file = Path(cfg['root']) / 'hello.txt'
++                assert server_file.is_file() and not server_file.is_symlink()
++                assert server_file.read_bytes() == payload.read_bytes()
++                assert json.loads(run([str(binary), 'upload', 'hello.txt', '--json'], env, cwd=sender_dir, code=1).stdout)['errorCode'] == 'CONFLICT'
++                assert json.loads(run([str(binary), 'download', 'hello.txt', '--json'], receiver_env, cwd=receiver_dir, code=1).stdout)['errorCode'] == 'CONFLICT'
++                assert json.loads(run([str(binary), 'download', '../hello.txt', '--json'], receiver_env, cwd=receiver_dir, code=2).stdout)['errorCode'] == 'INVALID_PATH'
++                print('PASS filename upload/download in separate client working directories; server raw file usable, digests match, same-name upload/download refused', flush=True)
+                 received = root / 'received.bin'
+                 downloaded = json.loads(run([str(binary), 'get', 'tests/hello', '-o', str(received), '--json'], receiver_env).stdout)
+                 assert downloaded['digest'] == expected and received.read_bytes() == payload.read_bytes()
+diff --git a/apps/sync/contracts/openapi.yaml b/apps/sync/contracts/openapi.yaml
+index 01dc51c..2eab3d5 100644
+--- a/apps/sync/contracts/openapi.yaml
++++ b/apps/sync/contracts/openapi.yaml
+@@ -8,6 +8,10 @@ info:
+     The administrator token has both permissions. API responses use Cache-Control: no-store
+     and a server-generated X-Request-ID for log correlation. Serve public traffic over HTTPS.
+     Unknown, duplicate or empty query parameters are rejected. Clients must ignore unknown response fields.
++    In the local 1.3.2 candidate, omitted HTTP.ADMIN_TOKEN_ENV disables the administrator
++    identity. Batch routes are absent (plain-text HTTP 404) unless an administrator or
++    scoped API_CLIENTS are explicitly configured. Scoped client permissions remain unchanged.
++    Omitted HTTP.METRICS_TOKEN_ENV makes /metrics absent (plain-text HTTP 404).
+ paths:
+   /v1/events/zot/{sourceID}:
+     post:
+@@ -102,6 +106,7 @@ paths:
+         '400': {$ref: '#/components/responses/BadRequest'}
+         '401': {$ref: '#/components/responses/Unauthorized'}
+         '403': {$ref: '#/components/responses/Forbidden'}
++        '404': {$ref: '#/components/responses/NotFound'}
+         '503': {$ref: '#/components/responses/Unavailable'}
+   /v1/batches/{id}:
+     get:
+@@ -176,6 +181,7 @@ paths:
+       responses:
+         '200': {description: Prometheus exposition., content: {text/plain: {schema: {type: string}}}}
+         '401': {$ref: '#/components/responses/Unauthorized'}
++        '404': {$ref: '#/components/responses/NotFound'}
+ components:
+   parameters:
+     BatchID: {name: id, in: path, required: true, schema: {type: integer, format: int64, minimum: 1}}
+@@ -189,7 +195,7 @@ components:
+     BadRequest: {description: Invalid request., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+     Unauthorized: {description: Missing or invalid credentials., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+     Forbidden: {description: Authenticated API client lacks the required permission., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+-    NotFound: {description: Unconfigured source or missing batch., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
++    NotFound: {description: Unconfigured source or missing batch; disabled optional routes return plain-text HTTP 404., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}, text/plain: {schema: {type: string}}}}
+     Unavailable: {description: Backend unavailable or service not ready., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+   schemas:
+     Status:
+diff --git a/apps/sync/docs/configuration.md b/apps/sync/docs/configuration.md
+index a152e85..a9ba4ed 100644
+--- a/apps/sync/docs/configuration.md
++++ b/apps/sync/docs/configuration.md
+@@ -2,7 +2,11 @@
+ 
+ `CONFIG_VERSION: 1`。YAML 字段采用大写 SCREAMING_SNAKE_CASE，与 AISTD 配置命名一致。未知键、重复键、空 secret、非法 duration/URL/glob、重复 ID、无效引用及循环源目标必须启动失败。配置中只引用 secret 环境变量名，不进行任意文本插值。
+ 
+-示例使用 `METRICS_TOKEN`、`ADMIN_TOKEN`、`HUB_TOKEN`，三个值必须不同；同一 source 的 provider 可以共享有效 token。`*_TOKEN_ENV` 字段填写对应的环境变量名；名称可以自定义，旧名称仍兼容。改名时同步修改 `.env` 和 YAML 引用，不需要更换 Token 的值，也不会改变同步策略版本。
++示例启用 `METRICS_TOKEN`、`ADMIN_TOKEN`、`HUB_TOKEN` 时，三个值必须不同；同一 source 的 provider 可以共享有效 token。`*_TOKEN_ENV` 字段填写对应的环境变量名；名称可以自定义，旧名称仍兼容。改名时同步修改 `.env` 和 YAML 引用，不需要更换 Token 的值，也不会改变同步策略版本。
++
++本地候选 `xfer-sync:1.3.2-local.20261210.1` 新增可选 HTTP 功能：省略 `METRICS_TOKEN_ENV` 时 `/metrics` 不注册，返回 404；省略 `ADMIN_TOKEN_ENV` 且没有 `API_CLIENTS` 时批次 API 不注册，返回 404。配置独立 API 客户端时保留其有限权限路由，未配置的 admin 身份不会获得权限。显式引用但环境变量缺失、为空或 token 不合法仍拒绝启动；所有已启用功能的密钥继续必须互异，不复用 Webhook 密钥。旧发布镜像 `1.3.1` 仍需要原来的两项 HTTP 密钥，不能套用新候选最简示例。
++
++Registry 的 `USERNAME_ENV` / `PASSWORD_ENV` 仅在对应私有源或目标需要登录时设置；省略要求既有授权访问策略支持匿名访问。不要为减少配置而开放仓库匿名写入。Webhook 的 `WEBHOOK_TOKEN_ENV` 始终必填。
+ 
+ ```yaml
+ CONFIG_VERSION: 1
+diff --git a/apps/sync/docs/public-api.md b/apps/sync/docs/public-api.md
+index 58dbbd7..07a0935 100644
+--- a/apps/sync/docs/public-api.md
++++ b/apps/sync/docs/public-api.md
+@@ -2,6 +2,8 @@
+ 
+ Registry Sync 提供受认证的 HTTP JSON API，Nova Stack 和其他服务均按同一契约接入，无专用平台依赖。接口真源为 [OpenAPI 3.1](../contracts/openapi.yaml)，本次兼容新增接口，路径版本仍为 `/v1`。第三方可用该文件生成其所用语言的客户端；当前仓库尚无语言 SDK 消费方。
+ 
++本地 `1.3.2-local.20261210.1` 候选可省略管理密钥：没有 `ADMIN_TOKEN_ENV` 且没有 `API_CLIENTS` 时，所有批次 API 路由关闭，返回普通 HTTP 404。独立配置 `API_CLIENTS` 仍会启用其权限范围内的批次 API；不自动启用 admin，也不授予未配置的权限。`METRICS_TOKEN_ENV` 独立控制 `/metrics`，省略返回 404。显式配置与此前版本保持相同鉴权，引用但缺失密钥会拒绝启动。默认只提供已鉴权 Webhook 与健康检查；旧 `1.3.1` 不支持此省略模型。
++
+ ## 复用现有管理 Token
+ 
+ 自己的 Nova Stack 或受信服务可以直接使用已有的 `ADMIN_TOKEN` 查询和重试，**无需新增 Token，也无需配置 `API_CLIENTS`**：
+diff --git a/apps/sync/docs/public-deployment.md b/apps/sync/docs/public-deployment.md
+index fe1af0d..527567a 100644
+--- a/apps/sync/docs/public-deployment.md
++++ b/apps/sync/docs/public-deployment.md
+@@ -1,5 +1,7 @@
+ # Xfer Sync 公开部署指南
+ 
++本页完整配置对应已发布的 `registry-sync:1.3.1`，该版本要求显式管理和指标密钥。本地 `xfer-sync:1.3.2-local.20261210.1` 候选增加仅 HUB_TOKEN 启动模式，公开新标签尚未证实；请使用[本地首用页](http://127.0.0.1:4174/#sync)的候选归档和匹配示例，勿将最简配置套用到旧镜像。当前公网 Registry 返回 Basic 鉴权挑战，没有匿名 Bearer token 端点；这不能证明标签缺失。
++
+ Xfer Sync（镜像名仍为 `registry-sync`）接收 Hub 的 Zot Events 或 Harbor Webhook，按策略复制到第三方 OCI Registry，并把批次结果写入 SQLite outbox 后发送通知。它是单实例服务：Hub 是事件和镜像来源，目标 Registry 只由 Xfer Sync 写入。
+ 
+ ## 架构
+diff --git a/apps/sync/internal/config/load.go b/apps/sync/internal/config/load.go
+index 8aebe83..66eb56c 100644
+--- a/apps/sync/internal/config/load.go
++++ b/apps/sync/internal/config/load.go
+@@ -184,11 +184,15 @@ func (c *Config) validate() error {
+ 		tokenDigests[digest] = owner
+ 		return nil
+ 	}
+-	if err := checkToken("HTTP.METRICS_TOKEN_ENV", c.HTTP.MetricsTokenEnv, "metrics"); err != nil {
+-		return err
++	if c.HTTP.MetricsTokenEnv != "" {
++		if err := checkToken("HTTP.METRICS_TOKEN_ENV", c.HTTP.MetricsTokenEnv, "metrics"); err != nil {
++			return err
++		}
+ 	}
+-	if err := checkToken("HTTP.ADMIN_TOKEN_ENV", c.HTTP.AdminTokenEnv, "admin"); err != nil {
+-		return err
++	if c.HTTP.AdminTokenEnv != "" {
++		if err := checkToken("HTTP.ADMIN_TOKEN_ENV", c.HTTP.AdminTokenEnv, "admin"); err != nil {
++			return err
++		}
+ 	}
+ 	sources, targets := map[string]string{}, map[string]string{}
+ 	if len(c.Sources) == 0 {
+diff --git a/apps/sync/internal/config/optional_http_test.go b/apps/sync/internal/config/optional_http_test.go
+new file mode 100644
+index 0000000..dc7e32e
+--- /dev/null
++++ b/apps/sync/internal/config/optional_http_test.go
+@@ -0,0 +1,43 @@
++package config
++
++import (
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++)
++
++func TestOptionalHTTPSecrets(t *testing.T) {
++	t.Setenv("ONLY_HUB", "fixture-webhook")
++	t.Setenv("OPTIONAL_METRICS", "fixture-metrics")
++	t.Setenv("OPTIONAL_ADMIN", "fixture-admin")
++	t.Setenv("MISSING_OPTIONAL_TOKEN", "")
++	base := strings.ReplaceAll(sourceTypeConfig, ", METRICS_TOKEN_ENV: TEST_METRICS, ADMIN_TOKEN_ENV: TEST_ADMIN", "")
++	base = strings.ReplaceAll(base, "TEST_ZOT", "ONLY_HUB")
++	for _, tc := range []struct {
++		name, fields string
++		fail         bool
++	}{
++		{"webhook only", "", false},
++		{"metrics only", ", METRICS_TOKEN_ENV: OPTIONAL_METRICS", false},
++		{"admin only", ", ADMIN_TOKEN_ENV: OPTIONAL_ADMIN", false},
++		{"both enabled", ", METRICS_TOKEN_ENV: OPTIONAL_METRICS, ADMIN_TOKEN_ENV: OPTIONAL_ADMIN", false},
++		{"missing metrics", ", METRICS_TOKEN_ENV: MISSING_OPTIONAL_TOKEN", true},
++		{"missing admin", ", ADMIN_TOKEN_ENV: MISSING_OPTIONAL_TOKEN", true},
++		{"reuse webhook", ", ADMIN_TOKEN_ENV: ONLY_HUB", true},
++		{"reuse metrics", ", METRICS_TOKEN_ENV: OPTIONAL_METRICS, ADMIN_TOKEN_ENV: OPTIONAL_METRICS", true},
++		{"scoped client without admin", ", API_CLIENTS: [{ID: reader, TOKEN_ENV: OPTIONAL_ADMIN, PERMISSIONS: [tasks:read]}]", false},
++		{"scoped client reuse webhook", ", API_CLIENTS: [{ID: reader, TOKEN_ENV: ONLY_HUB, PERMISSIONS: [tasks:read]}]", true},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			path := filepath.Join(t.TempDir(), "config.yaml")
++			if err := os.WriteFile(path, []byte(strings.Replace(base, "MAX_BODY_BYTES: 2048}", "MAX_BODY_BYTES: 2048"+tc.fields+"}", 1)), 0600); err != nil {
++				t.Fatal(err)
++			}
++			_, err := Load(path)
++			if (err != nil) != tc.fail {
++				t.Fatalf("fail=%v err=%v", tc.fail, err)
++			}
++		})
++	}
++}
+diff --git a/apps/sync/internal/httpapi/batches.go b/apps/sync/internal/httpapi/batches.go
+index 7136669..bedb02c 100644
+--- a/apps/sync/internal/httpapi/batches.go
++++ b/apps/sync/internal/httpapi/batches.go
+@@ -32,7 +32,10 @@ type batchResponse struct {
+ }
+ 
+ func registerBatchAPI(mux *http.ServeMux, cfg config.HTTP, backend model.Backend, logger *slog.Logger) {
+-	clients := []apiClient{{id: "admin", token: tokenFromEnv(cfg.AdminTokenEnv), read: true, retry: true}}
++	var clients []apiClient
++	if cfg.AdminTokenEnv != "" {
++		clients = append(clients, apiClient{id: "admin", token: tokenFromEnv(cfg.AdminTokenEnv), read: true, retry: true})
++	}
+ 	for _, client := range cfg.APIClients {
+ 		clients = append(clients, apiClient{
+ 			id: client.ID, token: tokenFromEnv(client.TokenEnv),
+diff --git a/apps/sync/internal/httpapi/http.go b/apps/sync/internal/httpapi/http.go
+index 7941cc4..595cc7f 100644
+--- a/apps/sync/internal/httpapi/http.go
++++ b/apps/sync/internal/httpapi/http.go
+@@ -141,7 +141,10 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
+ 			webhook(w, r, sourceType)
+ 		})
+ 	}
+-	registerBatchAPI(mux, cfg.HTTP, backend, logger)
++	// Scoped API clients remain usable when the administration principal is disabled.
++	if cfg.HTTP.AdminTokenEnv != "" || len(cfg.HTTP.APIClients) > 0 {
++		registerBatchAPI(mux, cfg.HTTP, backend, logger)
++	}
+ 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) { reply(w, 200, "live") })
+ 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
+ 		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+@@ -153,14 +156,16 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
+ 		reply(w, 200, "ready")
+ 	})
+ 	metrics := promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
+-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
+-		if !authorized(r, metricsToken) {
+-			reply(w, 401, "unauthorized")
+-			return
+-		}
+-		w.Header().Set("Cache-Control", "no-store")
+-		metrics.ServeHTTP(w, r)
+-	})
++	if cfg.HTTP.MetricsTokenEnv != "" {
++		mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
++			if !authorized(r, metricsToken) {
++				reply(w, 401, "unauthorized")
++				return
++			}
++			w.Header().Set("Cache-Control", "no-store")
++			metrics.ServeHTTP(w, r)
++		})
++	}
+ 	return mux
+ }
+ 
+diff --git a/apps/sync/internal/httpapi/optional_http_test.go b/apps/sync/internal/httpapi/optional_http_test.go
+new file mode 100644
+index 0000000..0c24e9d
+--- /dev/null
++++ b/apps/sync/internal/httpapi/optional_http_test.go
+@@ -0,0 +1,67 @@
++package httpapi
++
++import (
++	"net/http/httptest"
++	"testing"
++
++	"registry-sync/internal/config"
++)
++
++func TestOptionalHTTPRoutesAndScopedClients(t *testing.T) {
++	t.Setenv("OPTIONAL_ADMIN", "fixture-admin")
++	t.Setenv("OPTIONAL_METRICS", "fixture-metrics")
++	t.Setenv("OPTIONAL_READER", "fixture-reader")
++	for _, tc := range []struct {
++		name, admin, metrics string
++		client               bool
++	}{
++		{"disabled", "", "", false},
++		{"metrics only", "", "OPTIONAL_METRICS", false},
++		{"admin only", "OPTIONAL_ADMIN", "", false},
++		{"both enabled", "OPTIONAL_ADMIN", "OPTIONAL_METRICS", false},
++		{"client without admin", "", "", true},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			cfg := &config.Config{HTTP: config.HTTP{AdminTokenEnv: tc.admin, MetricsTokenEnv: tc.metrics}}
++			if tc.client {
++				cfg.HTTP.APIClients = []config.APIClient{{ID: "reader", TokenEnv: "OPTIONAL_READER", Permissions: []string{config.TasksRead}}}
++			}
++			handler := New(cfg, &fakeBackend{}, nil)
++			request := func(method, path, token string, want int) {
++				t.Helper()
++				r := httptest.NewRequest(method, path, nil)
++				if token != "" {
++					r.Header.Set("Authorization", "Bearer "+token)
++				}
++				w := httptest.NewRecorder()
++				handler.ServeHTTP(w, r)
++				if w.Code != want {
++					t.Fatalf("%s %s: %d %s want %d", method, path, w.Code, w.Body, want)
++				}
++			}
++			for _, token := range []string{"", "wrong", "fixture-admin", "fixture-reader"} {
++				metrics := 404
++				if tc.metrics != "" {
++					metrics = 401
++				}
++				request("GET", "/metrics", token, metrics)
++				batches := 404
++				if tc.admin != "" || tc.client {
++					batches = 401
++				}
++				if tc.admin != "" && token == "fixture-admin" || tc.client && token == "fixture-reader" {
++					batches = 200
++				}
++				request("GET", "/v1/batches", token, batches)
++			}
++			if tc.metrics != "" {
++				request("GET", "/metrics", "fixture-metrics", 200)
++			}
++			if tc.client {
++				request("POST", "/v1/batches/7/retry", "fixture-reader", 403)
++				request("POST", "/v1/batches/7/retry", "fixture-admin", 401)
++			}
++			request("GET", "/health/live", "", 200)
++		})
++	}
++}
+diff --git a/apps/sync/tests/e2e/minimal.py b/apps/sync/tests/e2e/minimal.py
+new file mode 100644
+index 0000000..4d6d326
+--- /dev/null
++++ b/apps/sync/tests/e2e/minimal.py
+@@ -0,0 +1,139 @@
++#!/usr/bin/env python3
++"""Only HUB_TOKEN: real isolated Zot delivery/copy, plus Harbor HTTP fixtures.
++
++Never connects to cloud registries. Harbor payload replay is not a real Harbor UI test.
++"""
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++import tempfile
++import time
++import base64
++from urllib.parse import urljoin, urlparse
++import uuid
++
++ROOT = Path(__file__).resolve().parents[2]
++IMAGE = os.environ.get('REGISTRY_SYNC_TEST_IMAGE', 'xfer-sync:1.3.2-local.20261210.1')
++OUT = Path(os.environ['REGISTRY_SYNC_EVIDENCE_DIR']).resolve()
++OUT.mkdir(parents=True, exist_ok=True)
++project = 'xfer-minimal-' + uuid.uuid4().hex[:10]
++token = 'isolated-minimal-webhook'
++probe_container = ''
++http_probe = '''const fs=require('node:fs');const p=JSON.parse(fs.readFileSync(0,'utf8'));(async()=>{const r=await fetch(p.url,{method:p.method,headers:p.headers,body:p.body===null?undefined:Buffer.from(p.body,'base64'),signal:AbortSignal.timeout(5000)});console.log(JSON.stringify({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer()).toString('base64')}))})().catch(e=>{console.error(e);process.exit(1)})'''
++
++
++def request(url, body=None, auth=None, content_type='application/json', method=None, with_headers=False):
++    headers = {'Content-Type': content_type, 'Accept': 'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'}
++    if auth is not None:
++        headers['Authorization'] = 'Bearer ' + auth
++    payload = {'url': url, 'method': method or ('GET' if body is None else 'POST'), 'headers': headers,
++               'body': None if body is None else base64.b64encode(body).decode()}
++    response = subprocess.run(['docker', 'exec', '-i', probe_container, 'node', '-e', http_probe],
++                              input=json.dumps(payload), capture_output=True, text=True, check=True, timeout=15)
++    data = json.loads(response.stdout)
++    result = (data['status'], base64.b64decode(data['body']))
++    return (*result, data['headers']) if with_headers else result
++
++
++with tempfile.TemporaryDirectory(prefix='xfer-sync-minimal-') as directory:
++    work = Path(directory)
++    compose = ['docker', 'compose', '-p', project, '-f', str(work / 'compose.json')]
++
++    def run(args, ok=True):
++        result = subprocess.run(args, capture_output=True, text=True, timeout=120)
++        with (OUT / 'commands.log').open('a') as log:
++            log.write('$ ' + ' '.join(map(str, args)) + '\n' + result.stdout + result.stderr + f'\nexit={result.returncode}\n')
++        if ok:
++            assert result.returncode == 0, result.stdout + result.stderr
++        return result
++
++    cfg = '''CONFIG_VERSION: 1
++HTTP: {LISTEN: ':8080', MAX_BODY_BYTES: 1048576}
++STORAGE: {PATH: /var/lib/registry-sync/queue.db}
++WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30s, MAX_ATTEMPTS: 3, RETRY_BASE: 1s, RETRY_MAX: 3s}
++RECONCILE: {ENABLED: false, INTERVAL: 1m}
++SOURCES:
++  - ID: hub
++    REGISTRY: source:5000
++    TEST_ONLY_HTTP: true
++    WEBHOOK_TOKEN_ENV: HUB_TOKEN
++    PROVIDERS: [{TYPE: zot, EVENT_SOURCE: 'https://hub.fixture', EVENT_TYPE_PREFIX: zotregistry}, {TYPE: harbor}]
++TARGETS: [{ID: mirror, REGISTRY: 'target:5000', TEST_ONLY_HTTP: true}]
++POLICIES:
++  - {ID: public-copy, ENABLED: true, SOURCE: hub, REPOSITORIES: ['public/**'], TAGS_INCLUDE: ['*'], DESTINATIONS: [{TARGET: mirror}]}
++'''
++    (work / 'config.yaml').write_text(cfg)
++    services = {}
++    for role in ['source', 'target']:
++        zot = {'distSpecVersion': '1.1.1', 'storage': {'rootDirectory': '/var/lib/registry'}, 'http': {'address': '0.0.0.0', 'port': '5000', 'compat': ['docker2s2']}, 'log': {'level': 'info'}}
++        if role == 'source':
++            zot['extensions'] = {'events': {'enable': True, 'source': 'https://hub.fixture', 'typePrefix': 'zotregistry', 'sinks': [{'type': 'http', 'address': 'http://sync:8080/v1/events/zot/hub', 'credentials': {'token': token}}]}}
++        path = work / f'{role}.json'
++        path.write_text(json.dumps(zot))
++        services[role] = {'image': 'ghcr.io/project-zot/zot-linux-amd64:v2.1.23', 'pull_policy': 'never', 'command': ['serve', '/etc/zot/config.json'], 'volumes': [f'{path}:/etc/zot/config.json:ro']}
++    services['probe'] = {'image': 'node:22-bookworm-slim', 'pull_policy': 'never', 'command': ['sleep', 'infinity'], 'read_only': True, 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true']}
++    services['sync'] = {'image': IMAGE, 'pull_policy': 'never', 'environment': {'REGISTRY_SYNC_CONFIG': '/etc/registry-sync/config.yaml', 'HUB_TOKEN': token}, 'volumes': [f'{work / "config.yaml"}:/etc/registry-sync/config.yaml:ro', 'queue:/var/lib/registry-sync'], 'read_only': True, 'tmpfs': ['/tmp:mode=1777,size=32m'], 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'], 'healthcheck': {'test': ['CMD', '/registry-sync', 'healthcheck'], 'interval': '1s', 'timeout': '3s', 'retries': 30}}
++    (work / 'compose.json').write_text(json.dumps({'services': services, 'networks': {'default': {'internal': True}}, 'volumes': {'queue': {}}}))
++    try:
++        run(compose + ['config', '--quiet'])
++        run(compose + ['up', '-d', '--wait', '--wait-timeout', '60'])
++        probe_container = run(compose + ['ps', '-q', 'probe']).stdout.strip()
++        endpoints = {'source': 'http://source:5000', 'target': 'http://target:5000', 'sync': 'http://sync:8080'}
++        base = endpoints['sync']
++        assert request(base + '/health/ready')[0] == 200
++        for route in ['/metrics', '/v1/batches', '/v1/batches/7']:
++            for auth in [None, token, 'wrong']:
++                assert request(base + route, auth=auth)[0] == 404, route
++        for provider in ['zot', 'harbor']:
++            for auth in [None, 'wrong']:
++                assert request(base + '/v1/events/' + provider + '/hub', b'{}', auth)[0] == 401
++        print('PASS only HUB_TOKEN starts; omitted metrics/admin are 404 even with webhook token; wrong/no webhook token are 401', flush=True)
++        container = run(compose + ['ps', '-q', 'sync']).stdout.strip()
++        env = json.loads(run(['docker', 'inspect', container]).stdout)[0]['Config']['Env']
++        assert not any(value.startswith(('ADMIN_TOKEN=', 'METRICS_TOKEN=')) for value in env)
++        # Publish a valid scratch OCI image entirely within the internal network.
++        config_blob = json.dumps({'architecture': 'amd64', 'os': 'linux', 'rootfs': {'type': 'layers', 'diff_ids': []}, 'config': {'Labels': {'probe': project}}}).encode()
++        config_digest = 'sha256:' + hashlib.sha256(config_blob).hexdigest()
++        status, _, headers = request(endpoints['source'] + '/v2/public/probe/blobs/uploads/', b'', method='POST', with_headers=True)
++        assert status == 202, status
++        location = urljoin(endpoints['source'], headers['location'])
++        assert urlparse(location).netloc == 'source:5000', location
++        status, _ = request(location + ('&' if '?' in location else '?') + 'digest=' + config_digest, config_blob, content_type='application/octet-stream', method='PUT')
++        assert status == 201, status
++        manifest = json.dumps({'schemaVersion': 2, 'mediaType': 'application/vnd.oci.image.manifest.v1+json', 'config': {'mediaType': 'application/vnd.oci.image.config.v1+json', 'digest': config_digest, 'size': len(config_blob)}, 'layers': []}).encode()
++        status, _ = request(endpoints['source'] + '/v2/public/probe/manifests/v1', manifest, content_type='application/vnd.oci.image.manifest.v1+json', method='PUT')
++        assert status == 201, status
++        source_manifest = request(endpoints['source'] + '/v2/public/probe/manifests/v1')[1]
++        digest = 'sha256:' + hashlib.sha256(source_manifest).hexdigest()
++        deadline = time.monotonic() + 45
++        while time.monotonic() < deadline:
++            status, target_manifest = request(endpoints['target'] + '/v2/public/probe/manifests/v1')
++            if status == 200 and target_manifest == source_manifest:
++                break
++            time.sleep(.2)
++        else:
++            raise AssertionError('real Zot webhook did not produce matching target manifest')
++        print('PASS real Zot 2.1.23 configured HTTP sink delivered and copied manifest ' + digest, flush=True)
++        assert request(endpoints['target'] + '/v2/public/probe/blobs/' + config_digest)[1] == config_blob
++        # Replay both first-party Harbor formats against the real candidate HTTP server.
++        for kind in ['default', 'cloudevents']:
++            fixture = json.loads((ROOT / f'contracts/fixtures/harbor-v2.14.0-{kind}-tag.json').read_text())
++            body = fixture['body']
++            data = body['event_data'] if kind == 'default' else body['data']
++            data['repository'].update({'name': 'probe', 'namespace': 'public', 'repo_full_name': 'public/probe'})
++            data['resources'] = [{'digest': digest, 'tag': 'v1', 'resource_url': 'source:5000/public/probe:v1'}]
++            if kind == 'cloudevents':
++                body['id'] = project
++            status, response = request(base + '/v1/events/harbor/hub', json.dumps(body).encode(), token, fixture['headers']['Content-Type'])
++            assert status == 202, (kind, status, response)
++            print(f'PASS Harbor 2.14 {kind} HTTP fixture accepted (not a real Harbor deployment)', flush=True)
++        time.sleep(.5)
++        logs = run(compose + ['logs', '--no-color', 'sync']).stdout
++        assert 'sync_task_finished' in logs and 'webhook_received' in logs
++        (OUT / 'sync.log').write_text(logs.replace(token, '[redacted]'))
++        (OUT / 'summary.json').write_text(json.dumps({'image': IMAGE, 'manifest_digest': digest, 'only_secret': 'HUB_TOKEN', 'zot': 'real isolated Zot 2.1.23 source/target', 'harbor': 'HTTP fixture replay only', 'cloud_writes': False}, indent=2))
++    finally:
++        run(compose + ['logs', '--no-color'], ok=False)
++        run(compose + ['down', '--volumes', '--remove-orphans'], ok=False)
+diff --git a/apps/web/Makefile b/apps/web/Makefile
+index b4c378b..32004ca 100644
+--- a/apps/web/Makefile
++++ b/apps/web/Makefile
+@@ -16,7 +16,7 @@ dev:
+ 	npm run dev
+ 
+ build:
+-	VITE_XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}" VITE_XFER_VERSION="$${XFER_VERSION:-0.1.0-local.20261210.1}" npm run build -- --emptyOutDir false
++	VITE_XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-/releases}" VITE_XFER_VERSION="$${XFER_VERSION:-0.1.0-local.20261210.2}" npm run build -- --emptyOutDir false
+ 	XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}" sh scripts/render-install.sh
+ 	@if [ -d ../../dist/releases/latest ]; then cp -R ../../dist/releases dist/; fi
+ 
+diff --git a/apps/web/public/guides/harbor-webhook.drawio b/apps/web/public/guides/harbor-webhook.drawio
+new file mode 100644
+index 0000000..72a84f0
+--- /dev/null
++++ b/apps/web/public/guides/harbor-webhook.drawio
+@@ -0,0 +1,7 @@
++<mxfile host="app.diagrams.net"><diagram name="Harbor 2.14 webhook"><mxGraphModel dx="760" dy="360" grid="1" gridSize="10" page="1" pageWidth="760" pageHeight="360" background="#ffffff"><root><mxCell id="0"/><mxCell id="1" parent="0"/>
++<mxCell id="title" value="Harbor 2.14 · Webhook configuration diagram" style="text;html=1;align=left;fontSize=20;fontStyle=1;fontColor=#143a25;" vertex="1" parent="1"><mxGeometry x="20" y="20" width="720" height="40" as="geometry"/></mxCell>
++<mxCell id="hub" value="&lt;b&gt;Hub · Harbor&lt;/b&gt;&lt;br&gt;&lt;br&gt;Projects → public → Webhooks&lt;br&gt;Event: Artifact pushed&lt;br&gt;Payload: Default / CloudEvents&lt;br&gt;Auth Header: Bearer HUB_TOKEN&lt;br&gt;Verify TLS certificate: ON" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;spacing=15;align=left;" vertex="1" parent="1"><mxGeometry x="20" y="90" width="250" height="170" as="geometry"/></mxCell>
++<mxCell id="sync" value="&lt;b&gt;Xfer Sync&lt;/b&gt;&lt;br&gt;&lt;br&gt;HTTPS proxy: events path only&lt;br&gt;/v1/events/harbor/hub&lt;br&gt;&lt;br&gt;SOURCES.ID: hub&lt;br&gt;WEBHOOK_TOKEN_ENV: HUB_TOKEN&lt;br&gt;PROVIDERS: [{TYPE: harbor}]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;spacing=15;align=left;" vertex="1" parent="1"><mxGeometry x="490" y="90" width="250" height="170" as="geometry"/></mxCell>
++<mxCell id="event" value="HTTPS POST&lt;br&gt;Bearer token" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=14;labelBackgroundColor=#ffffff;strokeColor=#35784a;" edge="1" parent="1" source="hub" target="sync"><mxGeometry relative="1" as="geometry"/></mxCell>
++<mxCell id="note" value="Replace HUB_TOKEN with the actual event secret. Keep administration and metrics private.&lt;br&gt;A diagram, not a Harbor screenshot. Source: goharbor.io/docs/2.14.0/" style="text;html=1;align=left;fontSize=13;fontColor=#444444;" vertex="1" parent="1"><mxGeometry x="20" y="290" width="720" height="50" as="geometry"/></mxCell>
++</root></mxGraphModel></diagram></mxfile>
+diff --git a/apps/web/public/guides/harbor-webhook.svg b/apps/web/public/guides/harbor-webhook.svg
+new file mode 100644
+index 0000000..058981a
+--- /dev/null
++++ b/apps/web/public/guides/harbor-webhook.svg
+@@ -0,0 +1 @@
++<svg style="background:white;color-scheme:light;font-family:Arial,sans-serif" xmlns="http://www.w3.org/2000/svg" width="760" height="360" viewBox="0 0 760 360"><g><g/><g><g transform="translate(0.5,0.5)" style="visibility: visible;"><rect x="20" y="20" width="720" height="40" fill="none" stroke="white" pointer-events="stroke" visibility="hidden" stroke-width="9" vector-effect="non-scaling-stroke"/><rect x="20" y="20" width="720" height="40" fill="none" stroke="none" pointer-events="all"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9978" y="-9973" width="20716" height="20036"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe flex-start; justify-content: unsafe flex-start; width: 1px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: left; color: #143a25; "><div style="display: inline-block; font-size: 20px; font-family: Helvetica; color: light-dark(#143a25, #abccba); line-height: 1.2; pointer-events: all; font-weight: bold; white-space: nowrap; ">Harbor 2.14 · Webhook configuration diagram</div></div></div></foreignObject></g></g><g transform="translate(0.5,0.5)" style="visibility: visible;"><rect x="20" y="90" width="250" height="170" rx="25.5" ry="25.5" fill="#d5e8d4" stroke="#82b366" pointer-events="all" style="fill: light-dark(rgb(213, 232, 212), rgb(31, 47, 30)); stroke: light-dark(rgb(130, 179, 102), rgb(68, 110, 44));"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9965" y="-9825" width="20220" height="20140"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe center; justify-content: unsafe flex-start; width: 222px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: left; color: #000000; "><div style="display: inline-block; font-size: 14px; font-family: Helvetica; color: light-dark(#000000, var(--ge-light-color, #ffffff)); line-height: 1.2; pointer-events: all; white-space: normal; word-wrap: normal; "><b>Hub · Harbor</b><br /><br />Projects → public → Webhooks<br />Event: Artifact pushed<br />Payload: Default / CloudEvents<br />Auth Header: Bearer HUB_TOKEN<br />Verify TLS certificate: ON</div></div></div></foreignObject></g></g><g transform="translate(0.5,0.5)" style="visibility: visible;"><rect x="490" y="90" width="250" height="170" rx="25.5" ry="25.5" fill="#d5e8d4" stroke="#82b366" pointer-events="all" style="fill: light-dark(rgb(213, 232, 212), rgb(31, 47, 30)); stroke: light-dark(rgb(130, 179, 102), rgb(68, 110, 44));"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9495" y="-9825" width="20220" height="20140"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe center; justify-content: unsafe flex-start; width: 222px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: left; color: #000000; "><div style="display: inline-block; font-size: 14px; font-family: Helvetica; color: light-dark(#000000, var(--ge-light-color, #ffffff)); line-height: 1.2; pointer-events: all; white-space: normal; word-wrap: normal; "><b>Xfer Sync</b><br /><br />HTTPS proxy: events path only<br />/v1/events/harbor/hub<br /><br />SOURCES.ID: hub<br />WEBHOOK_TOKEN_ENV: HUB_TOKEN<br />PROVIDERS: [{TYPE: harbor}]</div></div></div></foreignObject></g></g><g transform="translate(0.5,0.5)" style="visibility: visible;"><path d="M 270 175 L 483.63 175" fill="none" stroke="white" stroke-miterlimit="10" pointer-events="stroke" style="stroke: light-dark(rgb(53, 120, 74), rgb(106, 164, 124));" visibility="hidden" stroke-width="9" vector-effect="non-scaling-stroke"/><path d="M 270 175 L 483.63 175" fill="none" stroke="#35784a" stroke-miterlimit="10" pointer-events="stroke" style="stroke: light-dark(rgb(53, 120, 74), rgb(106, 164, 124));"/><path d="M 488.88 175 L 481.88 178.5 L 483.63 175 L 481.88 171.5 Z" fill="#35784a" stroke="#35784a" stroke-miterlimit="10" pointer-events="all" style="fill: light-dark(rgb(53, 120, 74), rgb(106, 164, 124)); stroke: light-dark(rgb(53, 120, 74), rgb(106, 164, 124));"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9620" y="-9825" width="20000" height="20000"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe center; justify-content: unsafe center; width: 1px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: center; color: #000000; background-color: #ffffff; "><div style="display: inline-block; font-size: 14px; font-family: Helvetica; color: light-dark(#000000, var(--ge-light-color, #ffffff)); line-height: 1.2; pointer-events: all; background-color: light-dark(#ffffff, #121212); white-space: nowrap; ">HTTPS POST<br />Bearer token</div></div></div></foreignObject></g></g><g transform="translate(0.5,0.5)" style="visibility: visible;"><rect x="20" y="290" width="720" height="50" fill="none" stroke="white" pointer-events="stroke" visibility="hidden" stroke-width="9" vector-effect="non-scaling-stroke"/><rect x="20" y="290" width="720" height="50" fill="none" stroke="none" pointer-events="all"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9978" y="-9703" width="20716" height="20046"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe flex-start; justify-content: unsafe flex-start; width: 1px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: left; color: #444444; "><div style="display: inline-block; font-size: 13px; font-family: Helvetica; color: light-dark(#444444, #b3b3b3); line-height: 1.2; pointer-events: all; white-space: nowrap; ">Replace HUB_TOKEN with the actual event secret. Keep administration and metrics private.<br />A diagram, not a Harbor screenshot. Source: goharbor.io/docs/2.14.0/</div></div></div></foreignObject></g></g></g><g aria-hidden="true"/><g aria-hidden="true"/></g></svg>
+\ No newline at end of file
+diff --git a/apps/web/public/guides/sync-1.3.1.md b/apps/web/public/guides/sync-1.3.1.md
+new file mode 100644
+index 0000000..6e87986
+--- /dev/null
++++ b/apps/web/public/guides/sync-1.3.1.md
+@@ -0,0 +1,88 @@
++# Existing Registry Sync 1.3.1 configuration
++
++This historical image requires three independent secrets: HUB_TOKEN, ADMIN_TOKEN and METRICS_TOKEN. It cannot use the minimal new-candidate configuration. Current anonymous public pull access is unconfirmed; this reference does not claim that the tag is missing or publicly downloadable.
++
++Keep administration and metrics private. Replace the registry hostnames and use least-privilege credentials. A cached image does not establish current public availability.
++
++## .env
++
++```dotenv
++REGISTRY_SYNC_IMAGE=hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8
++METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
++ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
++HUB_TOKEN=CHANGE_ME_HUB_TOKEN
++HUB_USERNAME=CHANGE_ME_HUB_READ_USER
++HUB_PASSWORD=CHANGE_ME_HUB_PASSWORD
++ACR_USERNAME=CHANGE_ME_ACR_WRITE_USER
++ACR_PASSWORD=CHANGE_ME_ACR_PASSWORD
++TCR_USERNAME=CHANGE_ME_TCR_WRITE_USER
++TCR_PASSWORD=CHANGE_ME_TCR_PASSWORD
++```
++
++## config.yaml
++
++```yaml
++CONFIG_VERSION: 1
++HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN, MAX_BODY_BYTES: 1048576}
++STORAGE: {PATH: /var/lib/registry-sync/queue.db}
++WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
++RECONCILE: {ENABLED: false, INTERVAL: 10m}
++SOURCES:
++  - ID: hub
++    REGISTRY: hub.example.invalid
++    USERNAME_ENV: HUB_USERNAME
++    PASSWORD_ENV: HUB_PASSWORD
++    WEBHOOK_TOKEN_ENV: HUB_TOKEN
++    PROVIDERS: [{TYPE: harbor}]
++TARGETS:
++  - {ID: acr, REGISTRY: acr.example.invalid, USERNAME_ENV: ACR_USERNAME, PASSWORD_ENV: ACR_PASSWORD}
++  - {ID: tcr, REGISTRY: tcr.example.invalid, USERNAME_ENV: TCR_USERNAME, PASSWORD_ENV: TCR_PASSWORD}
++POLICIES:
++  - ID: public-images
++    ENABLED: true
++    SOURCE: hub
++    REPOSITORIES: ["public/**"]
++    TAGS_INCLUDE: ["*"]
++    DESTINATIONS:
++      - {TARGET: acr, STRIP_PREFIX: "public/", PREFIX: "public/"}
++      - {TARGET: tcr, STRIP_PREFIX: "public/", PREFIX: "public/"}
++```
++
++## compose.yaml
++
++```yaml
++services:
++  xfer-sync:
++    image: ${REGISTRY_SYNC_IMAGE:?set REGISTRY_SYNC_IMAGE}
++    platform: linux/amd64
++    command: [serve]
++    env_file: .env
++    environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
++    volumes:
++      - ./config.yaml:/etc/registry-sync/config.yaml:ro
++      - queue:/var/lib/registry-sync
++    ports: ["127.0.0.1:18080:8080"]
++    read_only: true
++    tmpfs: ["/tmp:mode=1777,size=32m"]
++    cap_drop: [ALL]
++    security_opt: [no-new-privileges:true]
++    restart: unless-stopped
++    healthcheck:
++      test: [CMD, /registry-sync, healthcheck]
++      interval: 15s
++      timeout: 5s
++      retries: 3
++volumes:
++  queue:
++```
++
++## Start
++
++```sh
++chmod 600 .env
++docker compose config --quiet
++docker compose run --rm --no-deps xfer-sync check
++docker compose up -d
++```
++
++Webhook routes: `/v1/events/harbor/hub` for Harbor 2.14, `/v1/events/zot/hub` for Zot 2.1.23. Select the matching provider and event-source configuration; authenticate with HUB_TOKEN only on webhook requests.
+diff --git a/apps/web/public/guides/zot-webhook.drawio b/apps/web/public/guides/zot-webhook.drawio
+new file mode 100644
+index 0000000..ec6502d
+--- /dev/null
++++ b/apps/web/public/guides/zot-webhook.drawio
+@@ -0,0 +1,7 @@
++<mxfile host="app.diagrams.net"><diagram name="Zot 2.1.23 webhook"><mxGraphModel dx="760" dy="360" grid="1" gridSize="10" page="1" pageWidth="760" pageHeight="360" background="#ffffff"><root><mxCell id="0"/><mxCell id="1" parent="0"/>
++<mxCell id="title" value="Zot 2.1.23 · HTTP sink configuration diagram" style="text;html=1;align=left;fontSize=20;fontStyle=1;fontColor=#143a25;" vertex="1" parent="1"><mxGeometry x="20" y="20" width="720" height="40" as="geometry"/></mxCell>
++<mxCell id="hub" value="&lt;b&gt;Hub · Zot config.json&lt;/b&gt;&lt;br&gt;&lt;br&gt;extensions.events.enable: true&lt;br&gt;source: https://hub.example.invalid&lt;br&gt;typePrefix: zotregistry&lt;br&gt;sinks[].type: http&lt;br&gt;credentials.token: HUB_TOKEN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;spacing=15;align=left;" vertex="1" parent="1"><mxGeometry x="20" y="90" width="250" height="170" as="geometry"/></mxCell>
++<mxCell id="sync" value="&lt;b&gt;Xfer Sync&lt;/b&gt;&lt;br&gt;&lt;br&gt;/v1/events/zot/hub&lt;br&gt;PROVIDERS: [{TYPE: zot}]&lt;br&gt;EVENT_SOURCE matches Zot source&lt;br&gt;EVENT_TYPE_PREFIX: zotregistry&lt;br&gt;WEBHOOK_TOKEN_ENV: HUB_TOKEN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;spacing=15;align=left;" vertex="1" parent="1"><mxGeometry x="490" y="90" width="250" height="170" as="geometry"/></mxCell>
++<mxCell id="event" value="HTTPS POST&lt;br&gt;CloudEvents binary&lt;br&gt;image.updated" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;fontSize=14;labelBackgroundColor=#ffffff;strokeColor=#35784a;" edge="1" parent="1" source="hub" target="sync"><mxGeometry relative="1" as="geometry"/></mxCell>
++<mxCell id="note" value="Set the literal token in protected JSON; Zot does not expand environment variables.&lt;br&gt;A diagram, not a Zot screenshot. Source: zotregistry.dev/v2.1.23/articles/events/" style="text;html=1;align=left;fontSize=13;fontColor=#444444;" vertex="1" parent="1"><mxGeometry x="20" y="290" width="720" height="50" as="geometry"/></mxCell>
++</root></mxGraphModel></diagram></mxfile>
+diff --git a/apps/web/public/guides/zot-webhook.svg b/apps/web/public/guides/zot-webhook.svg
+new file mode 100644
+index 0000000..5e09bc2
+--- /dev/null
++++ b/apps/web/public/guides/zot-webhook.svg
+@@ -0,0 +1 @@
++<svg style="background:white;color-scheme:light;font-family:Arial,sans-serif" xmlns="http://www.w3.org/2000/svg" width="760" height="360" viewBox="0 0 760 360"><g><g/><g><g transform="translate(0.5,0.5)" style="visibility: visible;"><rect x="20" y="20" width="720" height="40" fill="none" stroke="white" pointer-events="stroke" visibility="hidden" stroke-width="9" vector-effect="non-scaling-stroke"/><rect x="20" y="20" width="720" height="40" fill="none" stroke="none" pointer-events="all"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9978" y="-9973" width="20716" height="20036"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe flex-start; justify-content: unsafe flex-start; width: 1px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: left; color: #143a25; "><div style="display: inline-block; font-size: 20px; font-family: Helvetica; color: light-dark(#143a25, #abccba); line-height: 1.2; pointer-events: all; font-weight: bold; white-space: nowrap; ">Zot 2.1.23 · HTTP sink configuration diagram</div></div></div></foreignObject></g></g><g transform="translate(0.5,0.5)" style="visibility: visible;"><rect x="20" y="90" width="250" height="170" rx="25.5" ry="25.5" fill="#d5e8d4" stroke="#82b366" pointer-events="all" style="fill: light-dark(rgb(213, 232, 212), rgb(31, 47, 30)); stroke: light-dark(rgb(130, 179, 102), rgb(68, 110, 44));"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9965" y="-9825" width="20220" height="20140"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe center; justify-content: unsafe flex-start; width: 222px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: left; color: #000000; "><div style="display: inline-block; font-size: 14px; font-family: Helvetica; color: light-dark(#000000, var(--ge-light-color, #ffffff)); line-height: 1.2; pointer-events: all; white-space: normal; word-wrap: normal; "><b>Hub · Zot config.json</b><br /><br />extensions.events.enable: true<br />source: https://hub.example.invalid<br />typePrefix: zotregistry<br />sinks[].type: http<br />credentials.token: HUB_TOKEN</div></div></div></foreignObject></g></g><g transform="translate(0.5,0.5)" style="visibility: visible;"><rect x="490" y="90" width="250" height="170" rx="25.5" ry="25.5" fill="#d5e8d4" stroke="#82b366" pointer-events="all" style="fill: light-dark(rgb(213, 232, 212), rgb(31, 47, 30)); stroke: light-dark(rgb(130, 179, 102), rgb(68, 110, 44));"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9495" y="-9825" width="20220" height="20140"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe center; justify-content: unsafe flex-start; width: 222px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: left; color: #000000; "><div style="display: inline-block; font-size: 14px; font-family: Helvetica; color: light-dark(#000000, var(--ge-light-color, #ffffff)); line-height: 1.2; pointer-events: all; white-space: normal; word-wrap: normal; "><b>Xfer Sync</b><br /><br />/v1/events/zot/hub<br />PROVIDERS: [{TYPE: zot}]<br />EVENT_SOURCE matches Zot source<br />EVENT_TYPE_PREFIX: zotregistry<br />WEBHOOK_TOKEN_ENV: HUB_TOKEN</div></div></div></foreignObject></g></g><g transform="translate(0.5,0.5)" style="visibility: visible;"><path d="M 270 175 L 483.63 175" fill="none" stroke="white" stroke-miterlimit="10" pointer-events="stroke" style="stroke: light-dark(rgb(53, 120, 74), rgb(106, 164, 124));" visibility="hidden" stroke-width="9" vector-effect="non-scaling-stroke"/><path d="M 270 175 L 483.63 175" fill="none" stroke="#35784a" stroke-miterlimit="10" pointer-events="stroke" style="stroke: light-dark(rgb(53, 120, 74), rgb(106, 164, 124));"/><path d="M 488.88 175 L 481.88 178.5 L 483.63 175 L 481.88 171.5 Z" fill="#35784a" stroke="#35784a" stroke-miterlimit="10" pointer-events="all" style="fill: light-dark(rgb(53, 120, 74), rgb(106, 164, 124)); stroke: light-dark(rgb(53, 120, 74), rgb(106, 164, 124));"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9620" y="-9825" width="20000" height="20000"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe center; justify-content: unsafe center; width: 1px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: center; color: #000000; background-color: #ffffff; "><div style="display: inline-block; font-size: 14px; font-family: Helvetica; color: light-dark(#000000, var(--ge-light-color, #ffffff)); line-height: 1.2; pointer-events: all; background-color: light-dark(#ffffff, #121212); white-space: nowrap; ">HTTPS POST<br />CloudEvents binary<br />image.updated</div></div></div></foreignObject></g></g><g transform="translate(0.5,0.5)" style="visibility: visible;"><rect x="20" y="290" width="720" height="50" fill="none" stroke="white" pointer-events="stroke" visibility="hidden" stroke-width="9" vector-effect="non-scaling-stroke"/><rect x="20" y="290" width="720" height="50" fill="none" stroke="none" pointer-events="all"/></g><g style=""><g><foreignObject style="overflow: visible; text-align: left;" pointer-events="none" x="-9978" y="-9703" width="20716" height="20046"><div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe flex-start; justify-content: unsafe flex-start; width: 1px; height: 1px; padding-top: 10000px; margin-left: 10000px;"><div style="box-sizing: border-box; font-size: 0; text-align: left; color: #444444; "><div style="display: inline-block; font-size: 13px; font-family: Helvetica; color: light-dark(#444444, #b3b3b3); line-height: 1.2; pointer-events: all; white-space: nowrap; ">Set the literal token in protected JSON; Zot does not expand environment variables.<br />A diagram, not a Zot screenshot. Source: zotregistry.dev/v2.1.23/articles/events/</div></div></div></foreignObject></g></g></g><g aria-hidden="true"/><g aria-hidden="true"/></g></svg>
+\ No newline at end of file
+diff --git a/apps/web/public/install.sh b/apps/web/public/install.sh
+index 46094c7..007c6d3 100644
+--- a/apps/web/public/install.sh
++++ b/apps/web/public/install.sh
+@@ -2,9 +2,11 @@
+ set -eu
+ 
+ DEFAULT_RELEASE_BASE_URL="http://localhost:4173/releases"
++DEFAULT_VERSION="0.1.0-local.20261210.2"
+ RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-$DEFAULT_RELEASE_BASE_URL}"
+-VERSION="${XFER_VERSION:-latest}"
++VERSION="${XFER_VERSION:-$DEFAULT_VERSION}"
+ INSTALL_DIR="${XFER_INSTALL_DIR:-$HOME/.local/bin}"
++requested_install_dir="$INSTALL_DIR"
+ 
+ fail() {
+   printf 'xfer install: %s\n' "$*" >&2
+@@ -114,12 +116,54 @@ fi
+ check_destination
+ if [ -f "$destination" ] && cmp -s "$staged" "$destination"; then
+   printf 'already installed at %s (%s)\n' "$destination" "$version_output"
+-  exit 0
+-fi
+-action=installed
+-if [ -f "$destination" ]; then action=updated; fi
+-mv -f "$staged" "$destination"
+-printf '%s %s (%s)\n' "$action" "$destination" "$version_output"
+-if [ "$action" = installed ]; then
+-  printf 'add %s to PATH if needed, then run: xfer init\n' "$INSTALL_DIR"
++else
++  action=installed
++  if [ -f "$destination" ]; then action=updated; fi
++  mv -f "$staged" "$destination"
++  printf '%s %s (%s)\n' "$action" "$destination" "$version_output"
+ fi
++case ":$PATH:" in
++  *":$INSTALL_DIR:"*|*":$requested_install_dir:"*) printf 'Run: xfer init\n' ;;
++  *)
++    # A child process cannot change its parent PATH. Only known default shell files
++    # receive an idempotent line; custom bin directories and other shells stay manual.
++    profile=''
++    login_profile=''
++    if [ "$requested_install_dir" = "$HOME/.local/bin" ]; then
++      case "${SHELL:-}" in
++        */zsh) if [ -z "${ZDOTDIR:-}" ]; then profile="$HOME/.zshrc"; fi ;;
++        */bash)
++          profile="$HOME/.bashrc"
++          login_profile="$HOME/.bash_profile"
++          # Bash login shells read only the first existing file in this order.
++          for candidate in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
++            if [ -e "$candidate" ] || [ -L "$candidate" ]; then login_profile="$candidate"; break; fi
++          done
++          ;;
++      esac
++    fi
++    line='export PATH="$HOME/.local/bin:$PATH" # xfer installer'
++    path_saved=0
++    path_complete=1
++    for startup in "$profile" "$login_profile"; do
++      [ -n "$startup" ] || continue
++      if [ ! -L "$startup" ] && { [ ! -e "$startup" ] || [ -f "$startup" ]; }; then
++        if ! grep -Fqx "$line" "$startup" 2>/dev/null; then
++          if ! printf '\n%s\n' "$line" >> "$startup"; then path_complete=0; continue; fi
++        fi
++        path_saved=1
++        printf 'PATH saved in %s\n' "$startup"
++      else
++        path_complete=0
++      fi
++    done
++    if [ "$path_saved" = 1 ] && [ "$path_complete" = 1 ]; then
++      printf 'Open a new interactive shell to use xfer. This terminal is unchanged.\n'
++    elif [ "$path_saved" = 1 ]; then
++      printf 'Some PATH configuration was saved; finish configuring your shell manually. This terminal is unchanged.\n'
++    else
++      printf 'PATH is missing %s; add it to your shell startup configuration. No shell file was changed.\n' "$INSTALL_DIR"
++    fi
++    printf 'Use now without restarting: "%s/xfer" init\n' "$INSTALL_DIR"
++    ;;
++esac
+diff --git a/apps/web/scripts/render-install.sh b/apps/web/scripts/render-install.sh
+index d2736bc..a419528 100644
+--- a/apps/web/scripts/render-install.sh
++++ b/apps/web/scripts/render-install.sh
+@@ -3,5 +3,7 @@ set -eu
+ 
+ base="${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}"
+ escaped_base=$(printf '%s' "${base%/}" | sed 's/[\\&|]/\\&/g')
+-sed "s|DEFAULT_RELEASE_BASE_URL=\"[^\"]*\"|DEFAULT_RELEASE_BASE_URL=\"$escaped_base\"|" public/install.sh > dist/install.sh
++version="${XFER_VERSION:-0.1.0-local.20261210.2}"
++case "$version" in ''|[!0-9]*|*[!a-zA-Z0-9._-]*) printf 'Invalid fixed release version\n' >&2; exit 2 ;; esac
++sed -e "s|DEFAULT_RELEASE_BASE_URL=\"[^\"]*\"|DEFAULT_RELEASE_BASE_URL=\"$escaped_base\"|" -e "s|DEFAULT_VERSION=\"[^\"]*\"|DEFAULT_VERSION=\"$version\"|" public/install.sh > dist/install.sh
+ chmod +x dist/install.sh
+diff --git a/apps/web/scripts/test-install.sh b/apps/web/scripts/test-install.sh
+index 0e38b59..41cc074 100644
+--- a/apps/web/scripts/test-install.sh
++++ b/apps/web/scripts/test-install.sh
+@@ -36,21 +36,22 @@ expect_failure() {
+ 
+ pack 1.0.0 1.0.0
+ pack latest 1.1.0
++pack 0.1.0-local.20261210.2 0.1.0-local.20261210.2
+ XFER_VERSION=1.0.0 sh "$installer"
+-sh "$installer" | grep '^updated '
++XFER_VERSION=latest sh "$installer" | grep '^updated '
+ "$destination" version | grep '^xfer 1\.1\.0 '
+-sh "$installer" | grep '^already installed '
++XFER_VERSION=latest sh "$installer" | grep '^already installed '
+ XFER_VERSION=1.0.0 sh "$installer" | grep '^updated '
+ "$destination" version | grep '^xfer 1\.0\.0 '
+ 
+ cp "$destination" "$tmp/previous"
+ mv "$tmp/releases/latest/$archive.sha256" "$tmp/checksum"
+-expect_failure sh "$installer"
++expect_failure env XFER_VERSION=latest sh "$installer"
+ grep 'release checksum not found' "$tmp/failure"
+ cmp "$tmp/previous" "$destination"
+ mv "$tmp/checksum" "$tmp/releases/latest/$archive.sha256"
+ printf 'corrupt' >> "$tmp/releases/latest/$archive"
+-expect_failure sh "$installer"
++expect_failure env XFER_VERSION=latest sh "$installer"
+ grep 'checksum verification failed' "$tmp/failure"
+ cmp "$tmp/previous" "$destination"
+ expect_failure env GO=false bash install.sh
+@@ -86,4 +87,31 @@ printf '#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo riscv64 ;; esac\n' >
+ expect_failure env PATH="$tmp/fake-platform:$PATH" sh "$installer"
+ grep 'unsupported architecture' "$tmp/failure"
+ test ! -e "$destination"
++path_home="$tmp/path-home"
++mkdir -p "$path_home"
++env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" sh "$installer" > "$tmp/path-install"
++grep 'PATH saved' "$tmp/path-install"
++grep 'This terminal is unchanged' "$tmp/path-install"
++grep -Fqx 'export PATH="$HOME/.local/bin:$PATH" # xfer installer' "$path_home/.bashrc"
++env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" sh "$installer" > /dev/null
++test "$(wc -l < "$path_home/.bashrc" | tr -d ' ')" = 2
++test "$(wc -l < "$path_home/.bash_profile" | tr -d ' ')" = 2
++env HOME="$path_home" bash --noprofile --rcfile "$path_home/.bashrc" -ic 'command -v xfer; xfer version' | grep 'xfer 0.1.0-local.20261210.2 '
++env HOME="$path_home" bash -lic 'command -v xfer; xfer version' | grep 'xfer 0.1.0-local.20261210.2 '
++legacy_home="$tmp/legacy-login"
++mkdir -p "$legacy_home"
++printf '# existing login profile\n' > "$legacy_home/.profile"
++env HOME="$legacy_home" SHELL=/bin/bash XFER_INSTALL_DIR="$legacy_home/.local/bin" sh "$installer" > "$tmp/legacy-login.log"
++test ! -e "$legacy_home/.bash_profile"
++grep -qx '# existing login profile' "$legacy_home/.profile"
++env HOME="$legacy_home" bash -lic 'xfer version' | grep 'xfer 0.1.0-local.20261210.2 '
++cp "$path_home/.bashrc" "$tmp/known-profile"
++env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" PATH="$path_home/.local/bin:$PATH" sh "$installer" > "$tmp/path-existing"
++grep 'Run: xfer init' "$tmp/path-existing"
++cmp "$tmp/known-profile" "$path_home/.bashrc"
++mkdir "$tmp/unknown-shell"
++env HOME="$tmp/unknown-shell" SHELL=/usr/bin/fish XFER_INSTALL_DIR="$tmp/unknown-shell/.local/bin" sh "$installer" > "$tmp/path-unknown"
++grep 'No shell file was changed' "$tmp/path-unknown"
++test ! -e "$tmp/unknown-shell/.zshrc"
++printf 'PATH existing/missing, persistent new shell, idempotence and unknown shell checks passed\n'
+ printf 'Installer lifecycle checks passed\n'
+diff --git a/apps/web/scripts/test-locales.py b/apps/web/scripts/test-locales.py
+index 513fa4f..fea397c 100644
+--- a/apps/web/scripts/test-locales.py
++++ b/apps/web/scripts/test-locales.py
+@@ -6,17 +6,26 @@ from pathlib import Path
+ import shutil
+ import subprocess
+ import sys
++import time
+ 
+ ORCA = os.environ.get('ORCA_CLI_COMMAND', 'orca')
+ page = sys.argv[1]
+ 
+ 
+ def browser(command, *args):
+-    result = subprocess.run([ORCA, command, '--page', page, *args, '--json'],
+-                            check=True, capture_output=True, text=True)
+-    response = json.loads(result.stdout)
+-    assert response['ok'], response
+-    return response['result']
++    for attempt in range(15):
++        result = subprocess.run([ORCA, command, '--page', page, *args, '--json'],
++                                capture_output=True, text=True)
++        response = json.loads(result.stdout)
++        if response.get('ok'):
++            return response['result']
++        message = response.get('error', {}).get('message', '')
++        # Orca explicitly confirms these pointer actions never reached the page.
++        if command in ('focus', 'click', 'hover') and 'input was not sent' in message and attempt < 14:
++            print(f'RETRY protected {command}: Orca is preserving user input; action was not sent', flush=True)
++            time.sleep(2)
++            continue
++        raise AssertionError((command, args, response, result.stderr))
+ 
+ 
+ def evaluate(expression):
+@@ -31,20 +40,30 @@ def activate(selector):
+         browser('click', '--selector', selector)
+ 
+ 
++def observed_status(identifier, message):
++    # Orca round trips can exceed the toast's 3s lifetime; observe actual mutations.
++    history = evaluate(f'window.copyMessages.filter(n=>n.id==={json.dumps(identifier)})')
++    assert any(item['text'].strip() == message for item in history), (identifier, message, history)
++
++
+ origin = evaluate('location.origin')
+ assert origin.startswith(('http://localhost:', 'http://127.0.0.1:')), origin
+ browser('goto', '--url', origin)
+ baseline = evaluate('[...document.querySelectorAll("code[id]")].map(n=>[n.id,n.textContent])')
+ assert {name for name, _ in baseline} >= {'source-install', 'relay-init', 'relay-test', 'relay-upload', 'relay-download', 'ssh-upload', 'ssh-download'}, baseline
+-assert len(baseline) == 16, len(baseline)
++assert len(baseline) == 19, len(baseline)
++assert dict(baseline)['source-install'] == f'curl -fsSL {origin}/install.sh | sh'
+ for width, height in [(1440, 900), (390, 844)]:
+     for language in ['zh-CN', 'en']:
++        if os.environ.get('XFER_BROWSER_VARIANT') not in (None, f'{language}:{width}'):
++            continue
+         if evaluate('document.documentElement.lang') != language:
+             activate('.locale-toggle')
+         browser('reload')
+         browser('viewport', '--width', str(width), '--height', str(height),
+                 *(['--mobile'] if width == 390 else []))
+         evaluate('(document.documentElement.style.scrollBehavior="auto")')
++        evaluate('(()=>{window.copyMessages=[];new MutationObserver(records=>{for(const record of records){const status=record.target.nodeType===3?record.target.parentElement:record.target;if(status.matches(".copy-status"))window.copyMessages.push({id:status.closest(".snippet").querySelector("code").id,text:status.textContent,time:performance.now()})}}).observe(document.body,{childList:true,characterData:true,subtree:true});return true})()')
+         state = evaluate('({lang:document.documentElement.lang,title:document.title,description:document.querySelector("meta[name=description]").content,stored:localStorage.getItem("xfer-locale"),width:document.documentElement.scrollWidth,client:document.documentElement.clientWidth})')
+         assert state['lang'] == language and state['stored'] == ('en' if language == 'en' else 'zh'), state
+         assert state['width'] <= state['client'] <= width, state
+@@ -77,17 +96,20 @@ for width, height in [(1440, 900), (390, 844)]:
+         for identifier, text in baseline:
+             activate(f'button[commandfor="{identifier}"]')
+             assert subprocess.check_output(['pbpaste']).decode() == text, (language, width, identifier)
+-            assert evaluate(f'document.querySelector("button[commandfor={identifier}]").nextElementSibling.textContent').strip() == ('Copied' if language == 'en' else '已复制')
++            observed_status(identifier, 'Copied' if language == 'en' else '已复制')
+         if width == 390:
+             browser('focus', '--selector', 'button[commandfor="source-install"]')
+             browser('keypress', '--key', 'Tab')
+             assert evaluate('document.activeElement.matches("pre[role=region]") && parseFloat(getComputedStyle(document.activeElement).outlineWidth)>=3')
++            evaluate('(()=>{getSelection().removeAllRanges();document.activeElement.scrollLeft=0;return true})()')
++            browser('keypress', '--key', 'ArrowLeft')
+             browser('keypress', '--key', 'ArrowRight')
+             assert evaluate('document.getElementById("source-install").parentElement.scrollLeft') > 0
+             browser('keypress', '--key', 'ArrowLeft')
+         evaluate('(Object.defineProperty(navigator.clipboard,"writeText",{configurable:true,value:()=>Promise.reject(new Error("test clipboard refusal"))}),true)')
+         activate('button[commandfor="source-install"]')
+-        assert evaluate('document.querySelector("button[commandfor=source-install]").nextElementSibling.textContent').strip() == ('Copy failed; select the content below manually' if language == 'en' else '复制失败，请手动选择下方内容')
++        observed_status('source-install', 'Copy failed; select the content below manually' if language == 'en' else '复制失败，请手动选择下方内容')
++        print(f'PASS observed copy feedback {language} {width}px: {evaluate("window.copyMessages")}', flush=True)
+         activate('.theme-toggle')
+         label = evaluate('document.querySelector(".theme-toggle").ariaLabel')
+         assert label == ('Switch to dark theme' if language == 'en' else '切换深色主题'), label
+@@ -100,7 +122,7 @@ for width, height in [(1440, 900), (390, 844)]:
+         browser('viewport', '--width', str(width), '--height', str(height),
+                 *(['--mobile'] if width == 390 else []))
+         capture = browser('screenshot')
+-        destination = Path(__file__).resolve().parents[1] / 'evidence' / f'first-use-20261210-{language}-{width}px.png'
++        destination = Path(__file__).resolve().parents[1] / 'evidence' / f'first-use-20261210-local2-{language}-{width}px.png'
+         shutil.copyfile(capture['path'], destination)
+         evaluate('(document.documentElement.style.scrollBehavior="auto")')
+         for anchor in ['install', 'configure', 'transfer']:
+@@ -110,6 +132,13 @@ for width, height in [(1440, 900), (390, 844)]:
+             capture = browser('screenshot')
+             path = destination.with_name(destination.stem + f'-{anchor}.png')
+             shutil.copyfile(capture['path'], path)
++        evaluate('([...document.querySelectorAll("details")].forEach(n=>n.open=true),true)')
++        for diagram in ['harbor', 'zot']:
++            selector = f'img[src="/guides/{diagram}-webhook.svg"]'
++            assert evaluate(f'document.querySelector({json.dumps(selector)}).complete && document.querySelector({json.dumps(selector)}).naturalWidth === 760')
++            evaluate(f'document.querySelector({json.dumps(selector)}).scrollIntoView()')
++            capture = browser('screenshot')
++            shutil.copyfile(capture['path'], destination.with_name(destination.stem + f'-{diagram}.png'))
+         print(f'PASS {language} {width}px: metadata, refresh, three steps, downloads, both guides, {len(baseline)} real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot={destination}', flush=True)
+ console = browser('console', '--limit', '100')
+ assert not console['truncated'] and not console['entries'], console
+diff --git a/apps/web/scripts/test-path-http.py b/apps/web/scripts/test-path-http.py
+new file mode 100644
+index 0000000..5b10d6d
+--- /dev/null
++++ b/apps/web/scripts/test-path-http.py
+@@ -0,0 +1,57 @@
++#!/usr/bin/env python3
++"""Execute the exact one-line HTTP install in isolated, fresh user homes."""
++import json
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++import tempfile
++
++origin = sys.argv[1]
++assert origin.startswith(('http://127.0.0.1:', 'http://localhost:'))
++command = f'curl -fsSL {origin}/install.sh | sh'
++
++
++def run(args, env):
++    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=60)
++    print(f'$ {args}\nexit={result.returncode}\n{result.stdout}{result.stderr}', flush=True)
++    assert result.returncode == 0
++    return result.stdout
++
++
++with tempfile.TemporaryDirectory(prefix='xfer-http-path-') as directory:
++    for kind in ['existing-path', 'bash-login', 'bash-existing-profile', 'zsh', 'unknown-shell']:
++        home = Path(directory).resolve() / kind
++        home.mkdir()
++        bindir = home / '.local/bin'
++        env = {**os.environ, 'HOME': str(home), 'XFER_HOME': str(home / 'config'),
++               'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'SHELL': '/bin/bash'}
++        for key in ['XFER_VERSION', 'XFER_INSTALL_DIR', 'XFER_RELEASE_BASE_URL', 'ZDOTDIR']:
++            env.pop(key, None)
++        if kind == 'existing-path':
++            env['PATH'] = str(bindir) + ':' + env['PATH']
++        elif kind == 'bash-existing-profile':
++            (home / '.profile').write_text('# preserve existing login file\n')
++        elif kind == 'zsh':
++            if not shutil.which('zsh'):
++                print('SKIP zsh runtime: executable unavailable', flush=True)
++                continue
++            env['SHELL'] = shutil.which('zsh')
++        elif kind == 'unknown-shell':
++            env['SHELL'] = '/usr/bin/fish'
++        tail = '\ncommand -v xfer && xfer version' if kind == 'existing-path' else '\nif command -v xfer; then exit 33; fi\nprintf "parent PATH unchanged\\n"'
++        run(['sh', '-ec', command + tail], env)
++        version = json.loads(run([str(bindir / 'xfer'), 'version', '--json'], env))
++        assert version['version'] == '0.1.0-local.20261210.2'
++        if kind in ['bash-login', 'bash-existing-profile']:
++            run(['/bin/bash', '-lic', 'command -v xfer && xfer version'], env)
++            run(['/bin/bash', '--noprofile', '--rcfile', str(home / '.bashrc'), '-ic', 'xfer version'], env)
++            if kind == 'bash-existing-profile':
++                assert (home / '.profile').read_text().startswith('# preserve existing login file\n')
++                assert not (home / '.bash_profile').exists()
++        elif kind == 'zsh':
++            run([env['SHELL'], '-lic', 'command -v xfer && xfer version'], env)
++        else:
++            assert not any((home / name).exists() for name in ['.bashrc', '.bash_profile', '.profile', '.zshrc'])
++        print(f'PASS exact single-line HTTP install: {kind}; parent PATH behavior and persistent shell files verified', flush=True)
+diff --git a/apps/web/scripts/test-release.py b/apps/web/scripts/test-release.py
+index 11efd5d..793d132 100644
+--- a/apps/web/scripts/test-release.py
++++ b/apps/web/scripts/test-release.py
+@@ -57,10 +57,11 @@ installer = args.directory / 'install.sh'
+ installer.write_bytes(urllib.request.urlopen(args.base + '/install.sh', timeout=10).read())
+ assert f'DEFAULT_RELEASE_BASE_URL="{args.base}/releases"' in installer.read_text()
+ bin_dir = args.directory / 'bin space'
+-env = {**os.environ, 'XFER_INSTALL_DIR': str(bin_dir), 'XFER_VERSION': args.version,
++env = {**os.environ, 'XFER_INSTALL_DIR': str(bin_dir),
+        'XFER_HOME': str(args.directory / 'home')}
+ env.pop('XFER_RELEASE_BASE_URL', None)
+-run(['sh', '-c', f'curl -fsSL {shlex.quote(args.base + "/install.sh")} | XFER_VERSION={shlex.quote(args.version)} sh'], env)
++env.pop('XFER_VERSION', None)
++run(['sh', '-c', f'curl -fsSL {shlex.quote(args.base + "/install.sh")} | sh'], env)
+ version = json.loads(run([str(bin_dir / 'xfer'), 'version', '--json'], env))
+ assert version['version'] == args.version and version['commit'] == args.commit
+ host_arch = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(platform.machine(), platform.machine())
+diff --git a/apps/web/scripts/test-sync-guide.py b/apps/web/scripts/test-sync-guide.py
+index fe22752..72d14f6 100644
+--- a/apps/web/scripts/test-sync-guide.py
++++ b/apps/web/scripts/test-sync-guide.py
+@@ -7,18 +7,27 @@ import subprocess
+ import sys
+ import tempfile
+ import uuid
++import re
+ 
+ page = sys.argv[1]
+ response = json.loads(subprocess.check_output([
+     os.environ.get('ORCA_CLI_COMMAND', 'orca'), 'eval', '--page', page,
+-    '--expression', 'JSON.stringify(Object.fromEntries(["sync-env","sync-config","sync-compose"].map(id=>[id,document.getElementById(id).textContent])))', '--json',
++    '--expression', 'JSON.stringify(Object.fromEntries(["sync-build","sync-env","sync-config","sync-compose"].map(id=>[id,document.getElementById(id).textContent])))', '--json',
+ ]))
+ assert response['ok'], response
+ blocks = json.loads(response['result']['result'])
+ assert 'hub.example.invalid' in blocks['sync-config'] and 'CHANGE_ME_HUB_TOKEN' in blocks['sync-env']
++assert 'ADMIN_TOKEN=' not in blocks['sync-env'] and 'METRICS_TOKEN=' not in blocks['sync-env']
++assert 'ADMIN_TOKEN_ENV' not in blocks['sync-config'] and 'METRICS_TOKEN_ENV' not in blocks['sync-config']
+ project = 'xfer-guide-' + uuid.uuid4().hex[:12]
+ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
+     root = Path(directory)
++    subprocess.run(['sh', '-ec', blocks['sync-build']], cwd=root, check=True)
++    print('PASS page HTTP image archive download, SHA256 verification, docker load and architecture inspection', flush=True)
++    bad_download = re.sub(r'http://(?:127\.0\.0\.1|localhost):\d+', 'http://127.0.0.1:1', blocks['sync-build'])
++    failed = subprocess.run(['sh', '-ec', bad_download], cwd=root, capture_output=True, text=True)
++    assert failed.returncode != 0 and 'linux/amd64' not in failed.stdout, failed
++    print('PASS failed archive download stops the command before docker load or successful architecture inspection', flush=True)
+     for key, filename in [('sync-env', '.env'), ('sync-config', 'config.yaml'), ('sync-compose', 'compose.yaml')]:
+         (root / filename).write_text(blocks[key])
+     # Preserve the example service/config; isolate egress and avoid binding any host port.
+@@ -29,9 +38,9 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
+     try:
+         compose('config', '--quiet')
+         print('PASS page Compose/config/.env extracted; isolated Compose config valid', flush=True)
+-        compose('run', '--rm', '--no-deps', 'xfer-sync', 'check')
+-        print('PASS pinned public image container check', flush=True)
+-        compose('up', '-d', '--wait', '--wait-timeout', '60')
++        compose('run', '--pull', 'never', '--rm', '--no-deps', 'xfer-sync', 'check')
++        print('PASS pinned local candidate image container check; public pull not asserted', flush=True)
++        compose('up', '--pull', 'never', '-d', '--wait', '--wait-timeout', '60')
+         print('PASS isolated Compose startup and healthy state', flush=True)
+         compose('exec', '-T', 'xfer-sync', '/registry-sync', 'healthcheck')
+         for endpoint in ['live', 'ready']:
+diff --git a/apps/web/src/main.js b/apps/web/src/main.js
+index fba6834..0c2dd39 100644
+--- a/apps/web/src/main.js
++++ b/apps/web/src/main.js
+@@ -1,11 +1,14 @@
+ import './style.css'
+ 
+ const repository = 'https://github.com/helibin/xfer'
+-const syncImage = 'hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8'
+-const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.1'
++const syncVersion = '1.3.2-local.20261210.1'
++const syncImage = `xfer-sync:${syncVersion}`
++const syncArchive = `xfer-sync-linux-amd64.tar.gz`
++const syncArchiveURL = new URL(`/releases/xfer-sync/${syncVersion}/${syncArchive}`, location.origin).href
++const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.2'
+ const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
+-const installerURL = new URL('../install.sh', new URL(`${releaseBase}/`, location.href)).href
+-const install = `curl -fsSL ${installerURL} | XFER_VERSION=${releaseVersion} sh\nexport PATH="$HOME/.local/bin:$PATH"`
++const installerURL = new URL('/install.sh', location.origin).href
++const install = `curl -fsSL ${installerURL} | sh`
+ const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+ const snippet = (id, label, text, kind = 'sh') => `
+   <div class="snippet" data-kind="${kind}">
+@@ -16,30 +19,20 @@ const snippet = (id, label, text, kind = 'sh') => `
+ const upload = `printf 'hello xfer\\n' > hello.txt\nxfer upload ./hello.txt YOUR_UNIQUE_PREFIX`
+ const download = 'xfer download prefix YOUR_UNIQUE_PREFIX/ ./received'
+ const syncEnv = `REGISTRY_SYNC_IMAGE=${syncImage}
+-METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
+-ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
+-HUB_TOKEN=CHANGE_ME_HUB_TOKEN
+-HUB_USERNAME=CHANGE_ME_HUB_READ_USER
+-HUB_PASSWORD=CHANGE_ME_HUB_PASSWORD
+-ACR_USERNAME=CHANGE_ME_ACR_WRITE_USER
+-ACR_PASSWORD=CHANGE_ME_ACR_PASSWORD
+-TCR_USERNAME=CHANGE_ME_TCR_WRITE_USER
+-TCR_PASSWORD=CHANGE_ME_TCR_PASSWORD`
++HUB_TOKEN=CHANGE_ME_HUB_TOKEN`
+ const syncConfig = `CONFIG_VERSION: 1
+-HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN, MAX_BODY_BYTES: 1048576}
++HTTP: {LISTEN: ":8080", MAX_BODY_BYTES: 1048576}
+ STORAGE: {PATH: /var/lib/registry-sync/queue.db}
+ WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
+ RECONCILE: {ENABLED: false, INTERVAL: 10m}
+ SOURCES:
+   - ID: hub
+     REGISTRY: hub.example.invalid
+-    USERNAME_ENV: HUB_USERNAME
+-    PASSWORD_ENV: HUB_PASSWORD
+     WEBHOOK_TOKEN_ENV: HUB_TOKEN
+     PROVIDERS: [{TYPE: harbor}]
+ TARGETS:
+-  - {ID: acr, REGISTRY: acr.example.invalid, USERNAME_ENV: ACR_USERNAME, PASSWORD_ENV: ACR_PASSWORD}
+-  - {ID: tcr, REGISTRY: tcr.example.invalid, USERNAME_ENV: TCR_USERNAME, PASSWORD_ENV: TCR_PASSWORD}
++  - {ID: acr, REGISTRY: acr.example.invalid}
++  - {ID: tcr, REGISTRY: tcr.example.invalid}
+ POLICIES:
+   - ID: public-images
+     ENABLED: true
+@@ -101,47 +94,53 @@ document.querySelector('#app').innerHTML = `
+       <ol class="steps">
+         <li id="install"><div class="step-label">两台设备 · 终端</div><h3>下载 xfer</h3><p>本地候选，尚未公开发布。选择平台直接下载，或用下方命令自动选包并校验安装。无需 Go 或 sudo。</p>
+           <div class="inline-links downloads">${[['darwin-amd64', 'macOS Intel'], ['darwin-arm64', 'macOS Apple Silicon'], ['linux-amd64', 'Linux amd64'], ['linux-arm64', 'Linux arm64']].map(([platform, label]) => `<a download href="${escapeHTML(releaseBase)}/${escapeHTML(releaseVersion)}/xfer-${platform}.tar.gz">${label} ↓</a>`).join('')}</div>
+-          <p class="note">解压后把 xfer 放到 PATH 中，或使用自动安装命令。默认安装到 <code>~/.local/bin</code>。</p>
++          <p class="note">默认安装到 <code>~/.local/bin</code>。已有 PATH 可直接运行；缺少时安装器为默认 Bash/Zsh 保存配置，打开新终端后生效。当前终端可使用安装器打印的完整路径；其他 Shell 按提示自行配置。</p>
+           ${snippet('source-install', '自动安装', install)}
+           <p class="note"><span>候选版本：</span><code>${escapeHTML(releaseVersion)}</code></p>
+         </li>
+         <li id="configure"><div class="step-label">两台设备 · 终端</div><h3>配置中转</h3><p>两端运行向导，选择相同的中转方式。</p>
+           ${snippet('relay-init', '配置向导', 'xfer init')}
+-          <p><strong>七牛 Kodo：</strong>填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备官方 qshell，无需另外安装。</p>
++          <p><strong>七牛 Kodo：</strong>填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备所需工具。</p>
+           <p><strong>自有 SSH 服务器：</strong>填入地址、用户名、已存在的目录、私钥和可信 known_hosts；两端使用同一个远端目录。</p>
+           <p class="note">凭据只在本机输入和保存，请勿分享配置文件。配置后可选检查连接；检查不会上传或删除文件，也不证明读写权限。</p>
+           ${snippet('relay-test', '可选连接检查', 'xfer test')}
+         </li>
+-        <li id="transfer"><div class="step-label">上传端 → 接收端</div><h3>收发文件</h3><p>按你在第 2 步选择的方式操作。把示例前缀或 key 换成这次传输的唯一名称。</p>
+-          <details class="legacy" open><summary>七牛 Kodo</summary>
++        <li id="transfer"><div class="step-label">上传端 → 接收端</div><h3>收发文件</h3><p>两端可以在不同本地目录运行。SSH 使用文件名收发，共用向导中配置的服务器目录。</p>
++          <details class="legacy" open><summary>自有服务器 SSH/SFTP</summary>
++            ${snippet('ssh-upload', '上传端', "printf 'hello xfer\\n' > hello.txt\nxfer upload hello.txt")}
++            ${snippet('ssh-download', '接收端', 'xfer download hello.txt\ncat hello.txt')}
++            <p class="result">文件下载到当前目录并自动核对 SHA256；服务器目录中的 hello.txt 也可直接读取。同名文件拒绝覆盖。</p>
++          </details>
++          <details class="legacy"><summary>七牛 Kodo</summary>
+             ${snippet('relay-upload', '上传端', upload)}
+             ${snippet('relay-download', '接收端', download)}
+             <p class="note">接收文件在 received 目录内，保留对象路径；下载后核对内容。</p>
+           </details>
+-          <details class="legacy"><summary>自有服务器 SSH/SFTP</summary>
+-            ${snippet('ssh-upload', '上传端', "printf 'hello xfer\\n' > hello.txt\nxfer put ./hello.txt --key YOUR_UNIQUE_KEY")}
+-            ${snippet('ssh-download', '接收端', 'xfer get YOUR_UNIQUE_KEY -o ./received.txt\ncat ./received.txt')}
+-            <p class="result">SSH 下载自动核对摘要；看到 hello xfer 即完成第一次传输。</p>
+-          </details>
++          <p class="note">旧版 put/get 参数和旧对象仍可读取。服务器须支持 SFTP 硬链接；不支持时原文件保持不变，安装或上传失败请按错误提示处理，不要删除 objects 元数据目录。</p>
+         </li>
+       </ol>
+       <a class="next-guide" href="#sync">需要自动分发镜像？继续看 Sync 指南 <span aria-hidden="true">↗</span></a>
+     </section>
+ 
+     <section class="guide sync-section section-pad" id="sync">
+-      <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 registry-sync 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
++      <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
+       <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
+-      <div class="prepare"><h3>先准备好</h3><ul><li>一台运行 Linux 容器的 Docker 主机，装好 Docker Compose；可访问公开镜像、Hub 与目标 Registry。本例固定镜像为 <code>linux/amd64</code>，不是多架构镜像。macOS 需 Docker 的 Linux 虚拟机；ARM 主机需自行准备 amd64 仿真，本页未验证仿真运行。</li><li>Hub 读权限、ACR/TCR 写权限，以及事先建好的项目 / 命名空间。本例使用 Harbor Hub，匹配 <code>public/**</code>，目标仍保留 <code>public/</code>。</li><li>Hub 能访问的 HTTPS 反向代理和域名，转发至 Sync 主机；各端证书需受信任。配置中的 Hub/ACR/TCR 域名与凭据都是占位符，必须替换；公开 Sync 镜像地址保持原值。</li></ul></div>
++      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>本地候选固定 linux/amd64，默认只配置 HUB_TOKEN，管理与指标路由关闭。xfer-sync 公开固定标签尚未证实，本页提供本地镜像归档；旧 1.3.1 不支持此最简配置。</li></ul></div>
+       <ol class="steps">
+-        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>拉取固定版本的公开 Sync 镜像</h3><p>无需克隆源码。下方直接拉取公开的 <code>1.3.1</code>，并用 SHA256 digest 固定内容；检查结果应为 <code>linux/amd64</code>。</p>
+-          ${snippet('sync-build', '拉取与检查 Sync 镜像', `docker pull --platform linux/amd64 ${syncImage} &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}' &&\n  mkdir -p xfer-sync-local && cd xfer-sync-local`)}
++        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>加载固定版本的本地 Sync 候选</h3><p>下载归档并核对 SHA256 后导入 Docker；这不会拉取或发布公网镜像。需要 Linux amd64 容器运行环境。</p>
++          ${snippet('sync-build', '加载与检查 Sync 镜像', `mkdir -p xfer-sync-local && cd xfer-sync-local &&\n  curl -fsSLO ${syncArchiveURL} &&\n  curl -fsSLO ${syncArchiveURL}.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c ${syncArchive}.sha256; else shasum -a 256 -c ${syncArchive}.sha256; fi) &&\n  gzip -dc ${syncArchive} | docker load &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}'`)}
+           <p class="note">后续命令都在此主机的 <code>xfer-sync-local</code> 目录运行。Sync 是独立容器，不使用 Relay 安装器。</p>
+-          <details class="legacy"><summary>已有完整单仓源码时，才从源码构建</summary><p>仅当你的源码已包含 <code>apps/sync</code> 和根目录 <code>sync-image</code> 目标，才可在仓库根运行 <code>make sync-image LOCAL_IMAGE=registry-sync:1.3.1-xfer-local</code>，再将 .env 的镜像值改为该本地标签。公开 GitHub main 目前仍是旧结构，克隆它不能执行此构建；首次使用请走上面的公开镜像路径。</p></details>
++          <p class="note">已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。</p><a href="/guides/sync-1.3.1.md">旧 1.3.1 完整配置与兼容说明 ↗</a>
+         </li>
+-        <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>把 .env 的 CHANGE_ME 值替换为自己环境中的值；三个 token 各自独立。不要把真实 .env 提交到仓库。</p>
++        <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。</p>
+           ${snippet('sync-env', '保存为 .env', syncEnv, 'dotenv')}
+           <p>把 config.yaml 的 <code>hub.example.invalid</code>、<code>acr.example.invalid</code>、<code>tcr.example.invalid</code> 替换成各 Registry 的主机名，不含协议或命名空间。按实际 ACR/TCR 命名空间修改策略的 PREFIX；本例两边均为 public。</p>
+           ${snippet('sync-config', '保存为 config.yaml', syncConfig, 'yaml')}
++          <details class="legacy"><summary>可选：私有 Registry 登录、管理与指标</summary><p>配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。</p><p>为需要登录的 SOURCES 或 TARGETS 条目添加 USERNAME_ENV 与 PASSWORD_ENV，再在 .env 中填写它们引用的环境变量。源 Hub 仅授予读权限，目标仅授予所需命名空间写权限。</p>
++            ${snippet('sync-private', '私有仓库配置示例', 'SOURCES:\n  - ID: hub\n    REGISTRY: hub.example.invalid\n    USERNAME_ENV: HUB_USERNAME\n    PASSWORD_ENV: HUB_PASSWORD\n    WEBHOOK_TOKEN_ENV: HUB_TOKEN\n    PROVIDERS: [{TYPE: harbor}]\n# .env: HUB_USERNAME=... and HUB_PASSWORD=...\n# Add equivalent references to private TARGETS entries.', 'yaml')}
++            <p>仅在需要管理或指标时，在 HTTP 中加入对应引用，并在 .env 设置独立密钥；显式引用但缺少密钥会拒绝启动。API_CLIENTS 可独立启用有限权限，关闭 admin 不影响已有客户端权限。反向代理仍只公开事件路径。</p>
++            ${snippet('sync-optional-http', '可选 HTTP 密钥配置', 'HTTP:\n  LISTEN: ":8080"\n  MAX_BODY_BYTES: 1048576\n  METRICS_TOKEN_ENV: METRICS_TOKEN\n  ADMIN_TOKEN_ENV: ADMIN_TOKEN\n# .env: set two distinct bearer tokens, each different from HUB_TOKEN.', 'yaml')}
++          </details>
+           <p>Compose 只监听本机回环地址，用命名卷保存 SQLite 队列，单实例运行。不要让两个实例共用活动队列，也不要用删卷来处理启动失败。</p>
+           ${snippet('sync-compose', '保存为 compose.yaml', compose, 'yaml')}
+         </li>
+@@ -152,7 +151,14 @@ document.querySelector('#app').innerHTML = `
+         <li><div class="step-label">反向代理主机 + Harbor 管理界面</div><h3>让 Hub 的 Webhook 找到 Sync</h3><p>在你的 HTTPS 代理上将事件路径转发到 Docker 主机的 <code>127.0.0.1:18080</code>（代理同机时）。代理异机时需单独配置受保护的可达上游。保留 TLS，不记录 Authorization，不把 loopback URL 填给远端 Hub。</p>
+           <p>在 Harbor 的 <strong>Projects → public → Webhooks</strong> 添加策略：HTTP，Default 或 CloudEvents，勾选 <strong>Artifact pushed</strong>，保持证书校验开启。Endpoint 填下方地址并替换域名；Auth Header 填 <code>Bearer </code> 加 .env 中实际的 <code>HUB_TOKEN</code>。末段 <code>hub</code> 对应配置的 SOURCES.ID。</p>
+           ${snippet('sync-webhook', 'Harbor Webhook Endpoint', 'https://sync.example.invalid/v1/events/harbor/hub', 'text')}
+-          <p class="note">本页默认示例使用 Harbor。如果 Hub 是 Zot，需要改用 Zot provider、匹配 EVENT_SOURCE 和事件路由；已拥有完整单仓源码时可查阅 <code>apps/sync/docs/zot-events.md</code>。公开 GitHub main 尚未提供这份文档，不能把 Harbor 示例直接作为 Zot 配置。</p>
++          <figure class="webhook-diagram"><img src="/guides/harbor-webhook.svg" alt="Harbor 2.14 Webhook 配置示意图" width="760" height="360" loading="lazy"><figcaption>Harbor 2.14 配置示意图，非产品截图。小屏可左右滑动查看完整图。</figcaption></figure>
++          <p class="note">依据 Harbor 2.14 官方文档配置；Default 与 CloudEvents 均支持。认证令牌只用于事件路径，不复用管理密钥。</p>
++          <details class="legacy"><summary>Zot 2.1.23 Hub 配置</summary><p>在 Sync 的 SOURCES 中将 PROVIDERS 改为 [{TYPE: zot, EVENT_SOURCE: "https://hub.example.invalid", EVENT_TYPE_PREFIX: zotregistry}]，保持 ID: hub 和 WEBHOOK_TOKEN_ENV: HUB_TOKEN。将下方片段合并到 Zot 配置文件，保留原有存储、端口与鉴权。</p>
++            ${snippet('zot-config', 'Zot 配置文件片段', JSON.stringify({extensions:{events:{enable:true,source:'https://hub.example.invalid',typePrefix:'zotregistry',sinks:[{type:'http',address:'https://sync.example.invalid/v1/events/zot/hub',credentials:{token:'REPLACE_WITH_HUB_TOKEN'}}]}}}, null, 2), 'json')}
++            <p class="note">将 REPLACE_WITH_HUB_TOKEN 替换为 .env 中同一个 HUB_TOKEN；Zot 不会在 JSON 内展开环境变量。只配置 credentials.token，避免重复 Authorization。Zot 发送 CloudEvents binary；Sync 接受 image.updated，忽略其他已鉴权事件。重启 Zot 后推送测试标签并检查投递日志。</p>
++            <figure class="webhook-diagram"><img src="/guides/zot-webhook.svg" alt="Zot 2.1.23 HTTP sink 配置示意图" width="760" height="360" loading="lazy"><figcaption>Zot 2.1.23 配置示意图，非产品截图。小屏可左右滑动查看完整图。</figcaption></figure>
++          </details>
++          <p class="inline-links"><a href="https://goharbor.io/docs/2.14.0/working-with-projects/project-configuration/configure-webhooks/">Harbor 2.14 官方文档 ↗</a><a href="https://zotregistry.dev/v2.1.23/articles/events/">Zot 2.1.23 官方文档 ↗</a></p>
+         </li>
+         <li><div class="step-label">能访问 Registry 的终端 + Docker 主机</div><h3>推送测试标签，核对两端结果</h3><p>把下面三个主机名换成与你 config.yaml 一致的值。使用你已有且获准分发的本地镜像，先替换 <code>YOUR_LOCAL_IMAGE:TAG</code>；登录时交互输入凭据。</p>
+           ${snippet('sync-push', '推送测试镜像', 'docker login hub.example.invalid &&\n  docker tag YOUR_LOCAL_IMAGE:TAG hub.example.invalid/public/smoke:v1 &&\n  docker push hub.example.invalid/public/smoke:v1')}
+@@ -189,6 +195,15 @@ async function copy(button, target) {
+ document.addEventListener('command', (event) => {
+   if (event.command === '--copy') copy(event.source, event.target)
+ }, true)
++// Keep horizontal code navigation reliable when the browser selects another scroller.
++document.addEventListener('keydown', (event) => {
++  const region = event.target
++  if (!region.matches?.('pre[tabindex="0"][role="region"]') || region.scrollWidth <= region.clientWidth) return
++  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !getSelection().isCollapsed) return
++  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
++  event.preventDefault()
++  region.scrollLeft += event.key === 'ArrowRight' ? 40 : -40
++})
+ if (!('CommandEvent' in window)) {
+   document.addEventListener('click', (event) => {
+     if (event.defaultPrevented) return
+@@ -208,6 +223,44 @@ function updateThemeLabel() {
+ }
+ 
+ const localeText = {
++  "Harbor 2.14 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Harbor 2.14 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
++  "Zot 2.1.23 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Zot 2.1.23 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
++  "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub and writes them to target registries according to policy. It uses an independent Docker image and configuration, without the Relay CLI or Kodo.",
++  "本地候选固定 linux/amd64，默认只配置 HUB_TOKEN，管理与指标路由关闭。xfer-sync 公开固定标签尚未证实，本页提供本地镜像归档；旧 1.3.1 不支持此最简配置。": "The local candidate targets linux/amd64. Only HUB_TOKEN is configured by default, with administration and metrics disabled. A public fixed xfer-sync tag is unconfirmed; this page provides a local image archive. Version 1.3.1 does not support this minimal configuration.",
++  "加载固定版本的本地 Sync 候选": "Load the pinned local Sync candidate",
++  "下载归档并核对 SHA256 后导入 Docker；这不会拉取或发布公网镜像。需要 Linux amd64 容器运行环境。": "Download the archive, verify SHA256 and import it into Docker. This does not pull or publish a public image. A Linux amd64 container runtime is required.",
++  "加载与检查 Sync 镜像": "Load and inspect the Sync image",
++  "已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。": "For registry-sync:1.3.1, keep its complete authentication configuration. The minimal example below requires the new candidate.",
++  "旧 1.3.1 完整配置与兼容说明 ↗": "Version 1.3.1 configuration and compatibility notes ↗",
++  "只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。": "Set HUB_TOKEN to a dedicated event secret. Administration and metrics are disabled by default and return 404 when omitted. Never reuse an administration key or commit a real .env.",
++  "可选：私有 Registry 登录、管理与指标": "Optional: private registry credentials, administration and metrics",
++  "配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。": "Registry credentials are omitted for existing authorized environments that permit anonymous access. Private Hub, ACR and TCR registries need their own least-privilege accounts. Do not enable anonymous writes to simplify setup.",
++  "为需要登录的 SOURCES 或 TARGETS 条目添加 USERNAME_ENV 与 PASSWORD_ENV，再在 .env 中填写它们引用的环境变量。源 Hub 仅授予读权限，目标仅授予所需命名空间写权限。": "Add USERNAME_ENV and PASSWORD_ENV to each SOURCES or TARGETS entry that requires login, then set those environment variables in .env. Grant source read access and target write access only to the required namespaces.",
++  "私有仓库配置示例": "Private registry configuration example",
++  "仅在需要管理或指标时，在 HTTP 中加入对应引用，并在 .env 设置独立密钥；显式引用但缺少密钥会拒绝启动。API_CLIENTS 可独立启用有限权限，关闭 admin 不影响已有客户端权限。反向代理仍只公开事件路径。": "Enable administration or metrics only when needed by adding the corresponding HTTP references and distinct secrets in .env. Missing referenced secrets prevent startup. Scoped API_CLIENTS work independently of admin. Keep the reverse proxy limited to event paths.",
++  "可选 HTTP 密钥配置": "Optional HTTP secret configuration",
++  "默认安装到 ": "Installs into ",
++  "。已有 PATH 可直接运行；缺少时安装器为默认 Bash/Zsh 保存配置，打开新终端后生效。当前终端可使用安装器打印的完整路径；其他 Shell 按提示自行配置。": ". If it is already on PATH, run xfer directly. Otherwise the installer saves the default Bash/Zsh configuration for new terminals. Use the printed full path in this terminal; configure other shells as instructed.",
++  "填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备所需工具。": "Enter your AK/SK, the same bucket and prefix; press Enter to skip Harbor. The wizard prepares the required tools automatically.",
++  "两端可以在不同本地目录运行。SSH 使用文件名收发，共用向导中配置的服务器目录。": "Run from different local directories on each device. SSH sends and receives by filename through the server directory configured in the wizard.",
++  "文件下载到当前目录并自动核对 SHA256；服务器目录中的 hello.txt 也可直接读取。同名文件拒绝覆盖。": "Downloads go into the current directory and verify SHA256 automatically. The server directory also contains a directly readable hello.txt. Existing filenames are protected from overwrite.",
++  "旧版 put/get 参数和旧对象仍可读取。服务器须支持 SFTP 硬链接；不支持时原文件保持不变，安装或上传失败请按错误提示处理，不要删除 objects 元数据目录。": "Existing put/get options and legacy objects remain supported. The server must support SFTP hard links. On failure, existing files stay intact; follow the error message and keep the objects metadata directory.",
++  "源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。": "Read access to the source Hub, write access to the targets, and existing namespaces. This example matches public/** and retains public/.",
++  "Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。": "The Docker Compose host can reach the source and targets. Hub can deliver to the Sync event path over trusted HTTPS. Proxy only that path; keep administration and metrics private.",
++  "本地已有候选为 registry-sync:1.3.1，固定 linux/amd64。新名称 xfer-sync 的公开固定标签尚未证实；下方保留已有版本的完整鉴权配置，不能当作仅 HUB_TOKEN 的新版本。": "The available local candidate is registry-sync:1.3.1 for linux/amd64. A public fixed tag under xfer-sync is unconfirmed. The complete authentication configuration below belongs to the existing version and cannot be used as a HUB_TOKEN-only release.",
++  "检查固定版本的 Sync 镜像": "Check the pinned Sync image",
++  "已有 1.3.1 候选以 SHA256 固定；本次公网读取未确认可匿名下载。先检查拉取结果，失败则保留配置并等待授权发布，不替换成臆造标签。": "The existing 1.3.1 candidate is pinned by SHA256; anonymous public download could not be confirmed in this run. Check the pull result first. If it fails, keep the configuration and wait for an authorized release.",
++  "Harbor 2.14 配置示意图，非产品截图。": "Harbor 2.14 configuration diagram; not a product screenshot.",
++  "依据 Harbor 2.14 官方文档配置；Default 与 CloudEvents 均支持。认证令牌只用于事件路径，不复用管理密钥。": "Based on Harbor 2.14 official documentation. Both Default and CloudEvents are supported. Use the event token only for webhooks; never reuse an administration secret.",
++  "Zot 2.1.23 Hub 配置": "Configure a Zot 2.1.23 Hub",
++  "在 Sync 的 SOURCES 中将 PROVIDERS 改为 [{TYPE: zot, EVENT_SOURCE: \"https://hub.example.invalid\", EVENT_TYPE_PREFIX: zotregistry}]，保持 ID: hub 和 WEBHOOK_TOKEN_ENV: HUB_TOKEN。将下方片段合并到 Zot 配置文件，保留原有存储、端口与鉴权。": "In Sync SOURCES, set PROVIDERS to [{TYPE: zot, EVENT_SOURCE: \"https://hub.example.invalid\", EVENT_TYPE_PREFIX: zotregistry}], retaining ID: hub and WEBHOOK_TOKEN_ENV: HUB_TOKEN. Merge the following fragment into the Zot configuration, retaining storage, ports and authentication.",
++  "Zot 配置文件片段": "Zot configuration fragment",
++  "将 REPLACE_WITH_HUB_TOKEN 替换为 .env 中同一个 HUB_TOKEN；Zot 不会在 JSON 内展开环境变量。只配置 credentials.token，避免重复 Authorization。Zot 发送 CloudEvents binary；Sync 接受 image.updated，忽略其他已鉴权事件。重启 Zot 后推送测试标签并检查投递日志。": "Replace REPLACE_WITH_HUB_TOKEN with the same HUB_TOKEN from .env. Zot does not expand environment variables in JSON. Use credentials.token alone to avoid duplicate Authorization. Zot sends binary CloudEvents; Sync accepts image.updated and ignores other authenticated events. Restart Zot, push a test tag and check delivery logs.",
++  "Zot 2.1.23 配置示意图，非产品截图。": "Zot 2.1.23 configuration diagram; not a product screenshot.",
++  "Harbor 2.14 官方文档 ↗": "Harbor 2.14 official documentation ↗",
++  "Zot 2.1.23 官方文档 ↗": "Zot 2.1.23 official documentation ↗",
++  "Harbor 2.14 Webhook 配置示意图": "Harbor 2.14 webhook configuration diagram",
++  "Zot 2.1.23 HTTP sink 配置示意图": "Zot 2.1.23 HTTP sink configuration diagram",
+   "两台设备都能访问七牛 Kodo 或你的 SSH 服务器，就能开始。": "Start when both devices can reach Qiniu Kodo or your SSH server.",
+   "Relay 入门三步": "Three steps to start Relay",
+   "下载": "Download",
+@@ -407,6 +460,7 @@ const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT
+ const originalNodes = []
+ for (let node = textWalker.nextNode(); node; node = textWalker.nextNode()) if (!node.parentElement.closest('code,pre,script,style')) originalNodes.push([node, node.textContent])
+ const originalLabels = [...document.querySelectorAll('[aria-label]:not(.locale-toggle):not(.theme-toggle)')].map((node) => [node, node.getAttribute('aria-label')])
++const originalAlts = [...document.querySelectorAll('img[alt]')].map((node) => [node, node.alt])
+ const translateText = (value) => {
+   const trimmed = value.trim()
+   return localeText[value] ?? (localeText[trimmed] ? value.replace(trimmed, localeText[trimmed]) : value)
+@@ -431,6 +485,7 @@ function setLocale(locale) {
+     const translated = english ? translateText(original) : original
+     node.setAttribute('aria-label', translated)
+   }
++  for (const [node, original] of originalAlts) node.alt = english ? translateText(original) : original
+   updateThemeLabel()
+   document.querySelectorAll('.copy-status').forEach((status) => { status.textContent = '' })
+   try { localStorage.setItem('xfer-locale', locale) } catch { /* Language switching remains available when storage is blocked. */ }
+diff --git a/apps/web/src/style.css b/apps/web/src/style.css
+index 4beb922..0827dfb 100644
+--- a/apps/web/src/style.css
++++ b/apps/web/src/style.css
+@@ -147,3 +147,7 @@ summary { padding-block: 8px; cursor: pointer; color: var(--ink); }
+ }
+ @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+ @media (forced-colors: active) { .path-action, .brand-mark { border: 1px solid ButtonText; } }
++/* Configuration diagrams keep readable labels; narrow screens can scroll the image. */
++.webhook-diagram { margin: 1.5rem 0; overflow-x: auto; }
++.webhook-diagram img { display: block; width: 100%; min-width: 600px; height: auto; }
++.webhook-diagram figcaption { margin-top: .75rem; font-size: .85rem; color: var(--muted); }
+diff --git a/docs/development.md b/docs/development.md
+index c98a231..7974c85 100644
+--- a/docs/development.md
++++ b/docs/development.md
+@@ -46,6 +46,10 @@ XFER_RELEASE_BASE_URL=https://xfer.vlb.cn/releases XFER_VERSION=<already-publish
+ 
+ 发布目录需要提供以下制品：`<version>/xfer-<os>-<arch>.tar.gz` 和同名 `.sha256`。归档内必须包含可执行文件 `xfer`。
+ 
++当前单行入口按站点 origin 生成 `curl -fsSL <origin>/install.sh | sh`，版本由发布时 `XFER_VERSION` 固定进渲染安装器，默认候选为 `0.1.0-local.20261210.2`。不能把未打包的版本写进安装器；四平台 HTTP 下载与 SHA256 验证后才可提供候选。缺 PATH 时仅处理默认 Bash/Zsh 的普通启动文件；当前进程不可能更新父终端环境。未知 Shell、ZDOTDIR、自定义安装目录和链接配置文件仅提示手动操作。
++
++SSH 默认 profile 下 `upload <file>` / `download <filename>` 使用原生传输和摘要校验；旧 put/get 仍支持指定 key、目标路径及旧对象。文件名上传同时在服务器配置目录原子发布原始文件，通过 SFTP hardlink 保持与私有 payload 一份内容。硬链接扩展不可用时不降级成可能覆盖目标的 Rename；返回失败并保留完整对象可供旧 get 恢复。目录与带路径 key 仍按旧布局处理，禁止将私有 objects 元数据作为可清理缓存。
++
+ ## 怎么验收
+ 
+ 1. 本地执行 `make check` 和 `make build`，确认都退出 `0`。用构建产物运行 `version`、`help`、`upload --help`、`download --help` 和 `harbor --help`。兼容工作流测试使用临时 `workflow.json` 与替身命令；Go Provider 使用独立的 `XFER_HOME/config.yaml`，不需要真实凭证。

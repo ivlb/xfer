@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-sync-guide.py", line 19, in <module>
+    assert 'ADMIN_TOKEN=' not in blocks['sync-env'] and 'METRICS_TOKEN=' not in blocks['sync-env']
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

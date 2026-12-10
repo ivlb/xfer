@@ -1,0 +1,476 @@
+$ docker compose -p xfer-minimal-82b8155d65 -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/compose.json config --quiet
+
+exit=0
+$ docker compose -p xfer-minimal-82b8155d65 -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/compose.json up -d --wait --wait-timeout 60
+ Volume xfer-minimal-82b8155d65_queue Creating 
+ Network xfer-minimal-82b8155d65_default Creating 
+ Volume xfer-minimal-82b8155d65_queue Creating 
+ Network xfer-minimal-82b8155d65_default Creating 
+ Volume xfer-minimal-82b8155d65_queue Created 
+ Volume xfer-minimal-82b8155d65_queue Created 
+ Network xfer-minimal-82b8155d65_default Created 
+ Network xfer-minimal-82b8155d65_default Created 
+ Container xfer-minimal-82b8155d65-target-1 Creating 
+ Container xfer-minimal-82b8155d65-sync-1 Creating 
+ Container xfer-minimal-82b8155d65-source-1 Creating 
+ Container xfer-minimal-82b8155d65-probe-1 Creating 
+ Container xfer-minimal-82b8155d65-source-1 Created 
+ Container xfer-minimal-82b8155d65-target-1 Created 
+ Container xfer-minimal-82b8155d65-probe-1 Created 
+ Container xfer-minimal-82b8155d65-sync-1 Created 
+ Container xfer-minimal-82b8155d65-sync-1 Starting 
+ Container xfer-minimal-82b8155d65-probe-1 Starting 
+ Container xfer-minimal-82b8155d65-source-1 Starting 
+ Container xfer-minimal-82b8155d65-target-1 Starting 
+ Container xfer-minimal-82b8155d65-sync-1 Started 
+ Container xfer-minimal-82b8155d65-probe-1 Started 
+ Container xfer-minimal-82b8155d65-target-1 Started 
+ Container xfer-minimal-82b8155d65-source-1 Started 
+ Container xfer-minimal-82b8155d65-sync-1 Waiting 
+ Container xfer-minimal-82b8155d65-source-1 Waiting 
+ Container xfer-minimal-82b8155d65-target-1 Waiting 
+ Container xfer-minimal-82b8155d65-probe-1 Waiting 
+ Container xfer-minimal-82b8155d65-sync-1 Healthy 
+ Container xfer-minimal-82b8155d65-probe-1 Healthy 
+ Container xfer-minimal-82b8155d65-source-1 Healthy 
+ Container xfer-minimal-82b8155d65-target-1 Healthy 
+
+exit=0
+$ docker compose -p xfer-minimal-82b8155d65 -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/compose.json ps -q probe
+5b35c74c7a5a2f566cf3f59553c7a30f99a7318b489e85efa06e604978670c0d
+
+exit=0
+$ docker compose -p xfer-minimal-82b8155d65 -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/compose.json ps -q sync
+d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9
+
+exit=0
+$ docker inspect d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9
+[
+    {
+        "Id": "d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9",
+        "Created": "2026-12-10T13:53:41.965637766Z",
+        "Path": "/registry-sync",
+        "Args": [
+            "serve"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 2911991,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-12-10T13:53:43.286702297Z",
+            "FinishedAt": "0001-01-01T00:00:00Z",
+            "Health": {
+                "Status": "healthy",
+                "FailingStreak": 0,
+                "Log": [
+                    {
+                        "Start": "2026-12-10T21:53:54.952815569+08:00",
+                        "End": "2026-12-10T21:53:55.057631398+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    },
+                    {
+                        "Start": "2026-12-10T21:53:56.059334342+08:00",
+                        "End": "2026-12-10T21:53:56.158326749+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    },
+                    {
+                        "Start": "2026-12-10T21:53:57.160618477+08:00",
+                        "End": "2026-12-10T21:53:57.326710631+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    },
+                    {
+                        "Start": "2026-12-10T21:53:58.329409087+08:00",
+                        "End": "2026-12-10T21:53:58.480362309+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    },
+                    {
+                        "Start": "2026-12-10T21:53:59.483389199+08:00",
+                        "End": "2026-12-10T21:53:59.600900396+08:00",
+                        "ExitCode": 0,
+                        "Output": ""
+                    }
+                ]
+            }
+        },
+        "Image": "sha256:c4ddc36a47507feeb4f885a49b5d91659549a000acaede212c2b31c51b77e236",
+        "ResolvConfPath": "/var/lib/docker/containers/d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9/hostname",
+        "HostsPath": "/var/lib/docker/containers/d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9/hosts",
+        "LogPath": "/var/lib/docker/containers/d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9/d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9-json.log",
+        "Name": "/xfer-minimal-82b8155d65-sync-1",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/config.yaml:/etc/registry-sync/config.yaml:ro",
+                "xfer-minimal-82b8155d65_queue:/var/lib/registry-sync:rw"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {
+                    "max-file": "5",
+                    "max-size": "20m"
+                }
+            },
+            "NetworkMode": "xfer-minimal-82b8155d65_default",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "no",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": [
+                "ALL"
+            ],
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": null,
+            "DnsSearch": null,
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": true,
+            "SecurityOpt": [
+                "no-new-privileges:true"
+            ],
+            "Tmpfs": {
+                "/tmp": "mode=1777,size=32m"
+            },
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 8420065280,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": null,
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/acpi",
+                "/proc/asound",
+                "/proc/interrupts",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/sys/devices/virtual/powercap",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "ID": "d70b587e0ddf612e340653583d6b01f0171b8d3c09435563062b32a69c30e7a9",
+                "LowerDir": "/var/lib/docker/overlay2/11d52eefd234b1b56f250322471a040415ee3bf1b00fdee9b30fe60d57eaa627-init/diff:/var/lib/docker/overlay2/gczl3i27fkxnaeziab3kl6356/diff:/var/lib/docker/overlay2/o0wp3fohb51xlpxguaqpq98cn/diff:/var/lib/docker/overlay2/u041dbq5h7vtqezra67fjr0c2/diff",
+                "MergedDir": "/var/lib/docker/overlay2/11d52eefd234b1b56f250322471a040415ee3bf1b00fdee9b30fe60d57eaa627/merged",
+                "UpperDir": "/var/lib/docker/overlay2/11d52eefd234b1b56f250322471a040415ee3bf1b00fdee9b30fe60d57eaa627/diff",
+                "WorkDir": "/var/lib/docker/overlay2/11d52eefd234b1b56f250322471a040415ee3bf1b00fdee9b30fe60d57eaa627/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/config.yaml",
+                "Destination": "/etc/registry-sync/config.yaml",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "volume",
+                "Name": "xfer-minimal-82b8155d65_queue",
+                "Source": "/var/lib/docker/volumes/xfer-minimal-82b8155d65_queue/_data",
+                "Destination": "/var/lib/registry-sync",
+                "Driver": "local",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": ""
+            }
+        ],
+        "Config": {
+            "Hostname": "d70b587e0ddf",
+            "Domainname": "",
+            "User": "65532:65532",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "8080/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "REGISTRY_SYNC_CONFIG=/etc/registry-sync/config.yaml",
+                "HUB_TOKEN=isolated-minimal-webhook",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            ],
+            "Cmd": [
+                "serve"
+            ],
+            "Healthcheck": {
+                "Test": [
+                    "CMD",
+                    "/registry-sync",
+                    "healthcheck"
+                ],
+                "Interval": 1000000000,
+                "Timeout": 3000000000,
+                "Retries": 30
+            },
+            "Image": "xfer-sync:1.3.2-local.20261210.1",
+            "Volumes": null,
+            "WorkingDir": "/",
+            "Entrypoint": [
+                "/registry-sync"
+            ],
+            "Labels": {
+                "com.docker.compose.config-hash": "428a87adee6db46c39e3b708b9d28fcf90acfa7500603552b5dbd7d396c6428f",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:c4ddc36a47507feeb4f885a49b5d91659549a000acaede212c2b31c51b77e236",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "xfer-minimal-82b8155d65",
+                "com.docker.compose.project.config_files": "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/compose.json",
+                "com.docker.compose.project.working_dir": "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw",
+                "com.docker.compose.service": "sync",
+                "com.docker.compose.version": "5.5.0",
+                "org.opencontainers.image.revision": "d60916f5ab776af51df40f2b8e6ce0ec4b0afa15",
+                "org.opencontainers.image.title": "xfer-sync",
+                "org.opencontainers.image.version": "1.3.2-local.20261210.1"
+            }
+        },
+        "NetworkSettings": {
+            "SandboxID": "a62a464523f651aa0d9254f960c93a064b02f36bd804d01fcecec6a5ffe7b3dc",
+            "SandboxKey": "/var/run/docker/netns/a62a464523f6",
+            "Ports": {
+                "8080/tcp": null
+            },
+            "Networks": {
+                "xfer-minimal-82b8155d65_default": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": [
+                        "xfer-minimal-82b8155d65-sync-1",
+                        "sync"
+                    ],
+                    "DriverOpts": null,
+                    "GwPriority": 0,
+                    "NetworkID": "3bed3a33bed1b4c2c58913cee541682d76358f96852e505c58df392b502ccfab",
+                    "EndpointID": "fdf71271ec7b1eafa0759a859d3bebbe218a596df339b419e546afa772096147",
+                    "Gateway": "",
+                    "IPAddress": "192.168.237.2",
+                    "MacAddress": "86:1e:51:a2:a5:e6",
+                    "IPPrefixLen": 24,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DNSNames": [
+                        "xfer-minimal-82b8155d65-sync-1",
+                        "sync",
+                        "d70b587e0ddf"
+                    ]
+                }
+            }
+        }
+    }
+]
+
+exit=0
+$ docker compose -p xfer-minimal-82b8155d65 -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/compose.json logs --no-color sync
+sync-1  | {"time":"2026-12-10T13:53:46.115275626Z","level":"INFO","msg":"service_started","address":":8080"}
+sync-1  | {"time":"2026-12-10T13:53:57.519666574Z","level":"WARN","msg":"webhook_received","source":"hub","provider":"zot","reason":"invalid_webhook_token","status":"unauthorized","http_status":401}
+sync-1  | {"time":"2026-12-10T13:53:58.103433502Z","level":"WARN","msg":"webhook_received","source":"hub","provider":"zot","reason":"invalid_webhook_token","status":"unauthorized","http_status":401}
+sync-1  | {"time":"2026-12-10T13:53:58.68606072Z","level":"WARN","msg":"webhook_received","source":"hub","provider":"harbor","reason":"invalid_webhook_token","status":"unauthorized","http_status":401}
+sync-1  | {"time":"2026-12-10T13:53:59.188228525Z","level":"WARN","msg":"webhook_received","source":"hub","provider":"harbor","reason":"invalid_webhook_token","status":"unauthorized","http_status":401}
+sync-1  | {"time":"2026-12-10T13:54:00.440331918Z","level":"INFO","msg":"webhook_received","source":"hub","provider":"zot","status":"ignored","http_status":200}
+sync-1  | {"time":"2026-12-10T13:54:01.682258001Z","level":"INFO","msg":"webhook_received","source":"hub","provider":"zot","repository":"public/probe","reference":"v1","status":"accepted","http_status":202}
+sync-1  | {"time":"2026-12-10T13:54:01.883254656Z","level":"INFO","msg":"event_processed","event_id":1,"source":"hub","provider":"zot","repository":"public/probe","reference":"v1","state":"processed","attempt":1}
+sync-1  | {"time":"2026-12-10T13:54:02.006274858Z","level":"INFO","msg":"sync_task_started","task_id":1,"batch_id":1,"source":"hub","repository":"public/probe","tag":"v1","digest":"sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","target":"mirror","target_repository":"public/probe","attempt":1}
+sync-1  | {"time":"2026-12-10T13:54:02.277457426Z","level":"INFO","msg":"sync_task_finished","task_id":1,"batch_id":1,"source":"hub","repository":"public/probe","tag":"v1","digest":"sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","target":"mirror","target_repository":"public/probe","attempt":1,"state":"succeeded"}
+sync-1  | {"time":"2026-12-10T13:54:03.768056458Z","level":"INFO","msg":"webhook_received","source":"hub","provider":"harbor","repository":"public/probe","reference":"v1","status":"accepted","http_status":202}
+sync-1  | {"time":"2026-12-10T13:54:03.867772096Z","level":"INFO","msg":"event_processed","event_id":2,"source":"hub","provider":"harbor","repository":"public/probe","reference":"v1","state":"processed","attempt":1}
+sync-1  | {"time":"2026-12-10T13:54:05.056323012Z","level":"INFO","msg":"webhook_received","source":"hub","provider":"harbor","repository":"public/probe","reference":"v1","status":"accepted","http_status":202}
+sync-1  | {"time":"2026-12-10T13:54:05.17455229Z","level":"INFO","msg":"event_processed","event_id":3,"source":"hub","provider":"harbor","repository":"public/probe","reference":"v1","state":"processed","attempt":1}
+
+exit=0
+$ docker compose -p xfer-minimal-82b8155d65 -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/compose.json logs --no-color
+sync-1  | {"time":"2026-12-10T13:53:46.115275626Z","level":"INFO","msg":"service_started","address":":8080"}
+sync-1  | {"time":"2026-12-10T13:53:57.519666574Z","level":"WARN","msg":"webhook_received","source":"hub","provider":"zot","reason":"invalid_webhook_token","status":"unauthorized","http_status":401}
+sync-1  | {"time":"2026-12-10T13:53:58.103433502Z","level":"WARN","msg":"webhook_received","source":"hub","provider":"zot","reason":"invalid_webhook_token","status":"unauthorized","http_status":401}
+sync-1  | {"time":"2026-12-10T13:53:58.68606072Z","level":"WARN","msg":"webhook_received","source":"hub","provider":"harbor","reason":"invalid_webhook_token","status":"unauthorized","http_status":401}
+sync-1  | {"time":"2026-12-10T13:53:59.188228525Z","level":"WARN","msg":"webhook_received","source":"hub","provider":"harbor","reason":"invalid_webhook_token","status":"unauthorized","http_status":401}
+sync-1  | {"time":"2026-12-10T13:54:00.440331918Z","level":"INFO","msg":"webhook_received","source":"hub","provider":"zot","status":"ignored","http_status":200}
+sync-1  | {"time":"2026-12-10T13:54:01.682258001Z","level":"INFO","msg":"webhook_received","source":"hub","provider":"zot","repository":"public/probe","reference":"v1","status":"accepted","http_status":202}
+sync-1  | {"time":"2026-12-10T13:54:01.883254656Z","level":"INFO","msg":"event_processed","event_id":1,"source":"hub","provider":"zot","repository":"public/probe","reference":"v1","state":"processed","attempt":1}
+sync-1  | {"time":"2026-12-10T13:54:02.006274858Z","level":"INFO","msg":"sync_task_started","task_id":1,"batch_id":1,"source":"hub","repository":"public/probe","tag":"v1","digest":"sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","target":"mirror","target_repository":"public/probe","attempt":1}
+sync-1  | {"time":"2026-12-10T13:54:02.277457426Z","level":"INFO","msg":"sync_task_finished","task_id":1,"batch_id":1,"source":"hub","repository":"public/probe","tag":"v1","digest":"sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","target":"mirror","target_repository":"public/probe","attempt":1,"state":"succeeded"}
+sync-1  | {"time":"2026-12-10T13:54:03.768056458Z","level":"INFO","msg":"webhook_received","source":"hub","provider":"harbor","repository":"public/probe","reference":"v1","status":"accepted","http_status":202}
+sync-1  | {"time":"2026-12-10T13:54:03.867772096Z","level":"INFO","msg":"event_processed","event_id":2,"source":"hub","provider":"harbor","repository":"public/probe","reference":"v1","state":"processed","attempt":1}
+sync-1  | {"time":"2026-12-10T13:54:05.056323012Z","level":"INFO","msg":"webhook_received","source":"hub","provider":"harbor","repository":"public/probe","reference":"v1","status":"accepted","http_status":202}
+sync-1  | {"time":"2026-12-10T13:54:05.17455229Z","level":"INFO","msg":"event_processed","event_id":3,"source":"hub","provider":"harbor","repository":"public/probe","reference":"v1","state":"processed","attempt":1}
+source-1  | {"time":"2026-12-10T13:53:48.173923584Z","level":"info","message":"configuration settings","params":{"distSpecVersion":"1.1.1","GoVersion":"go1.27.3","Commit":"v2.1.23-d7915e82e6693255338ef7fa9bb15300c82db020","ReleaseTag":"v2.1.23","BinaryType":"-events-imagetrust-lint-metrics-mgmt-profile-scrub-search-sync-ui-userprefs","Storage":{"RootDirectory":"/var/lib/registry","MaxRepos":0,"MaxRepoBytes":0,"Dedupe":true,"RemoteCache":false,"RedirectBlobURL":false,"HydrateBlobOnRead":false,"GC":true,"Commit":false,"GCDelay":3600000000000,"GCInterval":3600000000000,"GCTimeWindow":"","Retention":{"DryRun":false,"Delay":3600000000000,"Policies":null},"StorageDriver":null,"CacheDriver":null,"GCMaxSchedulerDelay":0,"SubPaths":null,"FastRestart":null},"HTTP":{"Address":"0.0.0.0","ExternalURL":"","Port":"5000","AllowOrigin":"","ReadTimeout":60000000000,"WriteTimeout":60000000000,"ShutdownTimeout":30000000000,"TLS":null,"Auth":{"FailDelay":0,"HTPasswd":{"Path":""},"LDAP":null,"Bearer":null,"OpenID":null,"APIKey":false,"SessionKeysFile":"","SessionDriver":null},"AccessControl":null,"Realm":"","Ratelimit":null,"Compat":["docker2s2"]},"Log":{"Level":"info","Output":"","Audit":""},"Extensions":{"Search":null,"Sync":null,"Metrics":null,"Scrub":null,"Lint":null,"UI":null,"Mgmt":null,"APIKey":null,"Trust":null,"Events":{"Enable":true,"Sinks":[{"Username":"","Password":"","File":null,"Token":"******","Type":"http","Address":"http://sync:8080/v1/events/zot/hub","Channel":"","Timeout":0,"Proxy":null,"Headers":null}],"Source":"https://hub.fixture","TypePrefix":"zotregistry"}},"scheduler":null,"cluster":null},"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:358","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.174951976Z","level":"info","message":"jwt bearer authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:362","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.175024904Z","level":"info","message":"oidc bearer authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:363","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.175073245Z","level":"info","message":"basic authentication (htpasswd)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:364","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.175208369Z","level":"info","message":"basic authentication (LDAP)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:365","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.175282827Z","level":"info","message":"basic authentication (API key)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:366","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.175346314Z","level":"info","message":"OpenID authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:367","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.175390622Z","level":"info","message":"mutual TLS authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:368","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.175972506Z","level":"info","message":"runtime params","cpus":16,"max. open files":1048575,"listen backlog":"4096","max. inotify watches":"1048576","caller":"zotregistry.dev/zot/v2/pkg/api/runtime.go:18","func":"zotregistry.dev/zot/v2/pkg/api.DumpRuntimeParams","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.176480343Z","level":"info","message":"setting up event sinks","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_events.go:31","func":"zotregistry.dev/zot/v2/pkg/extensions.NewEventRecorder","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.414418966Z","level":"info","message":"enabling sync staging session cleanup","module":"gc","delay":10800000000000,"interval":3600000000000,"roots":1,"caller":"zotregistry.dev/zot/v2/pkg/storage/gc/sync_staging.go:64","func":"zotregistry.dev/zot/v2/pkg/storage/gc.RunSyncSessionReaperPeriodically","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.173105138Z","level":"info","message":"configuration settings","params":{"distSpecVersion":"1.1.1","GoVersion":"go1.27.3","Commit":"v2.1.23-d7915e82e6693255338ef7fa9bb15300c82db020","ReleaseTag":"v2.1.23","BinaryType":"-events-imagetrust-lint-metrics-mgmt-profile-scrub-search-sync-ui-userprefs","Storage":{"RootDirectory":"/var/lib/registry","MaxRepos":0,"MaxRepoBytes":0,"Dedupe":true,"RemoteCache":false,"RedirectBlobURL":false,"HydrateBlobOnRead":false,"GC":true,"Commit":false,"GCDelay":3600000000000,"GCInterval":3600000000000,"GCTimeWindow":"","Retention":{"DryRun":false,"Delay":3600000000000,"Policies":null},"StorageDriver":null,"CacheDriver":null,"GCMaxSchedulerDelay":0,"SubPaths":null,"FastRestart":null},"HTTP":{"Address":"0.0.0.0","ExternalURL":"","Port":"5000","AllowOrigin":"","ReadTimeout":60000000000,"WriteTimeout":60000000000,"ShutdownTimeout":30000000000,"TLS":null,"Auth":{"FailDelay":0,"HTPasswd":{"Path":""},"LDAP":null,"Bearer":null,"OpenID":null,"APIKey":false,"SessionKeysFile":"","SessionDriver":null},"AccessControl":null,"Realm":"","Ratelimit":null,"Compat":["docker2s2"]},"Log":{"Level":"info","Output":"","Audit":""},"Extensions":null,"scheduler":null,"cluster":null},"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:358","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.17467624Z","level":"info","message":"jwt bearer authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:362","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.174829402Z","level":"info","message":"oidc bearer authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:363","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.174942815Z","level":"info","message":"basic authentication (htpasswd)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:364","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.175034441Z","level":"info","message":"basic authentication (LDAP)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:365","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.175275839Z","level":"info","message":"basic authentication (API key)","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:366","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.175475549Z","level":"info","message":"OpenID authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:367","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.175787716Z","level":"info","message":"mutual TLS authentication","enabled":false,"caller":"zotregistry.dev/zot/v2/pkg/api/controller.go:368","func":"zotregistry.dev/zot/v2/pkg/api.(*Controller).Init","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.176509248Z","level":"info","message":"runtime params","cpus":16,"max. open files":1048575,"listen backlog":"4096","max. inotify watches":"1048576","caller":"zotregistry.dev/zot/v2/pkg/api/runtime.go:18","func":"zotregistry.dev/zot/v2/pkg/api.DumpRuntimeParams","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.176767849Z","level":"info","message":"events disabled in configuration","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_events.go:17","func":"zotregistry.dev/zot/v2/pkg/extensions.NewEventRecorder","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.389423383Z","level":"info","message":"enabling sync staging session cleanup","module":"gc","delay":10800000000000,"interval":3600000000000,"roots":1,"caller":"zotregistry.dev/zot/v2/pkg/storage/gc/sync_staging.go:64","func":"zotregistry.dev/zot/v2/pkg/storage/gc.RunSyncSessionReaperPeriodically","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.39036725Z","level":"info","message":"cve config not provided, skipping cve-db update","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_search.go:87","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableSearchExtension","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.390495913Z","level":"info","message":"metrics config not provided, skipping metrics config update","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_metrics.go:20","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableMetricsExtension","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.390538883Z","level":"info","message":"scrub config not provided, skipping scrub","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_scrub.go:49","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableScrubExtension","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.39062786Z","level":"info","message":"sync config not provided or disabled, so not enabling sync","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_sync.go:121","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableSyncExtension","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.405028266Z","level":"warn","message":"skipping enabling swagger because given zot binary doesn't include this feature, please build a binary that does so","caller":"zotregistry.dev/zot/v2/pkg/debug/swagger/swagger_disabled.go:19","func":"zotregistry.dev/zot/v2/pkg/debug/swagger.SetupSwaggerRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.405439023Z","level":"warn","message":"skipping enabling graphql playground extension because given zot binary doesn't include this feature, please build a binary that does so","caller":"zotregistry.dev/zot/v2/pkg/debug/gqlplayground/gqlplayground_disabled.go:16","func":"zotregistry.dev/zot/v2/pkg/debug/gqlplayground.SetupGQLPlaygroundRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.405861118Z","level":"info","message":"setting up metrics routes","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_metrics.go:27","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupMetricsRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.408026278Z","level":"info","message":"skip enabling the search route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_search.go:112","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupSearchRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.409133525Z","level":"info","message":"skip enabling the image trust routes as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_image_trust.go:34","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupImageTrustRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.410126083Z","level":"info","message":"skip enabling the mgmt route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_mgmt.go:92","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupMgmtRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.410705738Z","level":"info","message":"skip enabling the user preferences route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_userprefs.go:33","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupUserPreferencesRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.410885894Z","level":"info","message":"skip enabling the ui route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_ui.go:67","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupUIRoutes","goroutine":1}
+target-1  | {"time":"2026-12-10T13:53:48.490343909Z","level":"info","message":"no repositories found in storage, finished.","component":"dedupe","caller":"zotregistry.dev/zot/v2/pkg/storage/common/common.go:1294","func":"zotregistry.dev/zot/v2/pkg/storage/common.(*DedupeTaskGenerator).Next","goroutine":74}
+target-1  | {"time":"2026-12-10T13:54:02.028240943Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"HEAD","path":"/v2/public/probe/manifests/v1","statusCode":404,"latency":"0s","bodySize":212,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.034485903Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"HEAD","path":"/v2/public/probe/blobs/sha256:624bea17b709e4704d2d3180c27629371d7d6b7f9ce5e4e23c787ebc0cab2196","statusCode":404,"latency":"0s","bodySize":405,"headers":{"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.043474273Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"POST","path":"/v2/public/probe/blobs/uploads/?mount=sha256%3A624bea17b709e4704d2d3180c27629371d7d6b7f9ce5e4e23c787ebc0cab2196","statusCode":202,"latency":"0s","bodySize":0,"headers":{"Accept-Encoding":["gzip"],"Content-Length":["0"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.154982834Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"PUT","path":"/v2/public/probe/blobs/uploads/3763fc40-c3b9-4a47-9e51-fab27d5cfb0b?digest=sha256%3A624bea17b709e4704d2d3180c27629371d7d6b7f9ce5e4e23c787ebc0cab2196","statusCode":201,"latency":"0s","bodySize":0,"headers":{"Accept-Encoding":["gzip"],"Content-Length":["146"],"Content-Type":["application/octet-stream"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.156029109Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"HEAD","path":"/v2/public/probe/blobs/sha256:624bea17b709e4704d2d3180c27629371d7d6b7f9ce5e4e23c787ebc0cab2196","statusCode":200,"latency":"0s","bodySize":0,"headers":{"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.157292891Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"HEAD","path":"/v2/public/probe/manifests/sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","statusCode":404,"latency":"0s","bodySize":281,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.172063659Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"PUT","path":"/v2/public/probe/manifests/sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","statusCode":201,"latency":"0s","bodySize":0,"headers":{"Accept-Encoding":["gzip"],"Content-Length":["260"],"Content-Type":["application/vnd.oci.image.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.173752891Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"GET","path":"/v2/public/probe/manifests/sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","statusCode":200,"latency":"0s","bodySize":260,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"Accept-Encoding":["gzip"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.174543909Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"HEAD","path":"/v2/public/probe/blobs/sha256:624bea17b709e4704d2d3180c27629371d7d6b7f9ce5e4e23c787ebc0cab2196","statusCode":200,"latency":"0s","bodySize":0,"headers":{"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.175273772Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"GET","path":"/v2/public/probe/manifests/sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","statusCode":200,"latency":"0s","bodySize":260,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"Accept-Encoding":["gzip"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.214317349Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"HEAD","path":"/v2/public/probe/manifests/v1","statusCode":404,"latency":"0s","bodySize":212,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.249324082Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"PUT","path":"/v2/public/probe/manifests/v1","statusCode":201,"latency":"0s","bodySize":0,"headers":{"Accept-Encoding":["gzip"],"Content-Length":["260"],"Content-Type":["application/vnd.oci.image.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.250484227Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:45878","method":"HEAD","path":"/v2/public/probe/manifests/v1","statusCode":200,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+target-1  | {"time":"2026-12-10T13:54:02.575322758Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.3:57858","method":"GET","path":"/v2/public/probe/manifests/v1","statusCode":200,"latency":"0s","bodySize":260,"headers":{"Accept":["application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"],"Accept-Encoding":["gzip, deflate"],"Accept-Language":["*"],"Connection":["keep-alive"],"Content-Type":["application/json"],"Sec-Fetch-Mode":["cors"],"User-Agent":["node"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":146}
+target-1  | {"time":"2026-12-10T13:54:03.097466347Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.3:57868","method":"GET","path":"/v2/public/probe/blobs/sha256:624bea17b709e4704d2d3180c27629371d7d6b7f9ce5e4e23c787ebc0cab2196","statusCode":200,"latency":"0s","bodySize":146,"headers":{"Accept":["application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"],"Accept-Encoding":["gzip, deflate"],"Accept-Language":["*"],"Connection":["keep-alive"],"Content-Type":["application/json"],"Sec-Fetch-Mode":["cors"],"User-Agent":["node"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":148}
+source-1  | {"time":"2026-12-10T13:53:48.414962432Z","level":"info","message":"cve config not provided, skipping cve-db update","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_search.go:87","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableSearchExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.415268689Z","level":"info","message":"metrics config not provided, skipping metrics config update","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_metrics.go:20","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableMetricsExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.415398683Z","level":"info","message":"scrub config not provided, skipping scrub","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_scrub.go:49","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableScrubExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.41562908Z","level":"info","message":"sync config not provided or disabled, so not enabling sync","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_sync.go:121","func":"zotregistry.dev/zot/v2/pkg/extensions.EnableSyncExtension","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.419493117Z","level":"warn","message":"skipping enabling swagger because given zot binary doesn't include this feature, please build a binary that does so","caller":"zotregistry.dev/zot/v2/pkg/debug/swagger/swagger_disabled.go:19","func":"zotregistry.dev/zot/v2/pkg/debug/swagger.SetupSwaggerRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.420215193Z","level":"warn","message":"skipping enabling graphql playground extension because given zot binary doesn't include this feature, please build a binary that does so","caller":"zotregistry.dev/zot/v2/pkg/debug/gqlplayground/gqlplayground_disabled.go:16","func":"zotregistry.dev/zot/v2/pkg/debug/gqlplayground.SetupGQLPlaygroundRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.420779843Z","level":"info","message":"setting up metrics routes","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_metrics.go:27","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupMetricsRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.42125051Z","level":"info","message":"skip enabling the search route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_search.go:112","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupSearchRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.421508364Z","level":"info","message":"skip enabling the image trust routes as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_image_trust.go:34","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupImageTrustRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.421752899Z","level":"info","message":"skip enabling the mgmt route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_mgmt.go:92","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupMgmtRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.421997449Z","level":"info","message":"skip enabling the user preferences route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_userprefs.go:33","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupUserPreferencesRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.422559683Z","level":"info","message":"skip enabling the ui route as the config prerequisites are not met","caller":"zotregistry.dev/zot/v2/pkg/extensions/extension_ui.go:67","func":"zotregistry.dev/zot/v2/pkg/extensions.SetupUIRoutes","goroutine":1}
+source-1  | {"time":"2026-12-10T13:53:48.564887691Z","level":"info","message":"no repositories found in storage, finished.","component":"dedupe","caller":"zotregistry.dev/zot/v2/pkg/storage/common/common.go:1294","func":"zotregistry.dev/zot/v2/pkg/storage/common.(*DedupeTaskGenerator).Next","goroutine":75}
+source-1  | {"time":"2026-12-10T13:54:00.434472443Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.3:44530","method":"POST","path":"/v2/public/probe/blobs/uploads/","statusCode":202,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"],"Accept-Encoding":["gzip, deflate"],"Accept-Language":["*"],"Connection":["keep-alive"],"Content-Length":["0"],"Content-Type":["application/json"],"Sec-Fetch-Mode":["cors"],"User-Agent":["node"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":79}
+source-1  | {"time":"2026-12-10T13:54:00.442014349Z","level":"info","message":"event published successfully","eventType":"zotregistry.repository.created","totalSinks":1,"sinksSucceeded":1,"sinksFailed":0,"caller":"zotregistry.dev/zot/v2/pkg/extensions/events/events.go:63","func":"zotregistry.dev/zot/v2/pkg/extensions/events.(*eventRecorder).publish.func1","goroutine":161}
+source-1  | {"time":"2026-12-10T13:54:01.127026249Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.3:44536","method":"PUT","path":"/v2/public/probe/blobs/uploads/3f1b14df-497f-4705-bf5c-2912fb3ae6e0?digest=sha256:624bea17b709e4704d2d3180c27629371d7d6b7f9ce5e4e23c787ebc0cab2196","statusCode":201,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"],"Accept-Encoding":["gzip, deflate"],"Accept-Language":["*"],"Connection":["keep-alive"],"Content-Length":["146"],"Content-Type":["application/octet-stream"],"Sec-Fetch-Mode":["cors"],"User-Agent":["node"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":162}
+source-1  | {"time":"2026-12-10T13:54:01.655427906Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.3:44542","method":"PUT","path":"/v2/public/probe/manifests/v1","statusCode":201,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"],"Accept-Encoding":["gzip, deflate"],"Accept-Language":["*"],"Connection":["keep-alive"],"Content-Length":["260"],"Content-Type":["application/vnd.oci.image.manifest.v1+json"],"Sec-Fetch-Mode":["cors"],"User-Agent":["node"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":183}
+source-1  | {"time":"2026-12-10T13:54:01.683475446Z","level":"info","message":"event published successfully","eventType":"zotregistry.image.updated","totalSinks":1,"sinksSucceeded":1,"sinksFailed":0,"caller":"zotregistry.dev/zot/v2/pkg/extensions/events/events.go:63","func":"zotregistry.dev/zot/v2/pkg/extensions/events.(*eventRecorder).publish.func1","goroutine":193}
+source-1  | {"time":"2026-12-10T13:54:01.833804061Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:42752","method":"HEAD","path":"/v2/public/probe/manifests/v1","statusCode":200,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":184}
+source-1  | {"time":"2026-12-10T13:54:02.008233065Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:42752","method":"HEAD","path":"/v2/public/probe/manifests/v1","statusCode":200,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":184}
+source-1  | {"time":"2026-12-10T13:54:02.031570529Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:42752","method":"GET","path":"/v2/public/probe/manifests/sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93","statusCode":200,"latency":"0s","bodySize":260,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"Accept-Encoding":["gzip"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":184}
+source-1  | {"time":"2026-12-10T13:54:02.036342991Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:42752","method":"GET","path":"/v2/public/probe/blobs/sha256:624bea17b709e4704d2d3180c27629371d7d6b7f9ce5e4e23c787ebc0cab2196","statusCode":200,"latency":"0s","bodySize":146,"headers":{"Accept-Encoding":["gzip"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":184}
+source-1  | {"time":"2026-12-10T13:54:02.083610458Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.3:59578","method":"GET","path":"/v2/public/probe/manifests/v1","statusCode":200,"latency":"0s","bodySize":260,"headers":{"Accept":["application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"],"Accept-Encoding":["gzip, deflate"],"Accept-Language":["*"],"Connection":["keep-alive"],"Content-Type":["application/json"],"Sec-Fetch-Mode":["cors"],"User-Agent":["node"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":194}
+source-1  | {"time":"2026-12-10T13:54:02.178574876Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:42752","method":"HEAD","path":"/v2/public/probe/manifests/v1","statusCode":200,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":184}
+source-1  | {"time":"2026-12-10T13:54:03.785303733Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:42752","method":"HEAD","path":"/v2/public/probe/manifests/v1","statusCode":200,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":184}
+source-1  | {"time":"2026-12-10T13:54:05.122973305Z","level":"info","message":"HTTP API","module":"http","component":"session","clientIP":"192.168.237.2:42752","method":"HEAD","path":"/v2/public/probe/manifests/v1","statusCode":200,"latency":"0s","bodySize":0,"headers":{"Accept":["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json","application/vnd.docker.distribution.manifest.list.v2+json","application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.v1+prettyjws","application/vnd.docker.distribution.manifest.v1+json","application/vnd.oci.artifact.manifest.v1+json"],"User-Agent":["regclient/regclient ((devel))"]},"caller":"zotregistry.dev/zot/v2/pkg/api/session.go:97","func":"zotregistry.dev/zot/v2/pkg/api.SessionLogger.func1.1","goroutine":184}
+
+exit=0
+$ docker compose -p xfer-minimal-82b8155d65 -f /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-sync-minimal-8hu_0xyw/compose.json down --volumes --remove-orphans
+ Container xfer-minimal-82b8155d65-probe-1 Stopping 
+ Container xfer-minimal-82b8155d65-sync-1 Stopping 
+ Container xfer-minimal-82b8155d65-source-1 Stopping 
+ Container xfer-minimal-82b8155d65-target-1 Stopping 
+ Container xfer-minimal-82b8155d65-target-1 Stopped 
+ Container xfer-minimal-82b8155d65-target-1 Removing 
+ Container xfer-minimal-82b8155d65-target-1 Removed 
+ Container xfer-minimal-82b8155d65-sync-1 Stopped 
+ Container xfer-minimal-82b8155d65-sync-1 Removing 
+ Container xfer-minimal-82b8155d65-source-1 Stopped 
+ Container xfer-minimal-82b8155d65-source-1 Removing 
+ Container xfer-minimal-82b8155d65-sync-1 Removed 
+ Container xfer-minimal-82b8155d65-source-1 Removed 
+ Container xfer-minimal-82b8155d65-probe-1 Stopped 
+ Container xfer-minimal-82b8155d65-probe-1 Removing 
+ Container xfer-minimal-82b8155d65-probe-1 Removed 
+ Volume xfer-minimal-82b8155d65_queue Removing 
+ Network xfer-minimal-82b8155d65_default Removing 
+ Volume xfer-minimal-82b8155d65_queue Removed 
+ Network xfer-minimal-82b8155d65_default Removed 
+
+exit=0

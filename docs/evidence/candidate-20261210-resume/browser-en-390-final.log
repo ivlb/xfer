@@ -1,0 +1,9 @@
+PASS en 390px download click 1: [{'filename': 'xfer-darwin-amd64 (9).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 2: [{'filename': 'xfer-darwin-arm64 (9).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 3: [{'filename': 'xfer-linux-amd64 (9).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS en 390px download click 4: [{'filename': 'xfer-linux-arm64 (9).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-locales.py", line 98, in <module>
+    assert evaluate('document.getElementById("source-install").parentElement.scrollLeft') > 0
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

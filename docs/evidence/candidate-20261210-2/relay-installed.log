@@ -1,0 +1,258 @@
+Using HTTP-installed candidate /tmp/xfer-candidate-20261210-2/bin space/xfer
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' version
+exit=0
+xfer 0.1.0-local.20261210.2 (9134e6d74fc300e86f765a7e95f601194e9e5005, 2026-12-10T12:55:35Z)
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' help
+exit=0
+xfer: local resource transfer
+
+Commands:
+  xfer init
+  xfer upload <path|image|@list> [prefix]
+  xfer download <image|@list> [directory]
+  xfer harbor <image|archive|@list>
+  xfer help
+  xfer version [--json]
+  xfer test [--profile <name>] [--json]
+  xfer doctor [--non-interactive] [--json]
+  xfer config show [--json]
+  xfer put <path> --key <key> [--overwrite] [--json]
+  xfer get <key> -o <path> [--overwrite] [--json]
+  xfer task list [--json]
+  xfer task show <id> [--json]
+  xfer task resume <id> --source <path> --key <key> [--overwrite]
+  xfer task resume <id> --source <key> -o <path> [--overwrite]
+
+Options: --profile <name>, --storage <name>, --non-interactive
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' test --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_CONFIG"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=130
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  
+INTERRUPTED: 初始化已取消
+
+$ go test -c -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/sftp-test ./apps/relay/internal/storage/sftp
+exit=0
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: server
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:49829
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-av8sub1a/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+已添加 SSH/SFTP profile server，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' test
+exit=0
+SSH/SFTP connected; host identity, key and directory checked. Read/write permissions are not tested.
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' test --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"AUTH_FAILED"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' test --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"AUTH_FAILED"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' test --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INTERNAL"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer test --json [SSH paused, interrupt=True]
+exit=130 seconds=0.156
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INTERRUPTED"}
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer test --json [SSH paused, interrupt=False]
+exit=1 seconds=15.032
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INTERNAL"}
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' test --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","checks":[{"name":"connection","status":"ok","detail":"SSH/SFTP connected; host identity, key and directory checked. Read/write permissions are not tested."}]}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' config show --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","config":{"version":1,"currentProfile":"server","profiles":{"default":{"storage":"local","maxWorkingBytes":10737418240},"old":{"storage":"local","maxWorkingBytes":1048576},"server":{"storage":"server","maxWorkingBytes":10737418240}},"storages":{"local":{"type":"local"},"old-kodo":{"type":"qiniu","bucket":"old-test","prefix":"old-prefix","downloadOrigin":"https://test.example.invalid","accessKeyRef":"[REDACTED]","secretKeyRef":"[REDACTED]"},"server":{"type":"sftp","address":"127.0.0.1:49829","user":"relay-test","root":"/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/relay","identityFile":"/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/identity.pem","knownHosts":"/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/known_hosts"}}}}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: server
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:49829
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-av8sub1a/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+已添加 SSH/SFTP profile server，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=1
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: bad-host
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:49829
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-av8sub1a/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/wrong_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+AUTH_FAILED: SSH 主机身份或密钥验证失败；请核对 known_hosts 和授权密钥
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=1
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: bad-key
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:49829
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-av8sub1a/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/wrong.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+AUTH_FAILED: SSH 主机身份或密钥验证失败；请核对 known_hosts 和授权密钥
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=1
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: server
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:49829
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-av8sub1a/ssh-service/relay-different
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/known_hosts
+CONFLICT: 配置名称已存在；请重试并使用新名称
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/hello.bin --key tests/hello --json
+exit=0
+{"schemaVersion":1,"taskId":"50f73bf479eb7580d67ddabc88b7541c","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: server
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:49829
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-av8sub1a/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+已添加 SSH/SFTP profile server，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' test --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","checks":[{"name":"connection","status":"ok","detail":"SSH/SFTP connected; host identity, key and directory checked. Read/write permissions are not tested."}]}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' upload hello.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"eea1c753fdfd41c28ce6538bd2084c85","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' download hello.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"5bec1983a56c6efee83b981bb0b9b99e","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' upload hello.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' download hello.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' download ../hello.txt --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+PASS filename upload/download in separate client working directories; server raw file usable, digests match, same-name upload/download refused
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' get tests/hello -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/received.bin --json
+exit=0
+{"schemaVersion":1,"taskId":"fafbc4879a4e16310f5bfff17f444a99","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+PASS separate sender/receiver homes: source=received=sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/other.bin --key tests/hello --json
+exit=1
+{"schemaVersion":1,"taskId":"ede6442c66651af6f4a2394707bedd8f","status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/hello.bin --key ../escape --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/hello.bin --key /absolute --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/hello.bin --key x/../../escape --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=2
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: root-link
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:49829
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-av8sub1a/ssh-service/root-link
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+INVALID_PATH: SFTP 路径必须位于配置目录内且不能是符号链接
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' get tests/hello -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/must-not-exist --json
+exit=2
+{"schemaVersion":1,"taskId":"75757c20faf9855ebd0df8bec0727042","status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' get tests/hello -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/must-not-exist --json
+exit=1
+{"schemaVersion":1,"taskId":"08ab9981424054ee037a2eea1d8057f1","status":"failed","bytes":0,"digest":"","errorCode":"CHECKSUM_MISMATCH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/hello.bin --key tests/escape --json
+exit=2
+{"schemaVersion":1,"taskId":"f3d5ec3d886ee21a4ab7aba785a501a1","status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/large.bin --key tests/cancel --json
+exit=130 seconds=0.361
+{"schemaVersion":1,"taskId":"aa897f3a9da1475afca4cfaa1bed7f7f","status":"failed","bytes":0,"digest":"","errorCode":"INTERRUPTED"}
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' task show aa897f3a9da1475afca4cfaa1bed7f7f --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","task":{"schemaVersion":1,"id":"aa897f3a9da1475afca4cfaa1bed7f7f","operation":"put","sourceHash":"859976716705203c13cb2a1a3b9bf74df8506d50019f35239e33f9a882fb042e","targetHash":"fad660c6c6b1aa072b6e3b6df25f0151c88690408cddf5110a4cfe07b59151eb","status":"interrupted","bytes":134217728,"digest":"sha256:254bcc3fc4f27172636df4bf32de9f107f620d559b20d760197e452b97453917","errorCode":"INTERRUPTED","updatedAt":"2026-12-10T13:12:16.045476Z"}}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/large.bin --key tests/cancel --json
+exit=0
+{"schemaVersion":1,"taskId":"9147a95b176240a1e45c7d9227fe38bb","status":"succeeded","bytes":134217728,"digest":"sha256:254bcc3fc4f27172636df4bf32de9f107f620d559b20d760197e452b97453917","errorCode":"","kind":"file"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/large.bin --key tests/timeout --json
+exit=1 seconds=30.042
+{"schemaVersion":1,"taskId":"a13af629f241c0ed96942adb90d88271","status":"failed","bytes":0,"digest":"","errorCode":"INTERNAL"}
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/large.bin --key tests/timeout --json
+exit=0
+{"schemaVersion":1,"taskId":"ea4bbaeed71d4a79df59507e74b0c89e","status":"succeeded","bytes":134217728,"digest":"sha256:254bcc3fc4f27172636df4bf32de9f107f620d559b20d760197e452b97453917","errorCode":"","kind":"file"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: agent
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:49829
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-av8sub1a/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: 
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-av8sub1a/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+已添加 SSH/SFTP profile agent，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/bin space/xfer' get tests/hello -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-av8sub1a/agent-received --json
+exit=0
+{"schemaVersion":1,"taskId":"df74309a08b2b13a59877f01ee1f02ec","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+PASS init failure preservation, conflicts, traversal, root/payload/parent symlinks, tampering, SIGINT, 30s timeout and same-key retries; SSH trace contains SFTP only
+SKIP new official qshell download; existing pinned cache checked if --qshell-cache supplied

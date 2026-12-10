@@ -1,0 +1,13 @@
+PASS zh-CN 1440px download click 1: [{'filename': 'xfer-darwin-amd64 (10).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px download click 2: [{'filename': 'xfer-darwin-arm64 (10).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px download click 3: [{'filename': 'xfer-linux-amd64 (10).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-locales.py", line 80, in <module>
+    receipt = browser('click', '--selector', f'.downloads a:nth-child({index + 1})')
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-locales.py", line 15, in browser
+    result = subprocess.run([ORCA, command, '--page', page, *args, '--json'],
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.12/3.12.8/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/Applications/Orca.app/Contents/Resources/bin/orca', 'click', '--page', '7701d729-fb35-41ee-bc38-d1d75c380cf2', '--selector', '.downloads a:nth-child(4)', '--json']' returned non-zero exit status 1.

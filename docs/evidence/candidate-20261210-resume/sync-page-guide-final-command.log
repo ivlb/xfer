@@ -1,0 +1,36 @@
+xfer-sync-linux-amd64.tar.gz: OK
+Loaded image: xfer-sync:1.3.2-local.20261210.1
+linux/amd64
+PASS page HTTP image archive download, SHA256 verification, docker load and architecture inspection
+PASS failed archive download stops the command before docker load or successful architecture inspection
+PASS page Compose/config/.env extracted; isolated Compose config valid
+ Volume xfer-guide-eb6ce1d00ebe_queue Creating 
+ Network xfer-guide-eb6ce1d00ebe_default Creating 
+ Volume xfer-guide-eb6ce1d00ebe_queue Creating 
+ Network xfer-guide-eb6ce1d00ebe_default Creating 
+ Volume xfer-guide-eb6ce1d00ebe_queue Created 
+ Volume xfer-guide-eb6ce1d00ebe_queue Created 
+ Network xfer-guide-eb6ce1d00ebe_default Created 
+ Network xfer-guide-eb6ce1d00ebe_default Created 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-run-1a109df2dece Creating 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-run-1a109df2dece Created 
+PASS pinned local candidate image container check; public pull not asserted
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Creating 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Created 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Starting 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Started 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Waiting 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Healthy 
+PASS isolated Compose startup and healthy state
+PASS /health/live HTTP200 via in-container healthcheck
+PASS /health/ready HTTP200 via in-container healthcheck
+PASS running image xfer-sync:1.3.2-local.20261210.1
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Stopping 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Stopped 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Removing 
+ Container xfer-guide-eb6ce1d00ebe-xfer-sync-1 Removed 
+ Network xfer-guide-eb6ce1d00ebe_default Removing 
+ Volume xfer-guide-eb6ce1d00ebe_queue Removing 
+ Volume xfer-guide-eb6ce1d00ebe_queue Removed 
+ Network xfer-guide-eb6ce1d00ebe_default Removed 
+PASS removed only disposable project xfer-guide-eb6ce1d00ebe

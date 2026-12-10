@@ -1,0 +1,9 @@
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/sync check
+./scripts/check.sh
+ok  	registry-sync/cmd/registry-sync	2.661s
+ok  	registry-sync/internal/config	3.294s
+ok  	registry-sync/internal/httpapi	(cached)
+?   	registry-sync/internal/model	[no test files]
+ok  	registry-sync/internal/notify	2.252s
+ok  	registry-sync/internal/service	21.186s
+all modules verified

@@ -1,0 +1,12 @@
+FROM scratch
+ARG REVISION
+LABEL org.opencontainers.image.title="xfer-sync" \
+      org.opencontainers.image.version="1.3.2-local.20261210.1" \
+      org.opencontainers.image.revision=$REVISION
+COPY ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY registry-sync /registry-sync
+COPY --chown=65532:65532 data /var/lib/registry-sync
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/registry-sync"]
+CMD ["serve"]

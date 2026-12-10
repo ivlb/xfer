@@ -1,0 +1,9 @@
+PASS zh-CN 1440px download click 1: [{'filename': 'xfer-darwin-amd64 (4).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px download click 2: [{'filename': 'xfer-darwin-arm64 (4).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px download click 3: [{'filename': 'xfer-linux-amd64 (4).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+PASS zh-CN 1440px download click 4: [{'filename': 'xfer-linux-arm64 (4).tar.gz', 'origin': 'http://127.0.0.1:4174'}]
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-locales.py", line 81, in <module>
+    assert evaluate(f'document.querySelector("button[commandfor={identifier}]").nextElementSibling.textContent').strip() == ('Copied' if language == 'en' else '已复制')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

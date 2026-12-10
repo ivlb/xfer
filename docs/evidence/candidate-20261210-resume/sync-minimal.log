@@ -1,0 +1,4 @@
+PASS only HUB_TOKEN starts; omitted metrics/admin are 404 even with webhook token; wrong/no webhook token are 401
+PASS real Zot 2.1.23 configured HTTP sink delivered and copied manifest sha256:9f2a851c03dc222c23e3df6969b6e32b1b332612749e954f226118343480dc93
+PASS Harbor 2.14 default HTTP fixture accepted (not a real Harbor deployment)
+PASS Harbor 2.14 cloudevents HTTP fixture accepted (not a real Harbor deployment)

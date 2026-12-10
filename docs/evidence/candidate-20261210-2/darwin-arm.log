@@ -1,0 +1,7 @@
+Darwin arm64 selector shim on native Intel Mac: run rendered HTTP installer; expected CPU refusal and unchanged native installation
+$ sh /tmp/xfer-candidate-20261210-2/install.sh
+exit=1
+/tmp/xfer-candidate-20261210-2/install.sh: line 105: /private/tmp/xfer-candidate-20261210-2/bin space/.xfer-install.a3NDCq: Bad CPU type in executable
+xfer install: Xfer binary could not run
+
+PASS selected Darwin arm64 HTTP archive, SHA256 verification, CPU execution refusal and existing binary preservation; Darwin arm64 native execution remains unverified

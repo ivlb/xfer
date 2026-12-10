@@ -1,0 +1,35 @@
+xfer-sync-linux-amd64.tar.gz: OK
+Loaded image: xfer-sync:1.3.2-local.20261210.1
+linux/amd64
+PASS page HTTP image archive download, SHA256 verification, docker load and architecture inspection
+PASS page Compose/config/.env extracted; isolated Compose config valid
+ Network xfer-guide-dc169bb70f20_default Creating 
+ Volume xfer-guide-dc169bb70f20_queue Creating 
+ Volume xfer-guide-dc169bb70f20_queue Creating 
+ Network xfer-guide-dc169bb70f20_default Creating 
+ Volume xfer-guide-dc169bb70f20_queue Created 
+ Volume xfer-guide-dc169bb70f20_queue Created 
+ Network xfer-guide-dc169bb70f20_default Created 
+ Network xfer-guide-dc169bb70f20_default Created 
+ Container xfer-guide-dc169bb70f20-xfer-sync-run-e08628ef02f0 Creating 
+ Container xfer-guide-dc169bb70f20-xfer-sync-run-e08628ef02f0 Created 
+PASS pinned local candidate image container check; public pull not asserted
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Creating 
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Created 
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Starting 
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Started 
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Waiting 
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Healthy 
+PASS isolated Compose startup and healthy state
+PASS /health/live HTTP200 via in-container healthcheck
+PASS /health/ready HTTP200 via in-container healthcheck
+PASS running image xfer-sync:1.3.2-local.20261210.1
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Stopping 
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Stopped 
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Removing 
+ Container xfer-guide-dc169bb70f20-xfer-sync-1 Removed 
+ Volume xfer-guide-dc169bb70f20_queue Removing 
+ Network xfer-guide-dc169bb70f20_default Removing 
+ Volume xfer-guide-dc169bb70f20_queue Removed 
+ Network xfer-guide-dc169bb70f20_default Removed 
+PASS removed only disposable project xfer-guide-dc169bb70f20

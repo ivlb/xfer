@@ -1,0 +1,40 @@
+go vet ./...
+go test -count=1 ./...
+?   	github.com/qiniu-kit/xfer/apps/relay	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/app	3.230s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/artifact	1.206s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/cli	18.998s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/config	1.228s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/domain	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/lock	2.310s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/state	1.832s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/kodo	4.228s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/local	2.834s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp	35.420s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/tools	3.492s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/workflows	[no test files]
+GO="go" sh apps/web/scripts/test-install.sh
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+PATH is missing /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space; add it to your shell startup configuration. No shell file was changed.
+Use now without restarting: "/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space/xfer" init
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+xfer 1.1.0 (unknown, unknown)
+already installed at /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+xfer 1.0.0 (unknown, unknown)
+xfer install: release checksum not found
+xfer install: checksum verification failed
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space/xfer (xfer dev (unknown, unknown))
+removed /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space/xfer; configuration and data kept
+xfer is not installed at /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/bin space/xfer
+xfer install: release binary does not match requested version: 9.9.9
+xfer install: unsupported operating system: freebsd
+xfer install: unsupported architecture: riscv64
+PATH saved in /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/path-home/.bashrc; open a new interactive shell to use xfer. This terminal is unchanged.
+PATH saved in /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/path-home/.bashrc; open a new interactive shell to use xfer. This terminal is unchanged.
+bash: no job control in this shell
+xfer 0.1.0-local.20261210.2 (unknown, unknown)
+Run: xfer init
+PATH is missing /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.s4CQF1GlVX/unknown-shell/.local/bin; add it to your shell startup configuration. No shell file was changed.
+PATH existing/missing, persistent new shell, idempotence and unknown shell checks passed
+Installer lifecycle checks passed
