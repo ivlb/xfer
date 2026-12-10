@@ -151,12 +151,12 @@ document.querySelector('#app').innerHTML = `
         <li><div class="step-label">反向代理主机 + Harbor 管理界面</div><h3>让 Hub 的 Webhook 找到 Sync</h3><p>在你的 HTTPS 代理上将事件路径转发到 Docker 主机的 <code>127.0.0.1:18080</code>（代理同机时）。代理异机时需单独配置受保护的可达上游。保留 TLS，不记录 Authorization，不把 loopback URL 填给远端 Hub。</p>
           <p>在 Harbor 的 <strong>Projects → public → Webhooks</strong> 添加策略：HTTP，Default 或 CloudEvents，勾选 <strong>Artifact pushed</strong>，保持证书校验开启。Endpoint 填下方地址并替换域名；Auth Header 填 <code>Bearer </code> 加 .env 中实际的 <code>HUB_TOKEN</code>。末段 <code>hub</code> 对应配置的 SOURCES.ID。</p>
           ${snippet('sync-webhook', 'Harbor Webhook Endpoint', 'https://sync.example.invalid/v1/events/harbor/hub', 'text')}
-          <figure class="webhook-diagram"><img src="/guides/harbor-webhook.svg" alt="Harbor 2.14 Webhook 配置示意图" width="760" height="360" loading="lazy"><figcaption>Harbor 2.14 配置示意图，非产品截图。</figcaption></figure>
+          <figure class="webhook-diagram"><img src="/guides/harbor-webhook.svg" alt="Harbor 2.14 Webhook 配置示意图" width="760" height="360" loading="lazy"><figcaption>Harbor 2.14 配置示意图，非产品截图。小屏可左右滑动查看完整图。</figcaption></figure>
           <p class="note">依据 Harbor 2.14 官方文档配置；Default 与 CloudEvents 均支持。认证令牌只用于事件路径，不复用管理密钥。</p>
           <details class="legacy"><summary>Zot 2.1.23 Hub 配置</summary><p>在 Sync 的 SOURCES 中将 PROVIDERS 改为 [{TYPE: zot, EVENT_SOURCE: "https://hub.example.invalid", EVENT_TYPE_PREFIX: zotregistry}]，保持 ID: hub 和 WEBHOOK_TOKEN_ENV: HUB_TOKEN。将下方片段合并到 Zot 配置文件，保留原有存储、端口与鉴权。</p>
             ${snippet('zot-config', 'Zot 配置文件片段', JSON.stringify({extensions:{events:{enable:true,source:'https://hub.example.invalid',typePrefix:'zotregistry',sinks:[{type:'http',address:'https://sync.example.invalid/v1/events/zot/hub',credentials:{token:'REPLACE_WITH_HUB_TOKEN'}}]}}}, null, 2), 'json')}
             <p class="note">将 REPLACE_WITH_HUB_TOKEN 替换为 .env 中同一个 HUB_TOKEN；Zot 不会在 JSON 内展开环境变量。只配置 credentials.token，避免重复 Authorization。Zot 发送 CloudEvents binary；Sync 接受 image.updated，忽略其他已鉴权事件。重启 Zot 后推送测试标签并检查投递日志。</p>
-            <figure class="webhook-diagram"><img src="/guides/zot-webhook.svg" alt="Zot 2.1.23 HTTP sink 配置示意图" width="760" height="360" loading="lazy"><figcaption>Zot 2.1.23 配置示意图，非产品截图。</figcaption></figure>
+            <figure class="webhook-diagram"><img src="/guides/zot-webhook.svg" alt="Zot 2.1.23 HTTP sink 配置示意图" width="760" height="360" loading="lazy"><figcaption>Zot 2.1.23 配置示意图，非产品截图。小屏可左右滑动查看完整图。</figcaption></figure>
           </details>
           <p class="inline-links"><a href="https://goharbor.io/docs/2.14.0/working-with-projects/project-configuration/configure-webhooks/">Harbor 2.14 官方文档 ↗</a><a href="https://zotregistry.dev/v2.1.23/articles/events/">Zot 2.1.23 官方文档 ↗</a></p>
         </li>
@@ -223,6 +223,8 @@ function updateThemeLabel() {
 }
 
 const localeText = {
+  "Harbor 2.14 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Harbor 2.14 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
+  "Zot 2.1.23 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Zot 2.1.23 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub and writes them to target registries according to policy. It uses an independent Docker image and configuration, without the Relay CLI or Kodo.",
   "本地候选固定 linux/amd64，默认只配置 HUB_TOKEN，管理与指标路由关闭。xfer-sync 公开固定标签尚未证实，本页提供本地镜像归档；旧 1.3.1 不支持此最简配置。": "The local candidate targets linux/amd64. Only HUB_TOKEN is configured by default, with administration and metrics disabled. A public fixed xfer-sync tag is unconfirmed; this page provides a local image archive. Version 1.3.1 does not support this minimal configuration.",
   "加载固定版本的本地 Sync 候选": "Load the pinned local Sync candidate",
