@@ -141,7 +141,10 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
 			webhook(w, r, sourceType)
 		})
 	}
-	registerBatchAPI(mux, cfg.HTTP, backend, logger)
+	// Scoped API clients remain usable when the administration principal is disabled.
+	if cfg.HTTP.AdminTokenEnv != "" || len(cfg.HTTP.APIClients) > 0 {
+		registerBatchAPI(mux, cfg.HTTP, backend, logger)
+	}
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, _ *http.Request) { reply(w, 200, "live") })
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
@@ -153,14 +156,16 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
 		reply(w, 200, "ready")
 	})
 	metrics := promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
-		if !authorized(r, metricsToken) {
-			reply(w, 401, "unauthorized")
-			return
-		}
-		w.Header().Set("Cache-Control", "no-store")
-		metrics.ServeHTTP(w, r)
-	})
+	if cfg.HTTP.MetricsTokenEnv != "" {
+		mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
+			if !authorized(r, metricsToken) {
+				reply(w, 401, "unauthorized")
+				return
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			metrics.ServeHTTP(w, r)
+		})
+	}
 	return mux
 }
 

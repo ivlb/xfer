@@ -32,7 +32,10 @@ type batchResponse struct {
 }
 
 func registerBatchAPI(mux *http.ServeMux, cfg config.HTTP, backend model.Backend, logger *slog.Logger) {
-	clients := []apiClient{{id: "admin", token: tokenFromEnv(cfg.AdminTokenEnv), read: true, retry: true}}
+	var clients []apiClient
+	if cfg.AdminTokenEnv != "" {
+		clients = append(clients, apiClient{id: "admin", token: tokenFromEnv(cfg.AdminTokenEnv), read: true, retry: true})
+	}
 	for _, client := range cfg.APIClients {
 		clients = append(clients, apiClient{
 			id: client.ID, token: tokenFromEnv(client.TokenEnv),

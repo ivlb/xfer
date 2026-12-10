@@ -2,7 +2,11 @@
 
 `CONFIG_VERSION: 1`。YAML 字段采用大写 SCREAMING_SNAKE_CASE，与 AISTD 配置命名一致。未知键、重复键、空 secret、非法 duration/URL/glob、重复 ID、无效引用及循环源目标必须启动失败。配置中只引用 secret 环境变量名，不进行任意文本插值。
 
-示例使用 `METRICS_TOKEN`、`ADMIN_TOKEN`、`HUB_TOKEN`，三个值必须不同；同一 source 的 provider 可以共享有效 token。`*_TOKEN_ENV` 字段填写对应的环境变量名；名称可以自定义，旧名称仍兼容。改名时同步修改 `.env` 和 YAML 引用，不需要更换 Token 的值，也不会改变同步策略版本。
+示例启用 `METRICS_TOKEN`、`ADMIN_TOKEN`、`HUB_TOKEN` 时，三个值必须不同；同一 source 的 provider 可以共享有效 token。`*_TOKEN_ENV` 字段填写对应的环境变量名；名称可以自定义，旧名称仍兼容。改名时同步修改 `.env` 和 YAML 引用，不需要更换 Token 的值，也不会改变同步策略版本。
+
+本地候选 `xfer-sync:1.3.2-local.20261210.1` 新增可选 HTTP 功能：省略 `METRICS_TOKEN_ENV` 时 `/metrics` 不注册，返回 404；省略 `ADMIN_TOKEN_ENV` 且没有 `API_CLIENTS` 时批次 API 不注册，返回 404。配置独立 API 客户端时保留其有限权限路由，未配置的 admin 身份不会获得权限。显式引用但环境变量缺失、为空或 token 不合法仍拒绝启动；所有已启用功能的密钥继续必须互异，不复用 Webhook 密钥。旧发布镜像 `1.3.1` 仍需要原来的两项 HTTP 密钥，不能套用新候选最简示例。
+
+Registry 的 `USERNAME_ENV` / `PASSWORD_ENV` 仅在对应私有源或目标需要登录时设置；省略要求既有授权访问策略支持匿名访问。不要为减少配置而开放仓库匿名写入。Webhook 的 `WEBHOOK_TOKEN_ENV` 始终必填。
 
 ```yaml
 CONFIG_VERSION: 1

@@ -184,11 +184,15 @@ func (c *Config) validate() error {
 		tokenDigests[digest] = owner
 		return nil
 	}
-	if err := checkToken("HTTP.METRICS_TOKEN_ENV", c.HTTP.MetricsTokenEnv, "metrics"); err != nil {
-		return err
+	if c.HTTP.MetricsTokenEnv != "" {
+		if err := checkToken("HTTP.METRICS_TOKEN_ENV", c.HTTP.MetricsTokenEnv, "metrics"); err != nil {
+			return err
+		}
 	}
-	if err := checkToken("HTTP.ADMIN_TOKEN_ENV", c.HTTP.AdminTokenEnv, "admin"); err != nil {
-		return err
+	if c.HTTP.AdminTokenEnv != "" {
+		if err := checkToken("HTTP.ADMIN_TOKEN_ENV", c.HTTP.AdminTokenEnv, "admin"); err != nil {
+			return err
+		}
 	}
 	sources, targets := map[string]string{}, map[string]string{}
 	if len(c.Sources) == 0 {

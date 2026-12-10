@@ -1,5 +1,7 @@
 # Xfer Sync 公开部署指南
 
+本页完整配置对应已发布的 `registry-sync:1.3.1`，该版本要求显式管理和指标密钥。本地 `xfer-sync:1.3.2-local.20261210.1` 候选增加仅 HUB_TOKEN 启动模式，公开新标签尚未证实；请使用[本地首用页](http://127.0.0.1:4174/#sync)的候选归档和匹配示例，勿将最简配置套用到旧镜像。当前公网 Registry 返回 Basic 鉴权挑战，没有匿名 Bearer token 端点；这不能证明标签缺失。
+
 Xfer Sync（镜像名仍为 `registry-sync`）接收 Hub 的 Zot Events 或 Harbor Webhook，按策略复制到第三方 OCI Registry，并把批次结果写入 SQLite outbox 后发送通知。它是单实例服务：Hub 是事件和镜像来源，目标 Registry 只由 Xfer Sync 写入。
 
 ## 架构

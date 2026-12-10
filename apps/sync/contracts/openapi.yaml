@@ -8,6 +8,10 @@ info:
     The administrator token has both permissions. API responses use Cache-Control: no-store
     and a server-generated X-Request-ID for log correlation. Serve public traffic over HTTPS.
     Unknown, duplicate or empty query parameters are rejected. Clients must ignore unknown response fields.
+    In the local 1.3.2 candidate, omitted HTTP.ADMIN_TOKEN_ENV disables the administrator
+    identity. Batch routes are absent (plain-text HTTP 404) unless an administrator or
+    scoped API_CLIENTS are explicitly configured. Scoped client permissions remain unchanged.
+    Omitted HTTP.METRICS_TOKEN_ENV makes /metrics absent (plain-text HTTP 404).
 paths:
   /v1/events/zot/{sourceID}:
     post:
@@ -102,6 +106,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /v1/batches/{id}:
     get:
@@ -176,6 +181,7 @@ paths:
       responses:
         '200': {description: Prometheus exposition., content: {text/plain: {schema: {type: string}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   parameters:
     BatchID: {name: id, in: path, required: true, schema: {type: integer, format: int64, minimum: 1}}
@@ -189,7 +195,7 @@ components:
     BadRequest: {description: Invalid request., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
     Unauthorized: {description: Missing or invalid credentials., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
     Forbidden: {description: Authenticated API client lacks the required permission., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
-    NotFound: {description: Unconfigured source or missing batch., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+    NotFound: {description: Unconfigured source or missing batch; disabled optional routes return plain-text HTTP 404., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}, text/plain: {schema: {type: string}}}}
     Unavailable: {description: Backend unavailable or service not ready., content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
   schemas:
     Status:
