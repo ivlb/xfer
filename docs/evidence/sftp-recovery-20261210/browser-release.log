@@ -1,0 +1,5 @@
+PASS zh 1440px: pinned .3 label, four .3 download clicks, actual one-line clipboard, no document overflow; screenshot=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sftp-recovery-20261210/install-zh-1440.png
+PASS en 1440px: pinned .3 label, four .3 download clicks, actual one-line clipboard, no document overflow; screenshot=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sftp-recovery-20261210/install-en-1440.png
+PASS zh 390px: pinned .3 label, four .3 download clicks, actual one-line clipboard, no document overflow; screenshot=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sftp-recovery-20261210/install-zh-390.png
+PASS en 390px: pinned .3 label, four .3 download clicks, actual one-line clipboard, no document overflow; screenshot=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sftp-recovery-20261210/install-en-390.png
+PASS browser console: no errors

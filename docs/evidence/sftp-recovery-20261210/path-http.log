@@ -1,0 +1,92 @@
+$ ['sh', '-ec', 'curl -fsSL http://127.0.0.1:4174/install.sh | sh\ncommand -v xfer && xfer version']
+exit=0
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/existing-path/.local/bin/xfer (xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z))
+Run: xfer init
+/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/existing-path/.local/bin/xfer
+xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z)
+
+$ ['/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/existing-path/.local/bin/xfer', 'version', '--json']
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","version":"0.1.0-local.20261210.3","commit":"8f3928ebeb334705c25c5d3e29490df3d9900de0","buildTime":"2026-12-10T15:17:53Z","os":"darwin","arch":"amd64"}
+
+PASS exact single-line HTTP install: existing-path; parent PATH behavior and persistent shell files verified
+$ ['sh', '-ec', 'curl -fsSL http://127.0.0.1:4174/install.sh | sh\nif command -v xfer; then exit 33; fi\nprintf "parent PATH unchanged\\n"']
+exit=0
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-login/.local/bin/xfer (xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z))
+PATH saved in /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-login/.bashrc
+PATH saved in /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-login/.bash_profile
+Open a new interactive shell to use xfer. This terminal is unchanged.
+Use now without restarting: "/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-login/.local/bin/xfer" init
+parent PATH unchanged
+
+$ ['/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-login/.local/bin/xfer', 'version', '--json']
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","version":"0.1.0-local.20261210.3","commit":"8f3928ebeb334705c25c5d3e29490df3d9900de0","buildTime":"2026-12-10T15:17:53Z","os":"darwin","arch":"amd64"}
+
+$ ['/bin/bash', '-lic', 'command -v xfer && xfer version']
+exit=0
+/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-login/.local/bin/xfer
+xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z)
+bash: no job control in this shell
+
+$ ['/bin/bash', '--noprofile', '--rcfile', '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-login/.bashrc', '-ic', 'xfer version']
+exit=0
+xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z)
+bash: no job control in this shell
+
+PASS exact single-line HTTP install: bash-login; parent PATH behavior and persistent shell files verified
+$ ['sh', '-ec', 'curl -fsSL http://127.0.0.1:4174/install.sh | sh\nif command -v xfer; then exit 33; fi\nprintf "parent PATH unchanged\\n"']
+exit=0
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-existing-profile/.local/bin/xfer (xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z))
+PATH saved in /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-existing-profile/.bashrc
+PATH saved in /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-existing-profile/.profile
+Open a new interactive shell to use xfer. This terminal is unchanged.
+Use now without restarting: "/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-existing-profile/.local/bin/xfer" init
+parent PATH unchanged
+
+$ ['/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-existing-profile/.local/bin/xfer', 'version', '--json']
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","version":"0.1.0-local.20261210.3","commit":"8f3928ebeb334705c25c5d3e29490df3d9900de0","buildTime":"2026-12-10T15:17:53Z","os":"darwin","arch":"amd64"}
+
+$ ['/bin/bash', '-lic', 'command -v xfer && xfer version']
+exit=0
+/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-existing-profile/.local/bin/xfer
+xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z)
+bash: no job control in this shell
+
+$ ['/bin/bash', '--noprofile', '--rcfile', '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/bash-existing-profile/.bashrc', '-ic', 'xfer version']
+exit=0
+xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z)
+bash: no job control in this shell
+
+PASS exact single-line HTTP install: bash-existing-profile; parent PATH behavior and persistent shell files verified
+$ ['sh', '-ec', 'curl -fsSL http://127.0.0.1:4174/install.sh | sh\nif command -v xfer; then exit 33; fi\nprintf "parent PATH unchanged\\n"']
+exit=0
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/zsh/.local/bin/xfer (xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z))
+PATH saved in /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/zsh/.zshrc
+Open a new interactive shell to use xfer. This terminal is unchanged.
+Use now without restarting: "/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/zsh/.local/bin/xfer" init
+parent PATH unchanged
+
+$ ['/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/zsh/.local/bin/xfer', 'version', '--json']
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","version":"0.1.0-local.20261210.3","commit":"8f3928ebeb334705c25c5d3e29490df3d9900de0","buildTime":"2026-12-10T15:17:53Z","os":"darwin","arch":"amd64"}
+
+$ ['/bin/zsh', '-lic', 'command -v xfer && xfer version']
+exit=0
+/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/zsh/.local/bin/xfer
+xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z)
+
+PASS exact single-line HTTP install: zsh; parent PATH behavior and persistent shell files verified
+$ ['sh', '-ec', 'curl -fsSL http://127.0.0.1:4174/install.sh | sh\nif command -v xfer; then exit 33; fi\nprintf "parent PATH unchanged\\n"']
+exit=0
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/unknown-shell/.local/bin/xfer (xfer 0.1.0-local.20261210.3 (8f3928ebeb334705c25c5d3e29490df3d9900de0, 2026-12-10T15:17:53Z))
+PATH is missing /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/unknown-shell/.local/bin; add it to your shell startup configuration. No shell file was changed.
+Use now without restarting: "/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/unknown-shell/.local/bin/xfer" init
+parent PATH unchanged
+
+$ ['/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-http-path-wsjagyl_/unknown-shell/.local/bin/xfer', 'version', '--json']
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","version":"0.1.0-local.20261210.3","commit":"8f3928ebeb334705c25c5d3e29490df3d9900de0","buildTime":"2026-12-10T15:17:53Z","os":"darwin","arch":"amd64"}
+
+PASS exact single-line HTTP install: unknown-shell; parent PATH behavior and persistent shell files verified

@@ -1,0 +1,388 @@
+diff --git a/apps/relay/internal/storage/sftp/sftp.go b/apps/relay/internal/storage/sftp/sftp.go
+index 2c8c9d7..614dedd 100644
+--- a/apps/relay/internal/storage/sftp/sftp.go
++++ b/apps/relay/internal/storage/sftp/sftp.go
+@@ -17,6 +17,7 @@ import (
+ 	"time"
+ 
+ 	files "github.com/pkg/sftp"
++	"github.com/qiniu-kit/xfer/apps/relay/internal/artifact"
+ 	"github.com/qiniu-kit/xfer/apps/relay/internal/config"
+ 	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
+ 	"golang.org/x/crypto/ssh"
+@@ -235,6 +236,19 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
+ 	}
+ 	if old, err := s.Stat(ctx, key); err == nil {
+ 		if old.Manifest.Digest == m.Digest && old.Manifest.Kind == m.Kind {
++			// A retained manifest does not prove its payload is still safe to publish.
++			r, _, err := s.Get(ctx, key)
++			if err != nil {
++				return domain.ObjectInfo{}, err
++			}
++			digest, size, readErr := artifact.Digest(r)
++			closeErr := r.Close()
++			if readErr != nil || closeErr != nil {
++				return domain.ObjectInfo{}, domain.E(domain.Internal, "cannot verify retained SFTP payload")
++			}
++			if digest != m.Digest || size != m.Size || size != old.Manifest.Size {
++				return domain.ObjectInfo{}, domain.E(domain.ChecksumMismatch, "retained SFTP payload does not match manifest")
++			}
+ 			return old, s.publishFile(key, m)
+ 		}
+ 		return domain.ObjectInfo{}, domain.E(domain.Conflict, "SFTP key 已存在；请使用新 key")
+diff --git a/apps/relay/internal/storage/sftp/sftp_test.go b/apps/relay/internal/storage/sftp/sftp_test.go
+index a1bc8ed..3a28d19 100644
+--- a/apps/relay/internal/storage/sftp/sftp_test.go
++++ b/apps/relay/internal/storage/sftp/sftp_test.go
+@@ -486,3 +486,174 @@ func TestIdleTimeoutRenewsDuringActiveTransfer(t *testing.T) {
+ 		t.Fatalf("active stream timed out: %d %v", n, err)
+ 	}
+ }
++
++func TestSFTPRetryValidatesRetainedPayload(t *testing.T) {
++	for _, kind := range []string{"intact", "same-size-tamper", "truncated", "appended", "symlink", "directory", "missing", "manifest-size"} {
++		t.Run(kind, func(t *testing.T) {
++			f := newFixture(t, t.TempDir())
++			t.Setenv("SSH_AUTH_SOCK", "")
++			s, err := Open(context.Background(), f.Config)
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer s.Close()
++			data := []byte("original verified bytes\n")
++			m := manifest("retry.txt", data)
++			put := func() error {
++				_, err := s.Put(context.Background(), m.StorageKey, bytes.NewReader(data), m, domain.PutOptions{})
++				return err
++			}
++			if err := put(); err != nil {
++				t.Fatal(err)
++			}
++			raw := filepath.Join(f.Config.Root, m.StorageKey)
++			payload := filepath.Join(s.object(m.StorageKey), "payload")
++			manifestPath := filepath.Join(s.object(m.StorageKey), "manifest.json")
++			originalManifest, err := os.ReadFile(manifestPath)
++			if err != nil {
++				t.Fatal(err)
++			}
++			if err := os.Remove(raw); err != nil {
++				t.Fatal(err)
++			}
++			outside := filepath.Join(filepath.Dir(f.Config.Root), "outside.txt")
++			if err := os.WriteFile(outside, data, 0600); err != nil {
++				t.Fatal(err)
++			}
++			var changeErr error
++			want := domain.ChecksumMismatch
++			switch kind {
++			case "intact":
++				want = ""
++			case "same-size-tamper":
++				changeErr = os.WriteFile(payload, bytes.Repeat([]byte("x"), len(data)), 0600)
++			case "truncated":
++				changeErr = os.WriteFile(payload, data[:len(data)-1], 0600)
++			case "appended":
++				changeErr = os.WriteFile(payload, append(bytes.Clone(data), 'x'), 0600)
++			case "symlink", "directory", "missing":
++				if err := os.Remove(payload); err != nil {
++					t.Fatal(err)
++				}
++				want = domain.InvalidPath
++				if kind == "symlink" {
++					changeErr = os.Symlink(outside, payload)
++				} else if kind == "directory" {
++					changeErr = os.Mkdir(payload, 0700)
++				} else {
++					want = domain.NotFound
++				}
++			case "manifest-size":
++				bad := m
++				bad.Size++
++				encoded, _ := json.Marshal(bad)
++				changeErr = os.WriteFile(manifestPath, encoded, 0600)
++			}
++			if changeErr != nil {
++				t.Fatal(changeErr)
++			}
++			retainedManifest, err := os.ReadFile(manifestPath)
++			if err != nil {
++				t.Fatal(err)
++			}
++			if err := put(); domain.Code(err) != want {
++				t.Fatalf("retry: got %v, want %s", err, want)
++			}
++			if kind != "intact" {
++				if _, err := os.Lstat(raw); !os.IsNotExist(err) {
++					t.Fatalf("invalid payload published: %v", err)
++				}
++				got, err := os.ReadFile(manifestPath)
++				if err != nil || !bytes.Equal(got, retainedManifest) {
++					t.Fatalf("retained manifest changed: %v", err)
++				}
++				if kind != "missing" {
++					if err := os.Remove(payload); err != nil {
++						t.Fatal("retained payload removed", err)
++					}
++				}
++				if err := os.WriteFile(payload, data, 0600); err != nil {
++					t.Fatal(err)
++				}
++				if err := os.WriteFile(manifestPath, originalManifest, 0600); err != nil {
++					t.Fatal(err)
++				}
++				if err := put(); err != nil {
++					t.Fatal("repaired legacy recovery", err)
++				}
++			}
++			got, err := os.ReadFile(raw)
++			if err != nil || !bytes.Equal(got, data) {
++				t.Fatalf("recovery content: %q %v", got, err)
++			}
++			got, err = os.ReadFile(outside)
++			if err != nil || !bytes.Equal(got, data) {
++				t.Fatal("outside file changed", err)
++			}
++		})
++	}
++}
++
++func TestSFTPPublishConflictRetainsRecoverableObject(t *testing.T) {
++	f := newFixture(t, t.TempDir())
++	t.Setenv("SSH_AUTH_SOCK", "")
++	s, err := Open(context.Background(), f.Config)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer s.Close()
++	data := []byte("complete staged bytes\n")
++	m := manifest("conflict.txt", data)
++	raw := filepath.Join(f.Config.Root, m.StorageKey)
++	r := &firstRead{Reader: bytes.NewReader(data), action: func() {
++		if err := os.WriteFile(raw, []byte("foreign file\n"), 0600); err != nil {
++			t.Fatal(err)
++		}
++	}}
++	if _, err := s.Put(context.Background(), m.StorageKey, r, m, domain.PutOptions{}); domain.Code(err) != domain.Conflict {
++		t.Fatal("expected publication conflict", err)
++	}
++	got, err := os.ReadFile(raw)
++	if err != nil || string(got) != "foreign file\n" {
++		t.Fatal("foreign file changed", err)
++	}
++	legacy, _, err := s.Get(context.Background(), m.StorageKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	got, err = io.ReadAll(legacy)
++	legacy.Close()
++	if err != nil || !bytes.Equal(got, data) {
++		t.Fatal("legacy object lost", err)
++	}
++	if err := os.Remove(raw); err != nil {
++		t.Fatal(err)
++	}
++	start := make(chan struct{})
++	results := make(chan error, 2)
++	for range 2 {
++		go func() {
++			<-start
++			_, err := s.Put(context.Background(), m.StorageKey, bytes.NewReader(data), m, domain.PutOptions{})
++			results <- err
++		}()
++	}
++	close(start)
++	success, conflicts := 0, 0
++	for range 2 {
++		if err := <-results; err == nil {
++			success++
++		} else if domain.Code(err) == domain.Conflict {
++			conflicts++
++		} else {
++			t.Fatal(err)
++		}
++	}
++	if success != 1 || conflicts != 1 {
++		t.Fatalf("recovery success=%d conflicts=%d", success, conflicts)
++	}
++	got, err = os.ReadFile(raw)
++	if err != nil || !bytes.Equal(got, data) {
++		t.Fatal("recovered raw bytes", err)
++	}
++}
+diff --git a/apps/relay/scripts/test-first-use.py b/apps/relay/scripts/test-first-use.py
+index b8014fa..4dc499e 100644
+--- a/apps/relay/scripts/test-first-use.py
++++ b/apps/relay/scripts/test-first-use.py
+@@ -25,7 +25,7 @@ import threading
+ import time
+ 
+ REPO = Path(__file__).resolve().parents[3]
+-VERSION = '0.1.0-local.20261210.2'
++VERSION = '0.1.0-local.20261210.3'
+ 
+ 
+ def run(args, env=None, cwd=None, code=0, timeout=90):
+@@ -268,6 +268,66 @@ def main():
+                 assert json.loads(run([str(binary), 'download', 'hello.txt', '--json'], receiver_env, cwd=receiver_dir, code=1).stdout)['errorCode'] == 'CONFLICT'
+                 assert json.loads(run([str(binary), 'download', '../hello.txt', '--json'], receiver_env, cwd=receiver_dir, code=2).stdout)['errorCode'] == 'INVALID_PATH'
+                 print('PASS filename upload/download in separate client working directories; server raw file usable, digests match, same-name upload/download refused', flush=True)
++                recovery_data = b'original verified recovery bytes\n'
++                for kind in ['intact', 'same-size-tamper', 'truncated', 'appended', 'symlink', 'directory', 'missing', 'manifest-size']:
++                    key = f'recovery-{kind}.txt'
++                    (sender_dir / key).write_bytes(recovery_data)
++                    upload = [str(binary), 'upload', key, '--json']
++                    run(upload, env, cwd=sender_dir)
++                    command = [str(binary), 'put', str(sender_dir / key), '--key', key, '--json']
++                    raw = Path(cfg['root']) / key
++                    object_dir = Path(cfg['root']) / 'objects' / base64.urlsafe_b64encode(key.encode()).decode().rstrip('=')
++                    retained = object_dir / 'payload'
++                    manifest_file = object_dir / 'manifest.json'
++                    original_manifest = manifest_file.read_bytes()
++                    raw.unlink()
++                    assert json.loads(run(upload, env, cwd=sender_dir, code=1).stdout)['errorCode'] == 'CONFLICT'
++                    outside_recovery = fixture_root / 'outside-recovery'
++                    outside_recovery.write_bytes(recovery_data)
++                    code, error = 1, 'CHECKSUM_MISMATCH'
++                    if kind == 'intact':
++                        code, error = 0, None
++                    elif kind == 'same-size-tamper':
++                        retained.write_bytes(b'x' * len(recovery_data))
++                    elif kind == 'truncated':
++                        retained.write_bytes(recovery_data[:-1])
++                    elif kind == 'appended':
++                        retained.write_bytes(recovery_data + b'x')
++                    elif kind in ['symlink', 'directory', 'missing']:
++                        retained.unlink()
++                        if kind == 'symlink':
++                            retained.symlink_to(outside_recovery)
++                            code, error = 2, 'INVALID_PATH'
++                        elif kind == 'directory':
++                            retained.mkdir()
++                            code, error = 2, 'INVALID_PATH'
++                        else:
++                            error = 'NOT_FOUND'
++                    elif kind == 'manifest-size':
++                        changed = json.loads(original_manifest)
++                        changed['size'] += 1
++                        manifest_file.write_text(json.dumps(changed))
++                    retained_manifest = manifest_file.read_bytes()
++                    retried = json.loads(run(command, env, cwd=sender_dir, code=code).stdout)
++                    if error:
++                        assert retried['errorCode'] == error and retried['status'] != 'succeeded', retried
++                        assert not raw.exists() and not raw.is_symlink(), 'invalid payload published'
++                        assert manifest_file.read_bytes() == retained_manifest, 'retained manifest changed'
++                        if kind == 'directory':
++                            retained.rmdir()
++                        elif kind != 'missing':
++                            retained.unlink()
++                        retained.write_bytes(recovery_data)
++                        manifest_file.write_bytes(original_manifest)
++                        retried = json.loads(run(command, env, cwd=sender_dir).stdout)
++                    assert retried['status'] == 'succeeded'
++                    assert retried['digest'] == 'sha256:' + hashlib.sha256(recovery_data).hexdigest()
++                    assert raw.is_file() and not raw.is_symlink() and raw.read_bytes() == recovery_data
++                    assert outside_recovery.read_bytes() == recovery_data and not raw.samefile(outside_recovery)
++                    restored = json.loads(run([str(binary), 'download', key, '--json'], receiver_env, cwd=receiver_dir).stdout)
++                    assert restored['digest'] == retried['digest']
++                    assert (receiver_dir / key).read_bytes() == recovery_data
++                    print(f'PASS installed CLI recovery: {kind}; rejected payload not published, retained object repairable, raw/download SHA256 verified', flush=True)
+                 received = root / 'received.bin'
+                 downloaded = json.loads(run([str(binary), 'get', 'tests/hello', '-o', str(received), '--json'], receiver_env).stdout)
+                 assert downloaded['digest'] == expected and received.read_bytes() == payload.read_bytes()
+diff --git a/apps/web/Makefile b/apps/web/Makefile
+index 32004ca..e88f35c 100644
+--- a/apps/web/Makefile
++++ b/apps/web/Makefile
+@@ -16,7 +16,7 @@ dev:
+ 	npm run dev
+ 
+ build:
+-	VITE_XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-/releases}" VITE_XFER_VERSION="$${XFER_VERSION:-0.1.0-local.20261210.2}" npm run build -- --emptyOutDir false
++	VITE_XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-/releases}" VITE_XFER_VERSION="$${XFER_VERSION:-0.1.0-local.20261210.3}" npm run build -- --emptyOutDir false
+ 	XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}" sh scripts/render-install.sh
+ 	@if [ -d ../../dist/releases/latest ]; then cp -R ../../dist/releases dist/; fi
+ 
+diff --git a/apps/web/public/install.sh b/apps/web/public/install.sh
+index 007c6d3..856edc1 100644
+--- a/apps/web/public/install.sh
++++ b/apps/web/public/install.sh
+@@ -2,7 +2,7 @@
+ set -eu
+ 
+ DEFAULT_RELEASE_BASE_URL="http://localhost:4173/releases"
+-DEFAULT_VERSION="0.1.0-local.20261210.2"
++DEFAULT_VERSION="0.1.0-local.20261210.3"
+ RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-$DEFAULT_RELEASE_BASE_URL}"
+ VERSION="${XFER_VERSION:-$DEFAULT_VERSION}"
+ INSTALL_DIR="${XFER_INSTALL_DIR:-$HOME/.local/bin}"
+diff --git a/apps/web/scripts/render-install.sh b/apps/web/scripts/render-install.sh
+index a419528..7dd3603 100644
+--- a/apps/web/scripts/render-install.sh
++++ b/apps/web/scripts/render-install.sh
+@@ -3,7 +3,7 @@ set -eu
+ 
+ base="${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}"
+ escaped_base=$(printf '%s' "${base%/}" | sed 's/[\\&|]/\\&/g')
+-version="${XFER_VERSION:-0.1.0-local.20261210.2}"
++version="${XFER_VERSION:-0.1.0-local.20261210.3}"
+ case "$version" in ''|[!0-9]*|*[!a-zA-Z0-9._-]*) printf 'Invalid fixed release version\n' >&2; exit 2 ;; esac
+ sed -e "s|DEFAULT_RELEASE_BASE_URL=\"[^\"]*\"|DEFAULT_RELEASE_BASE_URL=\"$escaped_base\"|" -e "s|DEFAULT_VERSION=\"[^\"]*\"|DEFAULT_VERSION=\"$version\"|" public/install.sh > dist/install.sh
+ chmod +x dist/install.sh
+diff --git a/apps/web/scripts/test-install.sh b/apps/web/scripts/test-install.sh
+index 41cc074..e47abe2 100644
+--- a/apps/web/scripts/test-install.sh
++++ b/apps/web/scripts/test-install.sh
+@@ -36,7 +36,7 @@ expect_failure() {
+ 
+ pack 1.0.0 1.0.0
+ pack latest 1.1.0
+-pack 0.1.0-local.20261210.2 0.1.0-local.20261210.2
++pack 0.1.0-local.20261210.3 0.1.0-local.20261210.3
+ XFER_VERSION=1.0.0 sh "$installer"
+ XFER_VERSION=latest sh "$installer" | grep '^updated '
+ "$destination" version | grep '^xfer 1\.1\.0 '
+@@ -96,15 +96,15 @@ grep -Fqx 'export PATH="$HOME/.local/bin:$PATH" # xfer installer' "$path_home/.b
+ env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" sh "$installer" > /dev/null
+ test "$(wc -l < "$path_home/.bashrc" | tr -d ' ')" = 2
+ test "$(wc -l < "$path_home/.bash_profile" | tr -d ' ')" = 2
+-env HOME="$path_home" bash --noprofile --rcfile "$path_home/.bashrc" -ic 'command -v xfer; xfer version' | grep 'xfer 0.1.0-local.20261210.2 '
+-env HOME="$path_home" bash -lic 'command -v xfer; xfer version' | grep 'xfer 0.1.0-local.20261210.2 '
++env HOME="$path_home" bash --noprofile --rcfile "$path_home/.bashrc" -ic 'command -v xfer; xfer version' | grep 'xfer 0.1.0-local.20261210.3 '
++env HOME="$path_home" bash -lic 'command -v xfer; xfer version' | grep 'xfer 0.1.0-local.20261210.3 '
+ legacy_home="$tmp/legacy-login"
+ mkdir -p "$legacy_home"
+ printf '# existing login profile\n' > "$legacy_home/.profile"
+ env HOME="$legacy_home" SHELL=/bin/bash XFER_INSTALL_DIR="$legacy_home/.local/bin" sh "$installer" > "$tmp/legacy-login.log"
+ test ! -e "$legacy_home/.bash_profile"
+ grep -qx '# existing login profile' "$legacy_home/.profile"
+-env HOME="$legacy_home" bash -lic 'xfer version' | grep 'xfer 0.1.0-local.20261210.2 '
++env HOME="$legacy_home" bash -lic 'xfer version' | grep 'xfer 0.1.0-local.20261210.3 '
+ cp "$path_home/.bashrc" "$tmp/known-profile"
+ env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" PATH="$path_home/.local/bin:$PATH" sh "$installer" > "$tmp/path-existing"
+ grep 'Run: xfer init' "$tmp/path-existing"
+diff --git a/apps/web/scripts/test-path-http.py b/apps/web/scripts/test-path-http.py
+index 5b10d6d..263cf72 100644
+--- a/apps/web/scripts/test-path-http.py
++++ b/apps/web/scripts/test-path-http.py
+@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix='xfer-http-path-') as directory:
+         tail = '\ncommand -v xfer && xfer version' if kind == 'existing-path' else '\nif command -v xfer; then exit 33; fi\nprintf "parent PATH unchanged\\n"'
+         run(['sh', '-ec', command + tail], env)
+         version = json.loads(run([str(bindir / 'xfer'), 'version', '--json'], env))
+-        assert version['version'] == '0.1.0-local.20261210.2'
++        assert version['version'] == '0.1.0-local.20261210.3'
+         if kind in ['bash-login', 'bash-existing-profile']:
+             run(['/bin/bash', '-lic', 'command -v xfer && xfer version'], env)
+             run(['/bin/bash', '--noprofile', '--rcfile', str(home / '.bashrc'), '-ic', 'xfer version'], env)
+diff --git a/apps/web/src/main.js b/apps/web/src/main.js
+index 0c2dd39..ce63c21 100644
+--- a/apps/web/src/main.js
++++ b/apps/web/src/main.js
+@@ -5,7 +5,7 @@ const syncVersion = '1.3.2-local.20261210.1'
+ const syncImage = `xfer-sync:${syncVersion}`
+ const syncArchive = `xfer-sync-linux-amd64.tar.gz`
+ const syncArchiveURL = new URL(`/releases/xfer-sync/${syncVersion}/${syncArchive}`, location.origin).href
+-const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.2'
++const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.3'
+ const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
+ const installerURL = new URL('/install.sh', location.origin).href
+ const install = `curl -fsSL ${installerURL} | sh`

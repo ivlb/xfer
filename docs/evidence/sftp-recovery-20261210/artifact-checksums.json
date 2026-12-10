@@ -1,0 +1,98 @@
+{
+  "dist/releases/0.1.0-local.20261210.3/xfer-darwin-amd64.tar.gz": {
+    "sha256": "7e51e56fa8551e7b2947a801384db1f2a1fcf8409341bbd36d80d25dde4588a8",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "darwin",
+    "arch": "amd64"
+  },
+  "dist/releases/0.1.0-local.20261210.3/xfer-darwin-arm64.tar.gz": {
+    "sha256": "4f8ec4fbf59a3cd748ce59c405180f54dd6dca85cef9c74fce31dc8ed2e94ce7",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "darwin",
+    "arch": "arm64"
+  },
+  "dist/releases/0.1.0-local.20261210.3/xfer-linux-amd64.tar.gz": {
+    "sha256": "4ed6d1b51944d1313d42032a6c90e6943b85acb74b408f1015f49876bdaabb09",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "linux",
+    "arch": "amd64"
+  },
+  "dist/releases/0.1.0-local.20261210.3/xfer-linux-arm64.tar.gz": {
+    "sha256": "26a9a1a72fc873f08d1801cc870abe5891424cfe88efa474c0d420741d2d8594",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "linux",
+    "arch": "arm64"
+  },
+  "apps/web/dist/releases/0.1.0-local.20261210.3/xfer-darwin-amd64.tar.gz": {
+    "sha256": "7e51e56fa8551e7b2947a801384db1f2a1fcf8409341bbd36d80d25dde4588a8",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "darwin",
+    "arch": "amd64"
+  },
+  "apps/web/dist/releases/0.1.0-local.20261210.3/xfer-darwin-arm64.tar.gz": {
+    "sha256": "4f8ec4fbf59a3cd748ce59c405180f54dd6dca85cef9c74fce31dc8ed2e94ce7",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "darwin",
+    "arch": "arm64"
+  },
+  "apps/web/dist/releases/0.1.0-local.20261210.3/xfer-linux-amd64.tar.gz": {
+    "sha256": "4ed6d1b51944d1313d42032a6c90e6943b85acb74b408f1015f49876bdaabb09",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "linux",
+    "arch": "amd64"
+  },
+  "apps/web/dist/releases/0.1.0-local.20261210.3/xfer-linux-arm64.tar.gz": {
+    "sha256": "26a9a1a72fc873f08d1801cc870abe5891424cfe88efa474c0d420741d2d8594",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "linux",
+    "arch": "arm64"
+  },
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.3/xfer-darwin-amd64.tar.gz": {
+    "sha256": "7e51e56fa8551e7b2947a801384db1f2a1fcf8409341bbd36d80d25dde4588a8",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "darwin",
+    "arch": "amd64"
+  },
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.3/xfer-darwin-arm64.tar.gz": {
+    "sha256": "4f8ec4fbf59a3cd748ce59c405180f54dd6dca85cef9c74fce31dc8ed2e94ce7",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "darwin",
+    "arch": "arm64"
+  },
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.3/xfer-linux-amd64.tar.gz": {
+    "sha256": "4ed6d1b51944d1313d42032a6c90e6943b85acb74b408f1015f49876bdaabb09",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "linux",
+    "arch": "amd64"
+  },
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.3/xfer-linux-arm64.tar.gz": {
+    "sha256": "26a9a1a72fc873f08d1801cc870abe5891424cfe88efa474c0d420741d2d8594",
+    "version": "0.1.0-local.20261210.3",
+    "commit": "8f3928ebeb334705c25c5d3e29490df3d9900de0",
+    "buildTime": "2026-12-10T15:17:53Z",
+    "os": "linux",
+    "arch": "arm64"
+  }
+}

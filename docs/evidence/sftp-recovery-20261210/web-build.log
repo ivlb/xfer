@@ -1,0 +1,16 @@
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/web build
+VITE_XFER_RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-/releases}" VITE_XFER_VERSION="${XFER_VERSION:-0.1.0-local.20261210.3}" npm run build -- --emptyOutDir false
+
+> @xfer/web@0.1.0 build
+> vite build --emptyOutDir false
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 4 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  0.76 kB │ gzip:  0.54 kB
+dist/assets/index-DPE6mOBL.css   9.96 kB │ gzip:  2.83 kB
+dist/assets/index-RW2GXW6n.js   52.04 kB │ gzip: 18.14 kB
+✓ built in 211ms
+XFER_RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}" sh scripts/render-install.sh

@@ -1,0 +1,19 @@
+=== RUN   TestReviewRetryValidatesLegacyPayload
+=== RUN   TestReviewRetryValidatesLegacyPayload/regular-tamper
+    sftp_test.go:516: Put error=<nil>; raw Lstat=<nil>; raw mode=-rw-------; raw bytes="wrong server bytes\n"; read error=<nil>; hardlinked outside=false
+    sftp_test.go:517: retry reported success without validating retained payload
+    sftp_test.go:518: retry published invalid legacy payload to raw server filename
+=== RUN   TestReviewRetryValidatesLegacyPayload/symlink
+    sftp_test.go:516: Put error=<nil>; raw Lstat=<nil>; raw mode=-rw-------; raw bytes="outside the configured root\n"; read error=<nil>; hardlinked outside=true
+    sftp_test.go:517: retry reported success without validating retained payload
+    sftp_test.go:518: retry published invalid legacy payload to raw server filename
+--- FAIL: TestReviewRetryValidatesLegacyPayload (0.04s)
+    --- FAIL: TestReviewRetryValidatesLegacyPayload/regular-tamper (0.02s)
+    --- FAIL: TestReviewRetryValidatesLegacyPayload/symlink (0.02s)
+=== RUN   TestReviewPublishConflictRetainsLegacyObject
+--- PASS: TestReviewPublishConflictRetainsLegacyObject (0.02s)
+=== RUN   TestReviewRetryIntactLegacyObject
+--- PASS: TestReviewRetryIntactLegacyObject (0.01s)
+FAIL
+FAIL	github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp	0.834s
+FAIL

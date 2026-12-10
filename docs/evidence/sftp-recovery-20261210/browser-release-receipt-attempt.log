@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sftp-recovery-20261210/browser-release.py", line 54, in <module>
+    assert any(item['url'] == url for item in result['effects']['downloads']), result
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sftp-recovery-20261210/browser-release.py", line 54, in <genexpr>
+    assert any(item['url'] == url for item in result['effects']['downloads']), result
+               ~~~~^^^^^^^
+KeyError: 'url'

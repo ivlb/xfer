@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/sftp-recovery-20261210/browser-release.py", line 40, in <module>
+    assert state['language'] == ('zh-CN' if language == 'zh' else 'en'), state
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'language': 'en', 'width': 1440, 'client': 1440, 'install': 'curl -fsSL http://127.0.0.1:4174/install.sh | sh', 'links': ['http://127.0.0.1:4174/releases/0.1.0-local.20261210.3/xfer-darwin-amd64.tar.gz', 'http://127.0.0.1:4174/releases/0.1.0-local.20261210.3/xfer-darwin-arm64.tar.gz', 'http://127.0.0.1:4174/releases/0.1.0-local.20261210.3/xfer-linux-amd64.tar.gz', 'http://127.0.0.1:4174/releases/0.1.0-local.20261210.3/xfer-linux-arm64.tar.gz'], 'version': 'Installs into ~/.local/bin. If it is already on PATH, run xfer directly. Otherwise the installer saves the default Bash/Zsh configuration for new terminals. Use the printed full path in this terminal; configure other shells as instructed.'}

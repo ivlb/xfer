@@ -46,9 +46,11 @@ XFER_RELEASE_BASE_URL=https://xfer.vlb.cn/releases XFER_VERSION=<already-publish
 
 发布目录需要提供以下制品：`<version>/xfer-<os>-<arch>.tar.gz` 和同名 `.sha256`。归档内必须包含可执行文件 `xfer`。
 
-当前单行入口按站点 origin 生成 `curl -fsSL <origin>/install.sh | sh`，版本由发布时 `XFER_VERSION` 固定进渲染安装器，默认候选为 `0.1.0-local.20261210.2`。不能把未打包的版本写进安装器；四平台 HTTP 下载与 SHA256 验证后才可提供候选。缺 PATH 时仅处理默认 Bash/Zsh 的普通启动文件；当前进程不可能更新父终端环境。未知 Shell、ZDOTDIR、自定义安装目录和链接配置文件仅提示手动操作。
+当前单行入口按站点 origin 生成 `curl -fsSL <origin>/install.sh | sh`，版本由发布时 `XFER_VERSION` 固定进渲染安装器，默认候选为 `0.1.0-local.20261210.3`。不能把未打包的版本写进安装器；四平台 HTTP 下载与 SHA256 验证后才可提供候选。缺 PATH 时仅处理默认 Bash/Zsh 的普通启动文件；当前进程不可能更新父终端环境。未知 Shell、ZDOTDIR、自定义安装目录和链接配置文件仅提示手动操作。
 
 SSH 默认 profile 下 `upload <file>` / `download <filename>` 使用原生传输和摘要校验；旧 put/get 仍支持指定 key、目标路径及旧对象。文件名上传同时在服务器配置目录原子发布原始文件，通过 SFTP hardlink 保持与私有 payload 一份内容。硬链接扩展不可用时不降级成可能覆盖目标的 Rename；返回失败并保留完整对象可供旧 get 恢复。目录与带路径 key 仍按旧布局处理，禁止将私有 objects 元数据作为可清理缓存。
+
+`.3` 修复旧对象恢复发布：重试 `put --key` 复用 `Get` 的路径与普通文件校验，读取 payload 并核对当前输入及旧 manifest 的大小和 SHA256，再执行原有不覆盖 hardlink。异常保留数据供管理员处理，不报告成功；完整对象仍可恢复，并发恢复只允许一次原子发布。`.2` 固定包仅保留历史证据，不应退回它执行恢复发布；详见[修复与复验报告](sftp-recovery-fix-20261210.md)。
 
 ## 怎么验收
 

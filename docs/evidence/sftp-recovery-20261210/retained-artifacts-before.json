@@ -1,0 +1,20 @@
+{
+  "dist/releases/0.1.0-local.20261210.2/xfer-darwin-amd64.tar.gz": "c2b0bfae249a52e8d1c92d11a10baca575660f3b9fe7467f11270d9b9ced8a9d",
+  "dist/releases/0.1.0-local.20261210.2/xfer-linux-amd64.tar.gz": "ab5503178d7689aadd6750a700bbaea674a58ef21b1b44d3dc26b7171f20ee10",
+  "dist/releases/0.1.0-local.20261210.2/xfer-darwin-amd64.tar.gz.sha256": "066ff67e7abb82bc721aa3da5d329c2e2ecbb49ccf9e9848df7d024e6049aab5",
+  "dist/releases/0.1.0-local.20261210.2/xfer-darwin-arm64.tar.gz.sha256": "66e73df8ba1b38bf99e5d4f601a255128ef60e73c9d6092c69b362385ecad3d1",
+  "dist/releases/0.1.0-local.20261210.2/xfer-linux-arm64.tar.gz.sha256": "399d37cf48bef23823c428e29571192309952cebce3fb6ae27ad421bb743c9b8",
+  "dist/releases/0.1.0-local.20261210.2/xfer-linux-arm64.tar.gz": "edbb408838513b03ba37960ad6d9977f87b50b5f86d2f0494a82b1e5d02ed414",
+  "dist/releases/0.1.0-local.20261210.2/xfer-linux-amd64.tar.gz.sha256": "3a155893cd9586f15ae6c6b1fd927bc9dd92af5b7d11d09069e7291b7f4b9ce0",
+  "dist/releases/0.1.0-local.20261210.2/xfer-darwin-arm64.tar.gz": "a87f6911a5f10e438aed57f2430346f2609ccca413cbaf548c280ac26d6c6b1e",
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2/xfer-darwin-amd64.tar.gz": "c2b0bfae249a52e8d1c92d11a10baca575660f3b9fe7467f11270d9b9ced8a9d",
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2/xfer-linux-amd64.tar.gz": "ab5503178d7689aadd6750a700bbaea674a58ef21b1b44d3dc26b7171f20ee10",
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2/xfer-darwin-amd64.tar.gz.sha256": "066ff67e7abb82bc721aa3da5d329c2e2ecbb49ccf9e9848df7d024e6049aab5",
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2/xfer-darwin-arm64.tar.gz.sha256": "66e73df8ba1b38bf99e5d4f601a255128ef60e73c9d6092c69b362385ecad3d1",
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2/xfer-linux-arm64.tar.gz.sha256": "399d37cf48bef23823c428e29571192309952cebce3fb6ae27ad421bb743c9b8",
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2/xfer-linux-arm64.tar.gz": "edbb408838513b03ba37960ad6d9977f87b50b5f86d2f0494a82b1e5d02ed414",
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2/xfer-linux-amd64.tar.gz.sha256": "3a155893cd9586f15ae6c6b1fd927bc9dd92af5b7d11d09069e7291b7f4b9ce0",
+  "/tmp/xfer-bilingual-preview-20261208/releases/0.1.0-local.20261210.2/xfer-darwin-arm64.tar.gz": "a87f6911a5f10e438aed57f2430346f2609ccca413cbaf548c280ac26d6c6b1e",
+  "dist/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz.sha256": "5b67ad87af26b7aa962ecae7f92c5fb9c441e8a6e34bb19d91f807813c7d9fbf",
+  "dist/releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz": "b1561965666a4a4f9074f19828eaa26b4698aae98a221cc2132064dbf34c4453"
+}

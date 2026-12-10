@@ -1,0 +1,67 @@
+[
+  {
+    "log": "before-overlay.log",
+    "exit": 1,
+    "meaning": "pre-fix independent regression reproduced"
+  },
+  {
+    "log": "relay-race.log",
+    "exit": 0,
+    "meaning": "complete SFTP and CLI race"
+  },
+  {
+    "log": "recovery-race-repeat.log",
+    "exit": 0,
+    "meaning": "ten repeated integrity and recovery race regressions"
+  },
+  {
+    "log": "check.log",
+    "exit": 0,
+    "meaning": "root module check and installer lifecycle"
+  },
+  {
+    "log": "package.log",
+    "exit": 0,
+    "meaning": "new .3 four-platform packages"
+  },
+  {
+    "log": "web-build.log",
+    "exit": 0,
+    "meaning": "local web rebuild"
+  },
+  {
+    "log": "release-http.log",
+    "exit": 0,
+    "meaning": "four downloads and native Darwin amd64 install"
+  },
+  {
+    "log": "relay-installed-alias-attempt.log",
+    "exit": 1,
+    "meaning": "test incorrectly used upload recovery; same-name protection correctly refused"
+  },
+  {
+    "log": "relay-installed.log",
+    "exit": 0,
+    "meaning": "final real installed CLI and isolated SSH/SFTP"
+  },
+  {
+    "log": "path-http.log",
+    "exit": 0,
+    "meaning": "five actual single-line install PATH cases"
+  },
+  {
+    "log": "browser-release-navigation-attempt.log",
+    "exit": 1,
+    "meaning": "test same-page navigation and first-note selector assumptions"
+  },
+  {
+    "log": "browser-release-receipt-attempt.log",
+    "exit": 1,
+    "meaning": "test expected nonexistent url field in download receipt"
+  },
+  {
+    "log": "browser-release.log",
+    "exit": 0,
+    "meaning": "final bilingual desktop and mobile download/clipboard checks"
+  }
+]
