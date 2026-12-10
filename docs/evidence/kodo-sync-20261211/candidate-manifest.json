@@ -1,0 +1,38 @@
+[
+  {
+    "archive": "xfer-darwin-amd64.tar.gz",
+    "sha256": "352c8dd41709d1142bb94af52dc0bd73f2ae7d85dbf3b2b69f2eabdf72c8a948",
+    "version": "0.1.0-local.20261211.1",
+    "commit": "f73cbf23e727cf1e13d7664b40b5b1753b418238",
+    "buildTime": "2026-12-10T23:43:46Z",
+    "os": "darwin",
+    "arch": "amd64"
+  },
+  {
+    "archive": "xfer-darwin-arm64.tar.gz",
+    "sha256": "4bf14f5ef1c8caf9fd0ddfc69fd03be3524b19e720eaf0d41ca9f1f2e7793e6b",
+    "version": "0.1.0-local.20261211.1",
+    "commit": "f73cbf23e727cf1e13d7664b40b5b1753b418238",
+    "buildTime": "2026-12-10T23:43:46Z",
+    "os": "darwin",
+    "arch": "arm64"
+  },
+  {
+    "archive": "xfer-linux-amd64.tar.gz",
+    "sha256": "36a5111a92351ca92491d4e38a8b201982993589470a5b0b59064ba24a2e510a",
+    "version": "0.1.0-local.20261211.1",
+    "commit": "f73cbf23e727cf1e13d7664b40b5b1753b418238",
+    "buildTime": "2026-12-10T23:43:46Z",
+    "os": "linux",
+    "arch": "amd64"
+  },
+  {
+    "archive": "xfer-linux-arm64.tar.gz",
+    "sha256": "bc7945150ca2635720c60ee0b26b382d7ae70d5091cd2bc7ee8fcde8cd3c7390",
+    "version": "0.1.0-local.20261211.1",
+    "commit": "f73cbf23e727cf1e13d7664b40b5b1753b418238",
+    "buildTime": "2026-12-10T23:43:46Z",
+    "os": "linux",
+    "arch": "arm64"
+  }
+]

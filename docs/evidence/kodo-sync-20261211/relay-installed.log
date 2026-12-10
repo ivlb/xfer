@@ -1,0 +1,400 @@
+Using HTTP-installed candidate /tmp/xfer-kodo-sync-local-20261211/bin space/xfer
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' version
+exit=0
+xfer 0.1.0-local.20261211.1 (f73cbf23e727cf1e13d7664b40b5b1753b418238, 2026-12-10T23:43:46Z)
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' help
+exit=0
+xfer: local resource transfer
+
+Commands:
+  xfer init
+  xfer upload <path|image|@list> [prefix]
+  xfer download <image|@list> [directory]
+  xfer harbor <image|archive|@list>
+  xfer help
+  xfer version [--json]
+  xfer test [--profile <name>] [--json]
+  xfer doctor [--non-interactive] [--json]
+  xfer config show [--json]
+  xfer put <path> --key <key> [--overwrite] [--json]
+  xfer get <key> -o <path> [--overwrite] [--json]
+  xfer task list [--json]
+  xfer task show <id> [--json]
+  xfer task resume <id> --source <path> --key <key> [--overwrite]
+  xfer task resume <id> --source <key> -o <path> [--overwrite]
+
+Options: --profile <name>, --storage <name>, --non-interactive
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' test --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_CONFIG"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=130
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  
+INTERRUPTED: 初始化已取消
+
+$ go test -c -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sftp-test ./apps/relay/internal/storage/sftp
+exit=0
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: server
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:63487
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-cvrmfemf/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+已添加 SSH/SFTP profile server，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' test
+exit=0
+SSH/SFTP connected; host identity, key and directory checked. Read/write permissions are not tested.
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' test --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"AUTH_FAILED"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' test --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"AUTH_FAILED"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' test --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INTERNAL"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer test --json [SSH paused, interrupt=True]
+exit=130 seconds=0.156
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INTERRUPTED"}
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer test --json [SSH paused, interrupt=False]
+exit=1 seconds=15.023
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INTERNAL"}
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' test --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","checks":[{"name":"connection","status":"ok","detail":"SSH/SFTP connected; host identity, key and directory checked. Read/write permissions are not tested."}]}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' config show --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","config":{"version":1,"currentProfile":"server","profiles":{"default":{"storage":"local","maxWorkingBytes":10737418240},"old":{"storage":"local","maxWorkingBytes":1048576},"server":{"storage":"server","maxWorkingBytes":10737418240}},"storages":{"local":{"type":"local"},"old-kodo":{"type":"qiniu","bucket":"old-test","prefix":"old-prefix","downloadOrigin":"https://test.example.invalid","accessKeyRef":"[REDACTED]","secretKeyRef":"[REDACTED]"},"server":{"type":"sftp","address":"127.0.0.1:63487","user":"relay-test","root":"/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/relay","identityFile":"/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/identity.pem","knownHosts":"/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/known_hosts"}}}}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: server
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:63487
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-cvrmfemf/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+已添加 SSH/SFTP profile server，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=1
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: bad-host
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:63487
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-cvrmfemf/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/wrong_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+AUTH_FAILED: SSH 主机身份或密钥验证失败；请核对 known_hosts 和授权密钥
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=1
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: bad-key
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:63487
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-cvrmfemf/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/wrong.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+AUTH_FAILED: SSH 主机身份或密钥验证失败；请核对 known_hosts 和授权密钥
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=1
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: server
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:63487
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-cvrmfemf/ssh-service/relay-different
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/known_hosts
+CONFLICT: 配置名称已存在；请重试并使用新名称
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/hello.bin --key tests/hello --json
+exit=0
+{"schemaVersion":1,"taskId":"8179b4e86a46f0c432b639f814af32c4","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: server
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:63487
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-cvrmfemf/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+已添加 SSH/SFTP profile server，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' test --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","checks":[{"name":"connection","status":"ok","detail":"SSH/SFTP connected; host identity, key and directory checked. Read/write permissions are not tested."}]}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload hello.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"38ad4d85d9ad7a2f5bee58b73cdf1ba2","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download hello.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"d9515cd08fd5b933021e34634e01d496","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload hello.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download hello.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download ../hello.txt --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+PASS filename upload/download in separate client working directories; server raw file usable, digests match, same-name upload/download refused
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-intact.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"d20dfec61cf73586293a53306653886d","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-intact.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-intact.txt --key recovery-intact.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"11c239ec7ec35b047000d75500354016","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download recovery-intact.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"d751c528ad229126114e9a423397890c","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+PASS installed CLI recovery: intact; rejected payload not published, retained object repairable, raw/download SHA256 verified
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-same-size-tamper.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"83981a936d10504d200f3fb2724a2509","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-same-size-tamper.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-same-size-tamper.txt --key recovery-same-size-tamper.txt --json
+exit=1
+{"schemaVersion":1,"taskId":"6fe3323a115bb2d4de9ee5e8b0b528cf","status":"failed","bytes":0,"digest":"","errorCode":"CHECKSUM_MISMATCH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-same-size-tamper.txt --key recovery-same-size-tamper.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"3b7fd84463942d4ff14fe9d4a24236cb","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download recovery-same-size-tamper.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"7e02f4f3d77e6087cf4dbf7bc2d39df4","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+PASS installed CLI recovery: same-size-tamper; rejected payload not published, retained object repairable, raw/download SHA256 verified
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-truncated.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"3cf27f26c5c74b2c66ad38a686522ce9","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-truncated.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-truncated.txt --key recovery-truncated.txt --json
+exit=1
+{"schemaVersion":1,"taskId":"e1650dc054d11ba302739045b973117d","status":"failed","bytes":0,"digest":"","errorCode":"CHECKSUM_MISMATCH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-truncated.txt --key recovery-truncated.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"e22821bf90bd804640c9aa1055bf7140","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download recovery-truncated.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"0656815fd3a377a94be1df722b742d06","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+PASS installed CLI recovery: truncated; rejected payload not published, retained object repairable, raw/download SHA256 verified
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-appended.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"28c0363f2331882fb7732a84b1c138f1","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-appended.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-appended.txt --key recovery-appended.txt --json
+exit=1
+{"schemaVersion":1,"taskId":"c708140144914d3d522f3c39fb94225a","status":"failed","bytes":0,"digest":"","errorCode":"CHECKSUM_MISMATCH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-appended.txt --key recovery-appended.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"b5b72afd4bd61fe04dd57aa5e976c71f","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download recovery-appended.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"9bea9a4283681fe6cbaeda978a9d7c12","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+PASS installed CLI recovery: appended; rejected payload not published, retained object repairable, raw/download SHA256 verified
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-symlink.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"2bc3bde272edeffafef45f8d3cb2a372","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-symlink.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-symlink.txt --key recovery-symlink.txt --json
+exit=2
+{"schemaVersion":1,"taskId":"7ae32a8eeb3a3371fcdd83c58bf602d9","status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-symlink.txt --key recovery-symlink.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"1911796da7746ddab57842be1dc9daf9","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download recovery-symlink.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"ea6886f7a8eb1037e74626f2bd6d3464","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+PASS installed CLI recovery: symlink; rejected payload not published, retained object repairable, raw/download SHA256 verified
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-directory.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"588eecf75b30ec9d4c88fd8b624e91a9","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-directory.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-directory.txt --key recovery-directory.txt --json
+exit=2
+{"schemaVersion":1,"taskId":"0697c61c294ab332133ccb21e0a30738","status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-directory.txt --key recovery-directory.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"4d21e41a686b01061725fa253b3d78b8","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download recovery-directory.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"c33eae76cfb65f0a92330f028f5a20a0","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+PASS installed CLI recovery: directory; rejected payload not published, retained object repairable, raw/download SHA256 verified
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-missing.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"e97e071f614b1e8bb709557fbf100ce4","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-missing.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-missing.txt --key recovery-missing.txt --json
+exit=1
+{"schemaVersion":1,"taskId":"f0391db477ad46923d585790d34b3205","status":"failed","bytes":0,"digest":"","errorCode":"NOT_FOUND"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-missing.txt --key recovery-missing.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"32f1e950202338c653dec0d04c5f26f6","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download recovery-missing.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"225cb9140e64543512f17e37889f707d","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+PASS installed CLI recovery: missing; rejected payload not published, retained object repairable, raw/download SHA256 verified
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-manifest-size.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"3e73ae00152e47cd93447f6657a8036b","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' upload recovery-manifest-size.txt --json
+exit=1
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-manifest-size.txt --key recovery-manifest-size.txt --json
+exit=1
+{"schemaVersion":1,"taskId":"a7540418e3e5003ad2b47b8d0bbdca73","status":"failed","bytes":0,"digest":"","errorCode":"CHECKSUM_MISMATCH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/sender-working-directory/recovery-manifest-size.txt --key recovery-manifest-size.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"48c4b580f7f3262e59e0c7b2d11eb7f6","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' download recovery-manifest-size.txt --json
+exit=0
+{"schemaVersion":1,"taskId":"045dedc53638898b62e33696cf971a1b","status":"succeeded","bytes":33,"digest":"sha256:a9f1554c4a644a6bdfc55fce3d5abb151cf947772073e59bc48cfd768de333fe","errorCode":"","kind":"file"}
+PASS installed CLI recovery: manifest-size; rejected payload not published, retained object repairable, raw/download SHA256 verified
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' get tests/hello -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/received.bin --json
+exit=0
+{"schemaVersion":1,"taskId":"ab29f54f86c54ba99592af866a920775","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+PASS separate sender/receiver homes: source=received=sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/other.bin --key tests/hello --json
+exit=1
+{"schemaVersion":1,"taskId":"b5791ee155e841368a60d7f7ef5111ca","status":"failed","bytes":0,"digest":"","errorCode":"CONFLICT"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/hello.bin --key ../escape --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/hello.bin --key /absolute --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/hello.bin --key x/../../escape --json
+exit=2
+{"schemaVersion":1,"status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=2
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: root-link
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:63487
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-cvrmfemf/ssh-service/root-link
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: /private/var/folders/16/7vrstbz95431pzgb79
+v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/identity.pem
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+INVALID_PATH: SFTP 路径必须位于配置目录内且不能是符号链接
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' get tests/hello -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/must-not-exist --json
+exit=2
+{"schemaVersion":1,"taskId":"9fc775715b31c05e1b6b1c2e29ebad1e","status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' get tests/hello -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/must-not-exist --json
+exit=1
+{"schemaVersion":1,"taskId":"4e72a2bdcfe4af0d82808cf8afba0c69","status":"failed","bytes":0,"digest":"","errorCode":"CHECKSUM_MISMATCH"}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/hello.bin --key tests/escape --json
+exit=2
+{"schemaVersion":1,"taskId":"ffb2ceac9f83c0bce027bbdd6583cc37","status":"failed","bytes":0,"digest":"","errorCode":"INVALID_PATH"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/large.bin --key tests/cancel --json
+exit=130 seconds=0.032
+{"schemaVersion":1,"taskId":"ae7936ef85c471bf4e1c0ff8a63afa59","status":"failed","bytes":0,"digest":"","errorCode":"INTERRUPTED"}
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' task show ae7936ef85c471bf4e1c0ff8a63afa59 --json
+exit=0
+{"schemaVersion":1,"status":"succeeded","bytes":0,"digest":"","errorCode":"","task":{"schemaVersion":1,"id":"ae7936ef85c471bf4e1c0ff8a63afa59","operation":"put","sourceHash":"cc5c9f63fcc075b6026822177df05912cd743fb47e2f64a15b088d319b62a965","targetHash":"fad660c6c6b1aa072b6e3b6df25f0151c88690408cddf5110a4cfe07b59151eb","status":"interrupted","bytes":134217728,"digest":"sha256:254bcc3fc4f27172636df4bf32de9f107f620d559b20d760197e452b97453917","errorCode":"INTERRUPTED","updatedAt":"2026-12-10T23:45:43.369362Z"}}
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/large.bin --key tests/cancel --json
+exit=0
+{"schemaVersion":1,"taskId":"1dc3e8848c28fd28afd738c2c31004c3","status":"succeeded","bytes":134217728,"digest":"sha256:254bcc3fc4f27172636df4bf32de9f107f620d559b20d760197e452b97453917","errorCode":"","kind":"file"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/large.bin --key tests/timeout --json
+exit=1 seconds=30.042
+{"schemaVersion":1,"taskId":"15cae0515ba16425dfd0ca2cae23fb7d","status":"failed","bytes":0,"digest":"","errorCode":"INTERNAL"}
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' put /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/large.bin --key tests/timeout --json
+exit=0
+{"schemaVersion":1,"taskId":"9c8d201e5da241feb6f15742523163b0","status":"succeeded","bytes":134217728,"digest":"sha256:254bcc3fc4f27172636df4bf32de9f107f620d559b20d760197e452b97453917","errorCode":"","kind":"file"}
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  [2K  七牛 Kodo  > 自有服务器 SSH/SFTP    取消  
+新配置名称 [ssh]: agent
+服务器地址（含端口，如 relay.example.com:22）: 127.0.0.1:63487
+SSH 用户: relay-test
+已存在的远端专用绝对目录（不接受符号链接）: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/
+xfer-first-use-cvrmfemf/ssh-service/relay
+私钥绝对路径（回车使用 ssh-agent 或 ~/.ssh 默认密钥）: 
+known_hosts 绝对路径 [~/.ssh/known_hosts]: /private/var/folders/16/7vrstbz95431pzgb7
+9v1wxrm0000gn/T/xfer-first-use-cvrmfemf/ssh-service/known_hosts
+验证 SSH 主机身份和 SFTP 目录（Ctrl+C 取消）
+已添加 SSH/SFTP profile agent，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。
+
+$ '/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer' get tests/hello -o /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/agent-received --json
+exit=0
+{"schemaVersion":1,"taskId":"9444c75dcf2264972ae3d99de09fc401","status":"succeeded","bytes":212992,"digest":"sha256:5bbec268fe4813bc8ca712ca05f9c7953544cc26e9dfd20d873a29c89f334df1","errorCode":"","kind":"file"}
+PASS init failure preservation, conflicts, traversal, root/payload/parent symlinks, tampering, SIGINT, 30s timeout and same-key retries; SSH trace contains SFTP only
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/bin space/xfer init [PTY]
+exit=0
+选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）
+[2K> 七牛 Kodo    自有服务器 SSH/SFTP    取消  
+七牛 Access Key (AK): 
+七牛 Secret Key (SK): 
+存储空间 (Bucket): xfer-first-use
+对象前缀 [xfer]: xfer
+Harbor 地址（可选，如 harbor.example.com:443，回车跳过）: 
+准备官方 qshell v2.22.1（SHA256 校验，最长 10 分钟，Ctrl+C 取消）
+qshell 已就绪：/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/qiniu-cached/tools/qshell-2.22.1-darwin-amd64/qshell
+已保存七牛配置：/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/qiniu-cached/workflow.json
+
+$ /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-first-use-cvrmfemf/qiniu-cached/tools/qshell-2.22.1-darwin-amd64/qshell version
+exit=0
+v2.22.1
+PASS official qshell cache, pinned full SHA256, real init without network; real Qiniu account not tested
+SKIP new official qshell download; existing pinned cache checked if --qshell-cache supplied

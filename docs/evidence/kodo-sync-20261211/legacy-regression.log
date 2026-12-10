@@ -1,0 +1,71 @@
+$ xfer download nginx:alpine ./one
+exit=0
+
+下载完成:
+  image:  docker/nginx:alpine
+  dir:    /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one
+  file:   /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one/scope/images/docker/nginx/alpine.tar.zst
+  ref:    /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one/scope/images/docker/nginx/alpine.tar.zst.ref
+  sha:    /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one/scope/images/docker/nginx/alpine.tar.zst.sha256
+[2026-12-11 07:49:21] 镜像: nginx:alpine
+[2026-12-11 07:49:21] 镜像目标: docker/nginx:alpine
+[2026-12-11 07:49:21] 登录七牛账号: xfer-isolated
+[2026-12-11 07:49:21] 从七牛下载
+[2026-12-11 07:49:21] bucket: isolated
+[2026-12-11 07:49:21] prefix: scope/images/docker/nginx/alpine.tar.zst
+[2026-12-11 07:49:21] dest:   /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one
+[2026-12-11 07:49:21] 日志:   /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one/qdownload2.log
+[2026-12-11 07:49:21] 校验 sha256: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one/scope/images/docker/nginx/alpine.tar.zst.sha256
+[2026-12-11 07:49:21] 校验 zstd 文件: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one/scope/images/docker/nginx/alpine.tar.zst
+
+$ xfer download @images.txt ./list
+exit=0
+
+下载完成:
+  image:  docker/nginx:alpine
+  dir:    /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list
+  file:   /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list/scope/images/docker/nginx/alpine.tar.zst
+  ref:    /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list/scope/images/docker/nginx/alpine.tar.zst.ref
+  sha:    /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list/scope/images/docker/nginx/alpine.tar.zst.sha256
+[2026-12-11 07:49:22] 镜像: nginx:alpine
+[2026-12-11 07:49:22] 镜像目标: docker/nginx:alpine
+[2026-12-11 07:49:22] 登录七牛账号: xfer-isolated
+[2026-12-11 07:49:22] 从七牛下载
+[2026-12-11 07:49:22] bucket: isolated
+[2026-12-11 07:49:22] prefix: scope/images/docker/nginx/alpine.tar.zst
+[2026-12-11 07:49:22] dest:   /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list
+[2026-12-11 07:49:22] 日志:   /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list/qdownload2.log
+[2026-12-11 07:49:23] 校验 sha256: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list/scope/images/docker/nginx/alpine.tar.zst.sha256
+[2026-12-11 07:49:23] 校验 zstd 文件: /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list/scope/images/docker/nginx/alpine.tar.zst
+
+$ xfer upload @images.txt
+exit=0
+[2026-12-11 07:49:23] 登录七牛账号: xfer-isolated
+[2026-12-11 07:49:23] 源镜像: docker.io/library/nginx:alpine
+[2026-12-11 07:49:23] 镜像目标: docker/nginx:alpine
+[2026-12-11 07:49:23] 本地已存在镜像: docker.io/library/nginx:alpine
+[2026-12-11 07:49:23] 导出镜像 tar: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843/docker/nginx/alpine.tar
+[2026-12-11 07:49:23] 检查 tar 文件大小
+-rw-r--r--@ 1 macadmin  staff   1.0K Dec 11 07:49 /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843/docker/nginx/alpine.tar
+[2026-12-11 07:49:23] 校验 tar 结构
+[2026-12-11 07:49:23] 本地验证 docker load: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843/docker/nginx/alpine.tar
+[2026-12-11 07:49:23] 压缩镜像包: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843/docker/nginx/alpine.tar.zst
+[2026-12-11 07:49:23] 校验 zstd 文件
+[2026-12-11 07:49:23] 验证压缩包可 docker load
+[2026-12-11 07:49:23] 检查最终文件大小
+-rw-r--r--@ 1 macadmin  staff    18B Dec 11 07:49 /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843/docker/nginx/alpine.tar.zst
+-rw-r--r--@ 1 macadmin  staff    13B Dec 11 07:49 /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843/docker/nginx/alpine.tar.zst.ref
+-rw-r--r--@ 1 macadmin  staff    81B Dec 11 07:49 /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843/docker/nginx/alpine.tar.zst.sha256
+[2026-12-11 07:49:23] 上传镜像包到七牛
+[2026-12-11 07:49:23] 上传目录: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843
+[2026-12-11 07:49:23] 七牛路径: isolated/scope/images/
+
+七牛上传完成:
+  source: docker.io/library/nginx:alpine
+  image:  docker/nginx:alpine
+  object: scope/images/docker/nginx/alpine.tar.zst
+  ref:    scope/images/docker/nginx/alpine.tar.zst.ref
+  sha:    scope/images/docker/nginx/alpine.tar.zst.sha256
+
+PASS installed CLI image download, @list download/upload, legacy image key mapping and SHA check; qshell/docker/zstd are substitutes, real Docker image transfer not asserted
+[["qdownload2", "--bucket=isolated", "--dest-dir=/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/one", "--prefix=scope/images/docker/nginx/alpine.tar.zst"], ["qdownload2", "--bucket=isolated", "--dest-dir=/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/list", "--prefix=scope/images/docker/nginx/alpine.tar.zst"], ["qupload2", "--src-dir=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/tmp/image-20261211-074923-82843", "--bucket=isolated", "--key-prefix=scope/images/", "--thread-count=4", "--rescan-local", "--success-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/logs/success-20261211-074923-82843-12786.txt", "--failure-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-legacy-kzo4whm1/workflow/logs/failure-20261211-074923-82843-12786.txt"]]

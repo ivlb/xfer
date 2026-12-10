@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/kodo-sync-20261211/browser-check.py", line 46, in <module>
+    copy('sync-pull', state['pull'])
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/docs/evidence/kodo-sync-20261211/browser-check.py", line 30, in copy
+    assert subprocess.check_output(['pbpaste']).decode() == expected
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

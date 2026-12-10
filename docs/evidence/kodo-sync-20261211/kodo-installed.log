@@ -1,0 +1,64 @@
+$ xfer upload ./hello.txt [cwd=sender]
+exit=0
+[2026-12-11 07:45:15] 登录七牛账号: xfer-isolated-bucket
+[2026-12-11 07:45:15] 自动识别为文件: ./hello.txt
+[2026-12-11 07:45:15] 上传目录: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/tmp/file-20261211-074515-77802
+[2026-12-11 07:45:15] 七牛路径: isolated-bucket/team/transfer/files/
+
+$ xfer download ./received [cwd=receiver]
+exit=0
+received/hello.txt
+
+PASS exact commands in different working directories; object/local SHA256=ea5a1ac1a9510e1e3c3af5fdf0e7c5433c37a4aaadac61573dfaae2797d5dcbd
+$ xfer download ./received [cwd=receiver]
+exit=1
+CONFLICT: destination already exists or cannot be safely accessed: hello.txt
+
+$ xfer upload ./hello.txt [cwd=sender]
+exit=0
+[2026-12-11 07:45:16] 登录七牛账号: xfer-isolated-bucket
+[2026-12-11 07:45:16] 自动识别为文件: ./hello.txt
+[2026-12-11 07:45:16] 上传目录: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/tmp/file-20261211-074516-77836
+[2026-12-11 07:45:16] 七牛路径: isolated-bucket/team/transfer/files/
+
+$ xfer download ./unsafe [cwd=receiver]
+exit=2
+INVALID_PATH: Kodo returned an unsafe or out-of-prefix object key
+
+$ xfer download ./unsafe [cwd=receiver]
+exit=2
+INVALID_PATH: Kodo returned an unsafe or out-of-prefix object key
+
+$ xfer download ./partial [cwd=receiver]
+exit=1
+INTERNAL: Kodo download incomplete; destination files preserved
+
+$ xfer download ./guarded [cwd=receiver]
+exit=1
+CONFLICT: destination already exists or cannot be safely accessed: nested/item.txt
+
+$ xfer download ./nested [cwd=receiver]
+exit=0
+nested/hello.txt
+nested/nested/item.txt
+
+$ xfer upload ./hello.txt legacy/manual [cwd=sender]
+exit=0
+[2026-12-11 07:45:18] 登录七牛账号: xfer-isolated-bucket
+[2026-12-11 07:45:18] 自动识别为文件: ./hello.txt
+[2026-12-11 07:45:18] 上传目录: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/tmp/file-20261211-074518-77880
+[2026-12-11 07:45:18] 七牛路径: isolated-bucket/legacy/manual/
+
+$ xfer download prefix legacy/manual/ ./legacy [cwd=receiver]
+exit=0
+/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/receiver/legacy
+[2026-12-11 07:45:18] 登录七牛账号: xfer-isolated-bucket
+[2026-12-11 07:45:18] 从七牛下载
+[2026-12-11 07:45:18] bucket: isolated-bucket
+[2026-12-11 07:45:18] prefix: legacy/manual/
+[2026-12-11 07:45:18] dest:   /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/receiver/legacy
+[2026-12-11 07:45:18] 日志:   /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/receiver/legacy/qdownload2.log
+
+PASS bucket/prefix boundaries, existing local/remote files, traversal, symlink, partial failures, nested files, explicit-prefix compatibility; no Docker or zstd used
+AUDIT provider calls (credentials omitted): [["qupload2", "--src-dir=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/tmp/file-20261211-074515-77802", "--bucket=isolated-bucket", "--key-prefix=team/transfer/files/", "--thread-count=4", "--rescan-local", "--success-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/logs/success-20261211-074515-77802-2232.txt", "--failure-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/logs/failure-20261211-074515-77802-2232.txt"], ["listbucket2", "isolated-bucket", "--show-fields", "Key", "--prefix", "team/transfer/files/", "-o", "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-4098849328/keys.txt"], ["qdownload2", "--bucket=isolated-bucket", "--prefix=team/transfer/files/", "--key-file=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-4098849328/keys.txt", "--dest-dir=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-4098849328/payload", "--check-hash", "--check-size", "--failure-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-4098849328/failures.txt"], ["listbucket2", "isolated-bucket", "--show-fields", "Key", "--prefix", "team/transfer/files/", "-o", "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-71433847/keys.txt"], ["qupload2", "--src-dir=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/tmp/file-20261211-074516-77836", "--bucket=isolated-bucket", "--key-prefix=team/transfer/files/", "--thread-count=4", "--rescan-local", "--success-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/logs/success-20261211-074516-77836-1749.txt", "--failure-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/logs/failure-20261211-074516-77836-1749.txt"], ["listbucket2", "isolated-bucket", "--show-fields", "Key", "--prefix", "team/transfer/files/", "-o", "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-2092707047/keys.txt"], ["listbucket2", "isolated-bucket", "--show-fields", "Key", "--prefix", "team/transfer/files/", "-o", "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-1564456839/keys.txt"], ["listbucket2", "isolated-bucket", "--show-fields", "Key", "--prefix", "team/transfer/files/", "-o", "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-26819661/keys.txt"], ["qdownload2", "--bucket=isolated-bucket", "--prefix=team/transfer/files/", "--key-file=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-26819661/keys.txt", "--dest-dir=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-26819661/payload", "--check-hash", "--check-size", "--failure-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-26819661/failures.txt"], ["listbucket2", "isolated-bucket", "--show-fields", "Key", "--prefix", "team/transfer/files/", "-o", "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-6455649/keys.txt"], ["listbucket2", "isolated-bucket", "--show-fields", "Key", "--prefix", "team/transfer/files/", "-o", "/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-884937202/keys.txt"], ["qdownload2", "--bucket=isolated-bucket", "--prefix=team/transfer/files/", "--key-file=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-884937202/keys.txt", "--dest-dir=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-884937202/payload", "--check-hash", "--check-size", "--failure-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-receive-884937202/failures.txt"], ["qupload2", "--src-dir=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/tmp/file-20261211-074518-77880", "--bucket=isolated-bucket", "--key-prefix=legacy/manual/", "--thread-count=4", "--rescan-local", "--success-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/logs/success-20261211-074518-77880-22647.txt", "--failure-list=/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/home/workflow/logs/failure-20261211-074518-77880-22647.txt"], ["qdownload2", "--bucket=isolated-bucket", "--dest-dir=/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-kodo-receive-39liv2wp/receiver/legacy", "--prefix=legacy/manual/"]]
+BOUNDARY filesystem-backed qshell substitute, not a real Kodo API or network/authentication test

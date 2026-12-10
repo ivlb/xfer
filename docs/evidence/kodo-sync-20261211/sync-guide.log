@@ -1,0 +1,36 @@
+xfer-sync-linux-amd64.tar.gz: OK
+Loaded image: xfer-sync:1.3.2-local.20261210.1
+linux/amd64
+PASS page HTTP image archive download, SHA256 verification, docker load and architecture inspection
+PASS failed archive download stops the command before docker load or successful architecture inspection
+PASS page Compose/config/.env extracted; isolated Compose config valid
+ Volume xfer-guide-6e2c96ad4e32_queue Creating 
+ Network xfer-guide-6e2c96ad4e32_default Creating 
+ Volume xfer-guide-6e2c96ad4e32_queue Creating 
+ Network xfer-guide-6e2c96ad4e32_default Creating 
+ Volume xfer-guide-6e2c96ad4e32_queue Created 
+ Volume xfer-guide-6e2c96ad4e32_queue Created 
+ Network xfer-guide-6e2c96ad4e32_default Created 
+ Network xfer-guide-6e2c96ad4e32_default Created 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-run-51e5514b7c3e Creating 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-run-51e5514b7c3e Created 
+PASS pinned local candidate image container check; public pull not asserted
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Creating 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Created 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Starting 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Started 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Waiting 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Healthy 
+PASS isolated Compose startup and healthy state
+PASS /health/live HTTP200 via in-container healthcheck
+PASS /health/ready HTTP200 via in-container healthcheck
+PASS running image xfer-sync:1.3.2-local.20261210.1
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Stopping 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Stopped 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Removing 
+ Container xfer-guide-6e2c96ad4e32-xfer-sync-1 Removed 
+ Network xfer-guide-6e2c96ad4e32_default Removing 
+ Volume xfer-guide-6e2c96ad4e32_queue Removing 
+ Volume xfer-guide-6e2c96ad4e32_queue Removed 
+ Network xfer-guide-6e2c96ad4e32_default Removed 
+PASS removed only disposable project xfer-guide-6e2c96ad4e32

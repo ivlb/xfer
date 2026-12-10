@@ -1,0 +1,80 @@
+v2.22.1
+By default qdownload2 use 5 goroutines to download, it can be customized use -c <count> flag.
+And qdownload2 will use batch stat api or list api to get files info so that it have knowledge to tell whether files
+have already in local disk and need to skip download or not.
+
+Usage:
+  qshell qdownload2 [-c <ThreadCount>]  [flags]
+
+Flags:
+      --bucket string                   storage bucket
+      --check-hash                      whether to verify the hash, if it is enabled, it may take a long time
+      --check-size                      check the consistency of the file size between the local file and the server file. the download fails while the file is inconsistent.
+      --dest-dir string                 local storage path, full path. default current dir
+      --domain string                   domain of the download request, the default is empty, which means downloading from the storage source site
+      --enable-slice                    whether to enable slice download, you need to pay attention to the configuration of --slice-file-size-threshold slice threshold option. Only when slice download is enabled and the size of the downloaded file is greater than the slice threshold will the slice download be started
+  -e, --failure-list string             specifies the file path where the failure file list is saved
+      --get-file-api                    public storage cloud not support, private storage cloud support when has getfile api.
+  -h, --help                            help for qdownload2
+      --io-host string                  io host of request
+      --key-file string                 configure a file and specify the keys to be downloaded; if not configured, download all the files in the bucket
+      --log-file string                 the output file of the download log is output to the file specified by record_root by default, and the specific file path can be seen in the terminal output
+      --log-level string                download log output level, optional values are debug,info,warn and error (default "debug")
+      --log-rotate int                  the switching period of the download log file, the unit is day, (default 7)
+      --prefix string                   only download files with the specified prefix
+      --record-root string              path to save download record information, including log files and download progress files; the default is download directory
+      --referer string                  if the CDN domain name is configured with domain name whitelist anti-leech, you need to specify a referer address that allows access
+      --remove-temp-while-error         when the download encounters an error, delete the previously downloaded part of the file cache
+      --save-path-handler string        specify a callback function; when constructing the save path of the file, this option is preferred for construction. If not configured, $dest_dir + $ file separator + $Key will be used for construction. This function is implemented through the template of the Go language. The func command is used for function verification. For the specific syntax, please refer to the description of the func command.
+      --slice-concurrent-count int      concurrency of slice downloads (default 10)
+      --slice-file-size-threshold int   file threshold for downloading slices. When slice downloading is enabled and the file size is greater than this threshold, slice downloading will be enabled; unit:B (default 41943040)
+      --slice-size int                  slice size; when using slice download, the size of each slice; unit:B (default 4194304)
+  -s, --success-list string             specifies the file path where the successful file list is saved
+      --suffixes string                 only download files with the specified suffixes
+  -c, --thread-count int                num of threads to download files (default 5)
+
+Global Flags:
+      --colorful        console colorful mode
+  -C, --config string   set config file (default is $HOME/.qshell.json)
+  -D, --ddebug          deep debug mode
+  -d, --debug           debug mode
+      --doc             document of command
+  -L, --local           use current directory qshell workspace (default is $HOME/.qshell)
+      --silence         silence mode, The console only outputs warnings、errors and some important information
+List all the files in the bucket to stdout if output file not specified. Each row of data information is displayed in the following order by default:
+ Key	FileSize	Hash	PutTime	MimeType	FileType	EndUser
+
+Usage:
+  qshell listbucket2 <Bucket> [flags]
+
+Flags:
+      --api-limit int               one enumeration will make multiple requests, and the maximum number of items returned for each request; in the range 1-1000. (default 1000)
+  -a, --append                      result append to file instead of overwriting
+      --enable-record               record the execution status of the listbucket2 command. When the listbucket2 command is executed next time, the marker will be automatically filled and the listbucket2 will continue. Enabling this option will automatically enable append (see the --append option for details). The id of the record is related to the bucket where the file is located, the prefix listed, and the path where the file is saved.
+  -e, --end string                  end date with format yyyy-mm-dd-hh-MM-ss, all files will be listed according to the prefix and then filtered.
+      --file-types string           Specify storage type, separated by comma, all files will be listed according to the prefix and then filtered. 0:STANDARD storage, 1:IA storage, 2:ARCHIVE storage, 3:DEEP_ARCHIVE storage, 4:ARCHIVE_IR storage, 5:INTELLIGENT_TIERING
+  -h, --help                        help for listbucket2
+      --limit int                   max count of items to output (default -1)
+  -m, --marker string               list marker
+      --max-file-size string        Specify max file size, all files will be listed according to the prefix and then filtered.
+  -x, --max-retry int               max retries when error occurred (default -1)
+      --mimetypes string            Specify mimetype, separated by comma, all files will be listed according to the prefix and then filtered.
+      --min-file-size string        Specify min file size, all files will be listed according to the prefix and then filtered.
+  -o, --outfile string              output file
+      --output-fields-sep string    Each line needs to display the delimiter of the file information. (default "\t")
+      --output-file-max-lines int   maximum number of lines per output file, a new export file will be created when the limit is exceeded.
+      --output-file-max-size int    maximum size of each output file, a new export file will be created when the limit is exceeded.
+  -p, --prefix string               list by prefix
+  -r, --readable                    present file size with human readable format
+      --show-fields string          The file attributes to be displayed on each line, separated by commas. Optional range: Key, Hash, FileSize, PutTime, MimeType, FileType, EndUser.
+  -s, --start string                start date with format yyyy-mm-dd-hh-MM-ss, all files will be listed according to the prefix and then filtered.
+  -q, --suffixes string             list by key suffixes, separated by comma, all files will be listed according to the prefix and then filtered.
+
+Global Flags:
+      --colorful        console colorful mode
+  -C, --config string   set config file (default is $HOME/.qshell.json)
+  -D, --ddebug          deep debug mode
+  -d, --debug           debug mode
+      --doc             document of command
+  -L, --local           use current directory qshell workspace (default is $HOME/.qshell)
+      --silence         silence mode, The console only outputs warnings、errors and some important information

@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-release.py", line 45, in <module>
+    assert metadata['version'] == args.version and metadata['commit'] == args.commit, metadata
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'version': '0.1.0-local.20261211.1', 'commit': 'f73cbf23e727cf1e13d7664b40b5b1753b418238', 'buildTime': '2026-12-10T23:43:46Z', 'os': 'darwin', 'arch': 'amd64'}
