@@ -486,3 +486,174 @@ func TestIdleTimeoutRenewsDuringActiveTransfer(t *testing.T) {
 		t.Fatalf("active stream timed out: %d %v", n, err)
 	}
 }
+
+func TestSFTPRetryValidatesRetainedPayload(t *testing.T) {
+	for _, kind := range []string{"intact", "same-size-tamper", "truncated", "appended", "symlink", "directory", "missing", "manifest-size"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newFixture(t, t.TempDir())
+			t.Setenv("SSH_AUTH_SOCK", "")
+			s, err := Open(context.Background(), f.Config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			data := []byte("original verified bytes\n")
+			m := manifest("retry.txt", data)
+			put := func() error {
+				_, err := s.Put(context.Background(), m.StorageKey, bytes.NewReader(data), m, domain.PutOptions{})
+				return err
+			}
+			if err := put(); err != nil {
+				t.Fatal(err)
+			}
+			raw := filepath.Join(f.Config.Root, m.StorageKey)
+			payload := filepath.Join(s.object(m.StorageKey), "payload")
+			manifestPath := filepath.Join(s.object(m.StorageKey), "manifest.json")
+			originalManifest, err := os.ReadFile(manifestPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(raw); err != nil {
+				t.Fatal(err)
+			}
+			outside := filepath.Join(filepath.Dir(f.Config.Root), "outside.txt")
+			if err := os.WriteFile(outside, data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			var changeErr error
+			want := domain.ChecksumMismatch
+			switch kind {
+			case "intact":
+				want = ""
+			case "same-size-tamper":
+				changeErr = os.WriteFile(payload, bytes.Repeat([]byte("x"), len(data)), 0600)
+			case "truncated":
+				changeErr = os.WriteFile(payload, data[:len(data)-1], 0600)
+			case "appended":
+				changeErr = os.WriteFile(payload, append(bytes.Clone(data), 'x'), 0600)
+			case "symlink", "directory", "missing":
+				if err := os.Remove(payload); err != nil {
+					t.Fatal(err)
+				}
+				want = domain.InvalidPath
+				if kind == "symlink" {
+					changeErr = os.Symlink(outside, payload)
+				} else if kind == "directory" {
+					changeErr = os.Mkdir(payload, 0700)
+				} else {
+					want = domain.NotFound
+				}
+			case "manifest-size":
+				bad := m
+				bad.Size++
+				encoded, _ := json.Marshal(bad)
+				changeErr = os.WriteFile(manifestPath, encoded, 0600)
+			}
+			if changeErr != nil {
+				t.Fatal(changeErr)
+			}
+			retainedManifest, err := os.ReadFile(manifestPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := put(); domain.Code(err) != want {
+				t.Fatalf("retry: got %v, want %s", err, want)
+			}
+			if kind != "intact" {
+				if _, err := os.Lstat(raw); !os.IsNotExist(err) {
+					t.Fatalf("invalid payload published: %v", err)
+				}
+				got, err := os.ReadFile(manifestPath)
+				if err != nil || !bytes.Equal(got, retainedManifest) {
+					t.Fatalf("retained manifest changed: %v", err)
+				}
+				if kind != "missing" {
+					if err := os.Remove(payload); err != nil {
+						t.Fatal("retained payload removed", err)
+					}
+				}
+				if err := os.WriteFile(payload, data, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(manifestPath, originalManifest, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := put(); err != nil {
+					t.Fatal("repaired legacy recovery", err)
+				}
+			}
+			got, err := os.ReadFile(raw)
+			if err != nil || !bytes.Equal(got, data) {
+				t.Fatalf("recovery content: %q %v", got, err)
+			}
+			got, err = os.ReadFile(outside)
+			if err != nil || !bytes.Equal(got, data) {
+				t.Fatal("outside file changed", err)
+			}
+		})
+	}
+}
+
+func TestSFTPPublishConflictRetainsRecoverableObject(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	t.Setenv("SSH_AUTH_SOCK", "")
+	s, err := Open(context.Background(), f.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	data := []byte("complete staged bytes\n")
+	m := manifest("conflict.txt", data)
+	raw := filepath.Join(f.Config.Root, m.StorageKey)
+	r := &firstRead{Reader: bytes.NewReader(data), action: func() {
+		if err := os.WriteFile(raw, []byte("foreign file\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	if _, err := s.Put(context.Background(), m.StorageKey, r, m, domain.PutOptions{}); domain.Code(err) != domain.Conflict {
+		t.Fatal("expected publication conflict", err)
+	}
+	got, err := os.ReadFile(raw)
+	if err != nil || string(got) != "foreign file\n" {
+		t.Fatal("foreign file changed", err)
+	}
+	legacy, _, err := s.Get(context.Background(), m.StorageKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = io.ReadAll(legacy)
+	legacy.Close()
+	if err != nil || !bytes.Equal(got, data) {
+		t.Fatal("legacy object lost", err)
+	}
+	if err := os.Remove(raw); err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			<-start
+			_, err := s.Put(context.Background(), m.StorageKey, bytes.NewReader(data), m, domain.PutOptions{})
+			results <- err
+		}()
+	}
+	close(start)
+	success, conflicts := 0, 0
+	for range 2 {
+		if err := <-results; err == nil {
+			success++
+		} else if domain.Code(err) == domain.Conflict {
+			conflicts++
+		} else {
+			t.Fatal(err)
+		}
+	}
+	if success != 1 || conflicts != 1 {
+		t.Fatalf("recovery success=%d conflicts=%d", success, conflicts)
+	}
+	got, err = os.ReadFile(raw)
+	if err != nil || !bytes.Equal(got, data) {
+		t.Fatal("recovered raw bytes", err)
+	}
+}

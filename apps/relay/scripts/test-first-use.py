@@ -25,7 +25,7 @@ import threading
 import time
 
 REPO = Path(__file__).resolve().parents[3]
-VERSION = '0.1.0-local.20261210.2'
+VERSION = '0.1.0-local.20261210.3'
 
 
 def run(args, env=None, cwd=None, code=0, timeout=90):
@@ -268,6 +268,64 @@ def main():
                 assert json.loads(run([str(binary), 'download', 'hello.txt', '--json'], receiver_env, cwd=receiver_dir, code=1).stdout)['errorCode'] == 'CONFLICT'
                 assert json.loads(run([str(binary), 'download', '../hello.txt', '--json'], receiver_env, cwd=receiver_dir, code=2).stdout)['errorCode'] == 'INVALID_PATH'
                 print('PASS filename upload/download in separate client working directories; server raw file usable, digests match, same-name upload/download refused', flush=True)
+                recovery_data = b'original verified recovery bytes\n'
+                for kind in ['intact', 'same-size-tamper', 'truncated', 'appended', 'symlink', 'directory', 'missing', 'manifest-size']:
+                    key = f'recovery-{kind}.txt'
+                    (sender_dir / key).write_bytes(recovery_data)
+                    command = [str(binary), 'upload', key, '--json']
+                    run(command, env, cwd=sender_dir)
+                    raw = Path(cfg['root']) / key
+                    object_dir = Path(cfg['root']) / 'objects' / base64.urlsafe_b64encode(key.encode()).decode().rstrip('=')
+                    retained = object_dir / 'payload'
+                    manifest_file = object_dir / 'manifest.json'
+                    original_manifest = manifest_file.read_bytes()
+                    raw.unlink()
+                    outside_recovery = fixture_root / 'outside-recovery'
+                    outside_recovery.write_bytes(recovery_data)
+                    code, error = 1, 'CHECKSUM_MISMATCH'
+                    if kind == 'intact':
+                        code, error = 0, None
+                    elif kind == 'same-size-tamper':
+                        retained.write_bytes(b'x' * len(recovery_data))
+                    elif kind == 'truncated':
+                        retained.write_bytes(recovery_data[:-1])
+                    elif kind == 'appended':
+                        retained.write_bytes(recovery_data + b'x')
+                    elif kind in ['symlink', 'directory', 'missing']:
+                        retained.unlink()
+                        if kind == 'symlink':
+                            retained.symlink_to(outside_recovery)
+                            code, error = 2, 'INVALID_PATH'
+                        elif kind == 'directory':
+                            retained.mkdir()
+                            code, error = 2, 'INVALID_PATH'
+                        else:
+                            error = 'NOT_FOUND'
+                    elif kind == 'manifest-size':
+                        changed = json.loads(original_manifest)
+                        changed['size'] += 1
+                        manifest_file.write_text(json.dumps(changed))
+                    retained_manifest = manifest_file.read_bytes()
+                    retried = json.loads(run(command, env, cwd=sender_dir, code=code).stdout)
+                    if error:
+                        assert retried['errorCode'] == error and retried['status'] != 'succeeded', retried
+                        assert not raw.exists() and not raw.is_symlink(), 'invalid payload published'
+                        assert manifest_file.read_bytes() == retained_manifest, 'retained manifest changed'
+                        if kind == 'directory':
+                            retained.rmdir()
+                        elif kind != 'missing':
+                            retained.unlink()
+                        retained.write_bytes(recovery_data)
+                        manifest_file.write_bytes(original_manifest)
+                        retried = json.loads(run(command, env, cwd=sender_dir).stdout)
+                    assert retried['status'] == 'succeeded'
+                    assert retried['digest'] == 'sha256:' + hashlib.sha256(recovery_data).hexdigest()
+                    assert raw.is_file() and not raw.is_symlink() and raw.read_bytes() == recovery_data
+                    assert outside_recovery.read_bytes() == recovery_data and not raw.samefile(outside_recovery)
+                    restored = json.loads(run([str(binary), 'download', key, '--json'], receiver_env, cwd=receiver_dir).stdout)
+                    assert restored['digest'] == retried['digest']
+                    assert (receiver_dir / key).read_bytes() == recovery_data
+                    print(f'PASS installed CLI recovery: {kind}; rejected payload not published, retained object repairable, raw/download SHA256 verified', flush=True)
                 received = root / 'received.bin'
                 downloaded = json.loads(run([str(binary), 'get', 'tests/hello', '-o', str(received), '--json'], receiver_env).stdout)
                 assert downloaded['digest'] == expected and received.read_bytes() == payload.read_bytes()

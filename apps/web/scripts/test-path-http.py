@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix='xfer-http-path-') as directory:
         tail = '\ncommand -v xfer && xfer version' if kind == 'existing-path' else '\nif command -v xfer; then exit 33; fi\nprintf "parent PATH unchanged\\n"'
         run(['sh', '-ec', command + tail], env)
         version = json.loads(run([str(bindir / 'xfer'), 'version', '--json'], env))
-        assert version['version'] == '0.1.0-local.20261210.2'
+        assert version['version'] == '0.1.0-local.20261210.3'
         if kind in ['bash-login', 'bash-existing-profile']:
             run(['/bin/bash', '-lic', 'command -v xfer && xfer version'], env)
             run(['/bin/bash', '--noprofile', '--rcfile', str(home / '.bashrc'), '-ic', 'xfer version'], env)

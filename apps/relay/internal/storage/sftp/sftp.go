@@ -17,6 +17,7 @@ import (
 	"time"
 
 	files "github.com/pkg/sftp"
+	"github.com/qiniu-kit/xfer/apps/relay/internal/artifact"
 	"github.com/qiniu-kit/xfer/apps/relay/internal/config"
 	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
 	"golang.org/x/crypto/ssh"
@@ -235,6 +236,19 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
 	}
 	if old, err := s.Stat(ctx, key); err == nil {
 		if old.Manifest.Digest == m.Digest && old.Manifest.Kind == m.Kind {
+			// A retained manifest does not prove its payload is still safe to publish.
+			r, _, err := s.Get(ctx, key)
+			if err != nil {
+				return domain.ObjectInfo{}, err
+			}
+			digest, size, readErr := artifact.Digest(r)
+			closeErr := r.Close()
+			if readErr != nil || closeErr != nil {
+				return domain.ObjectInfo{}, domain.E(domain.Internal, "cannot verify retained SFTP payload")
+			}
+			if digest != m.Digest || size != m.Size || size != old.Manifest.Size {
+				return domain.ObjectInfo{}, domain.E(domain.ChecksumMismatch, "retained SFTP payload does not match manifest")
+			}
 			return old, s.publishFile(key, m)
 		}
 		return domain.ObjectInfo{}, domain.E(domain.Conflict, "SFTP key 已存在；请使用新 key")
