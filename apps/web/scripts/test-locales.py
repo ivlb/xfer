@@ -13,9 +13,9 @@ page = sys.argv[1]
 
 def browser(command, *args):
     result = subprocess.run([ORCA, command, '--page', page, *args, '--json'],
-                            check=True, capture_output=True, text=True)
+                            capture_output=True, text=True)
     response = json.loads(result.stdout)
-    assert response['ok'], response
+    assert result.returncode == 0 and response['ok'], (command, args, response, result.stderr)
     return response['result']
 
 
@@ -31,21 +31,30 @@ def activate(selector):
         browser('click', '--selector', selector)
 
 
+def observed_status(identifier, message):
+    # Orca round trips can exceed the toast's 3s lifetime; observe actual mutations.
+    history = evaluate(f'window.copyMessages.filter(n=>n.id==={json.dumps(identifier)})')
+    assert any(item['text'].strip() == message for item in history), (identifier, message, history)
+
+
 origin = evaluate('location.origin')
 assert origin.startswith(('http://localhost:', 'http://127.0.0.1:')), origin
 browser('goto', '--url', origin)
 baseline = evaluate('[...document.querySelectorAll("code[id]")].map(n=>[n.id,n.textContent])')
 assert {name for name, _ in baseline} >= {'source-install', 'relay-init', 'relay-test', 'relay-upload', 'relay-download', 'ssh-upload', 'ssh-download'}, baseline
-assert len(baseline) == 17, len(baseline)
+assert len(baseline) == 19, len(baseline)
 assert dict(baseline)['source-install'] == f'curl -fsSL {origin}/install.sh | sh'
 for width, height in [(1440, 900), (390, 844)]:
     for language in ['zh-CN', 'en']:
+        if os.environ.get('XFER_BROWSER_VARIANT') not in (None, f'{language}:{width}'):
+            continue
         if evaluate('document.documentElement.lang') != language:
             activate('.locale-toggle')
         browser('reload')
         browser('viewport', '--width', str(width), '--height', str(height),
                 *(['--mobile'] if width == 390 else []))
         evaluate('(document.documentElement.style.scrollBehavior="auto")')
+        evaluate('(()=>{window.copyMessages=[];new MutationObserver(records=>{for(const record of records){const status=record.target.nodeType===3?record.target.parentElement:record.target;if(status.matches(".copy-status"))window.copyMessages.push({id:status.closest(".snippet").querySelector("code").id,text:status.textContent,time:performance.now()})}}).observe(document.body,{childList:true,characterData:true,subtree:true});return true})()')
         state = evaluate('({lang:document.documentElement.lang,title:document.title,description:document.querySelector("meta[name=description]").content,stored:localStorage.getItem("xfer-locale"),width:document.documentElement.scrollWidth,client:document.documentElement.clientWidth})')
         assert state['lang'] == language and state['stored'] == ('en' if language == 'en' else 'zh'), state
         assert state['width'] <= state['client'] <= width, state
@@ -78,17 +87,20 @@ for width, height in [(1440, 900), (390, 844)]:
         for identifier, text in baseline:
             activate(f'button[commandfor="{identifier}"]')
             assert subprocess.check_output(['pbpaste']).decode() == text, (language, width, identifier)
-            assert evaluate(f'document.querySelector("button[commandfor={identifier}]").nextElementSibling.textContent').strip() == ('Copied' if language == 'en' else '已复制')
+            observed_status(identifier, 'Copied' if language == 'en' else '已复制')
         if width == 390:
             browser('focus', '--selector', 'button[commandfor="source-install"]')
             browser('keypress', '--key', 'Tab')
             assert evaluate('document.activeElement.matches("pre[role=region]") && parseFloat(getComputedStyle(document.activeElement).outlineWidth)>=3')
+            evaluate('(()=>{getSelection().removeAllRanges();document.activeElement.scrollLeft=0;return true})()')
+            browser('keypress', '--key', 'ArrowLeft')
             browser('keypress', '--key', 'ArrowRight')
             assert evaluate('document.getElementById("source-install").parentElement.scrollLeft') > 0
             browser('keypress', '--key', 'ArrowLeft')
         evaluate('(Object.defineProperty(navigator.clipboard,"writeText",{configurable:true,value:()=>Promise.reject(new Error("test clipboard refusal"))}),true)')
         activate('button[commandfor="source-install"]')
-        assert evaluate('document.querySelector("button[commandfor=source-install]").nextElementSibling.textContent').strip() == ('Copy failed; select the content below manually' if language == 'en' else '复制失败，请手动选择下方内容')
+        observed_status('source-install', 'Copy failed; select the content below manually' if language == 'en' else '复制失败，请手动选择下方内容')
+        print(f'PASS observed copy feedback {language} {width}px: {evaluate("window.copyMessages")}', flush=True)
         activate('.theme-toggle')
         label = evaluate('document.querySelector(".theme-toggle").ariaLabel')
         assert label == ('Switch to dark theme' if language == 'en' else '切换深色主题'), label

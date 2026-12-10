@@ -128,22 +128,42 @@ case ":$PATH:" in
     # A child process cannot change its parent PATH. Only known default shell files
     # receive an idempotent line; custom bin directories and other shells stay manual.
     profile=''
+    login_profile=''
     if [ "$requested_install_dir" = "$HOME/.local/bin" ]; then
       case "${SHELL:-}" in
         */zsh) if [ -z "${ZDOTDIR:-}" ]; then profile="$HOME/.zshrc"; fi ;;
-        */bash) profile="$HOME/.bashrc" ;;
+        */bash)
+          profile="$HOME/.bashrc"
+          login_profile="$HOME/.bash_profile"
+          # Bash login shells read only the first existing file in this order.
+          for candidate in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+            if [ -e "$candidate" ] || [ -L "$candidate" ]; then login_profile="$candidate"; break; fi
+          done
+          ;;
       esac
     fi
     line='export PATH="$HOME/.local/bin:$PATH" # xfer installer'
-    if [ -n "$profile" ] && [ ! -L "$profile" ] && { [ ! -e "$profile" ] || [ -f "$profile" ]; }; then
-      if ! grep -Fqx "$line" "$profile" 2>/dev/null; then
-        if ! printf '\n%s\n' "$line" >> "$profile"; then profile=''; fi
+    path_saved=0
+    path_complete=1
+    for startup in "$profile" "$login_profile"; do
+      [ -n "$startup" ] || continue
+      if [ ! -L "$startup" ] && { [ ! -e "$startup" ] || [ -f "$startup" ]; }; then
+        if ! grep -Fqx "$line" "$startup" 2>/dev/null; then
+          if ! printf '\n%s\n' "$line" >> "$startup"; then path_complete=0; continue; fi
+        fi
+        path_saved=1
+        printf 'PATH saved in %s\n' "$startup"
+      else
+        path_complete=0
       fi
-      [ -z "$profile" ] || printf 'PATH saved in %s; open a new interactive shell to use xfer. This terminal is unchanged.\n' "$profile"
+    done
+    if [ "$path_saved" = 1 ] && [ "$path_complete" = 1 ]; then
+      printf 'Open a new interactive shell to use xfer. This terminal is unchanged.\n'
+    elif [ "$path_saved" = 1 ]; then
+      printf 'Some PATH configuration was saved; finish configuring your shell manually. This terminal is unchanged.\n'
     else
-      profile=''
+      printf 'PATH is missing %s; add it to your shell startup configuration. No shell file was changed.\n' "$INSTALL_DIR"
     fi
-    [ -n "$profile" ] || printf 'PATH is missing %s; add it to your shell startup configuration. No shell file was changed.\n' "$INSTALL_DIR"
     printf 'Use now without restarting: "%s/xfer" init\n' "$INSTALL_DIR"
     ;;
 esac

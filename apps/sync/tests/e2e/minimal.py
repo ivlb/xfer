@@ -10,8 +10,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
-import urllib.error
-import urllib.request
+import base64
+from urllib.parse import urljoin, urlparse
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,17 +20,21 @@ OUT = Path(os.environ['REGISTRY_SYNC_EVIDENCE_DIR']).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 project = 'xfer-minimal-' + uuid.uuid4().hex[:10]
 token = 'isolated-minimal-webhook'
+probe_container = ''
+http_probe = '''const fs=require('node:fs');const p=JSON.parse(fs.readFileSync(0,'utf8'));(async()=>{const r=await fetch(p.url,{method:p.method,headers:p.headers,body:p.body===null?undefined:Buffer.from(p.body,'base64'),signal:AbortSignal.timeout(5000)});console.log(JSON.stringify({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer()).toString('base64')}))})().catch(e=>{console.error(e);process.exit(1)})'''
 
 
-def request(url, body=None, auth=None, content_type='application/json'):
+def request(url, body=None, auth=None, content_type='application/json', method=None, with_headers=False):
     headers = {'Content-Type': content_type, 'Accept': 'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'}
     if auth is not None:
         headers['Authorization'] = 'Bearer ' + auth
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, data=body, headers=headers), timeout=5) as response:
-            return response.status, response.read()
-    except urllib.error.HTTPError as error:
-        return error.code, error.read()
+    payload = {'url': url, 'method': method or ('GET' if body is None else 'POST'), 'headers': headers,
+               'body': None if body is None else base64.b64encode(body).decode()}
+    response = subprocess.run(['docker', 'exec', '-i', probe_container, 'node', '-e', http_probe],
+                              input=json.dumps(payload), capture_output=True, text=True, check=True, timeout=15)
+    data = json.loads(response.stdout)
+    result = (data['status'], base64.b64decode(data['body']))
+    return (*result, data['headers']) if with_headers else result
 
 
 with tempfile.TemporaryDirectory(prefix='xfer-sync-minimal-') as directory:
@@ -68,14 +72,15 @@ POLICIES:
             zot['extensions'] = {'events': {'enable': True, 'source': 'https://hub.fixture', 'typePrefix': 'zotregistry', 'sinks': [{'type': 'http', 'address': 'http://sync:8080/v1/events/zot/hub', 'credentials': {'token': token}}]}}
         path = work / f'{role}.json'
         path.write_text(json.dumps(zot))
-        services[role] = {'image': 'ghcr.io/project-zot/zot-linux-amd64:v2.1.23', 'pull_policy': 'never', 'command': ['serve', '/etc/zot/config.json'], 'ports': ['127.0.0.1::5000'], 'volumes': [f'{path}:/etc/zot/config.json:ro']}
-    services['sync'] = {'image': IMAGE, 'pull_policy': 'never', 'environment': {'REGISTRY_SYNC_CONFIG': '/etc/registry-sync/config.yaml', 'HUB_TOKEN': token}, 'ports': ['127.0.0.1::8080'], 'volumes': [f'{work / "config.yaml"}:/etc/registry-sync/config.yaml:ro', 'queue:/var/lib/registry-sync'], 'read_only': True, 'tmpfs': ['/tmp:mode=1777,size=32m'], 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'], 'healthcheck': {'test': ['CMD', '/registry-sync', 'healthcheck'], 'interval': '1s', 'timeout': '3s', 'retries': 30}}
+        services[role] = {'image': 'ghcr.io/project-zot/zot-linux-amd64:v2.1.23', 'pull_policy': 'never', 'command': ['serve', '/etc/zot/config.json'], 'volumes': [f'{path}:/etc/zot/config.json:ro']}
+    services['probe'] = {'image': 'node:22-bookworm-slim', 'pull_policy': 'never', 'command': ['sleep', 'infinity'], 'read_only': True, 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true']}
+    services['sync'] = {'image': IMAGE, 'pull_policy': 'never', 'environment': {'REGISTRY_SYNC_CONFIG': '/etc/registry-sync/config.yaml', 'HUB_TOKEN': token}, 'volumes': [f'{work / "config.yaml"}:/etc/registry-sync/config.yaml:ro', 'queue:/var/lib/registry-sync'], 'read_only': True, 'tmpfs': ['/tmp:mode=1777,size=32m'], 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'], 'healthcheck': {'test': ['CMD', '/registry-sync', 'healthcheck'], 'interval': '1s', 'timeout': '3s', 'retries': 30}}
     (work / 'compose.json').write_text(json.dumps({'services': services, 'networks': {'default': {'internal': True}}, 'volumes': {'queue': {}}}))
-    pushed_image = None
     try:
         run(compose + ['config', '--quiet'])
         run(compose + ['up', '-d', '--wait', '--wait-timeout', '60'])
-        endpoints = {role: 'http://' + run(compose + ['port', role, '8080' if role == 'sync' else '5000']).stdout.strip() for role in services}
+        probe_container = run(compose + ['ps', '-q', 'probe']).stdout.strip()
+        endpoints = {'source': 'http://source:5000', 'target': 'http://target:5000', 'sync': 'http://sync:8080'}
         base = endpoints['sync']
         assert request(base + '/health/ready')[0] == 200
         for route in ['/metrics', '/v1/batches', '/v1/batches/7']:
@@ -88,13 +93,18 @@ POLICIES:
         container = run(compose + ['ps', '-q', 'sync']).stdout.strip()
         env = json.loads(run(['docker', 'inspect', container]).stdout)[0]['Config']['Env']
         assert not any(value.startswith(('ADMIN_TOKEN=', 'METRICS_TOKEN=')) for value in env)
-        probe = work / 'probe'
-        probe.mkdir()
-        (probe / 'Dockerfile').write_text('FROM scratch\nCOPY probe.txt /probe.txt\n')
-        (probe / 'probe.txt').write_text(project)
-        pushed_image = endpoints['source'].removeprefix('http://') + '/public/probe:v1'
-        run(['docker', 'build', '-t', pushed_image, str(probe)])
-        run(['docker', 'push', pushed_image])
+        # Publish a valid scratch OCI image entirely within the internal network.
+        config_blob = json.dumps({'architecture': 'amd64', 'os': 'linux', 'rootfs': {'type': 'layers', 'diff_ids': []}, 'config': {'Labels': {'probe': project}}}).encode()
+        config_digest = 'sha256:' + hashlib.sha256(config_blob).hexdigest()
+        status, _, headers = request(endpoints['source'] + '/v2/public/probe/blobs/uploads/', b'', method='POST', with_headers=True)
+        assert status == 202, status
+        location = urljoin(endpoints['source'], headers['location'])
+        assert urlparse(location).netloc == 'source:5000', location
+        status, _ = request(location + ('&' if '?' in location else '?') + 'digest=' + config_digest, config_blob, content_type='application/octet-stream', method='PUT')
+        assert status == 201, status
+        manifest = json.dumps({'schemaVersion': 2, 'mediaType': 'application/vnd.oci.image.manifest.v1+json', 'config': {'mediaType': 'application/vnd.oci.image.config.v1+json', 'digest': config_digest, 'size': len(config_blob)}, 'layers': []}).encode()
+        status, _ = request(endpoints['source'] + '/v2/public/probe/manifests/v1', manifest, content_type='application/vnd.oci.image.manifest.v1+json', method='PUT')
+        assert status == 201, status
         source_manifest = request(endpoints['source'] + '/v2/public/probe/manifests/v1')[1]
         digest = 'sha256:' + hashlib.sha256(source_manifest).hexdigest()
         deadline = time.monotonic() + 45
@@ -106,6 +116,7 @@ POLICIES:
         else:
             raise AssertionError('real Zot webhook did not produce matching target manifest')
         print('PASS real Zot 2.1.23 configured HTTP sink delivered and copied manifest ' + digest, flush=True)
+        assert request(endpoints['target'] + '/v2/public/probe/blobs/' + config_digest)[1] == config_blob
         # Replay both first-party Harbor formats against the real candidate HTTP server.
         for kind in ['default', 'cloudevents']:
             fixture = json.loads((ROOT / f'contracts/fixtures/harbor-v2.14.0-{kind}-tag.json').read_text())
@@ -126,5 +137,3 @@ POLICIES:
     finally:
         run(compose + ['logs', '--no-color'], ok=False)
         run(compose + ['down', '--volumes', '--remove-orphans'], ok=False)
-        if pushed_image:
-            run(['docker', 'image', 'rm', pushed_image], ok=False)

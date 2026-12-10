@@ -1,7 +1,10 @@
 import './style.css'
 
 const repository = 'https://github.com/helibin/xfer'
-const syncImage = 'hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8'
+const syncVersion = '1.3.2-local.20261210.1'
+const syncImage = `xfer-sync:${syncVersion}`
+const syncArchive = `xfer-sync-linux-amd64.tar.gz`
+const syncArchiveURL = new URL(`/releases/xfer-sync/${syncVersion}/${syncArchive}`, location.origin).href
 const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.2'
 const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
 const installerURL = new URL('/install.sh', location.origin).href
@@ -16,30 +19,20 @@ const snippet = (id, label, text, kind = 'sh') => `
 const upload = `printf 'hello xfer\\n' > hello.txt\nxfer upload ./hello.txt YOUR_UNIQUE_PREFIX`
 const download = 'xfer download prefix YOUR_UNIQUE_PREFIX/ ./received'
 const syncEnv = `REGISTRY_SYNC_IMAGE=${syncImage}
-METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
-ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
-HUB_TOKEN=CHANGE_ME_HUB_TOKEN
-HUB_USERNAME=CHANGE_ME_HUB_READ_USER
-HUB_PASSWORD=CHANGE_ME_HUB_PASSWORD
-ACR_USERNAME=CHANGE_ME_ACR_WRITE_USER
-ACR_PASSWORD=CHANGE_ME_ACR_PASSWORD
-TCR_USERNAME=CHANGE_ME_TCR_WRITE_USER
-TCR_PASSWORD=CHANGE_ME_TCR_PASSWORD`
+HUB_TOKEN=CHANGE_ME_HUB_TOKEN`
 const syncConfig = `CONFIG_VERSION: 1
-HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN, MAX_BODY_BYTES: 1048576}
+HTTP: {LISTEN: ":8080", MAX_BODY_BYTES: 1048576}
 STORAGE: {PATH: /var/lib/registry-sync/queue.db}
 WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
 RECONCILE: {ENABLED: false, INTERVAL: 10m}
 SOURCES:
   - ID: hub
     REGISTRY: hub.example.invalid
-    USERNAME_ENV: HUB_USERNAME
-    PASSWORD_ENV: HUB_PASSWORD
     WEBHOOK_TOKEN_ENV: HUB_TOKEN
     PROVIDERS: [{TYPE: harbor}]
 TARGETS:
-  - {ID: acr, REGISTRY: acr.example.invalid, USERNAME_ENV: ACR_USERNAME, PASSWORD_ENV: ACR_PASSWORD}
-  - {ID: tcr, REGISTRY: tcr.example.invalid, USERNAME_ENV: TCR_USERNAME, PASSWORD_ENV: TCR_PASSWORD}
+  - {ID: acr, REGISTRY: acr.example.invalid}
+  - {ID: tcr, REGISTRY: tcr.example.invalid}
 POLICIES:
   - ID: public-images
     ENABLED: true
@@ -130,19 +123,24 @@ document.querySelector('#app').innerHTML = `
     </section>
 
     <section class="guide sync-section section-pad" id="sync">
-      <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 registry-sync 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
+      <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
       <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
-      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>本地已有候选为 registry-sync:1.3.1，固定 linux/amd64。新名称 xfer-sync 的公开固定标签尚未证实；下方保留已有版本的完整鉴权配置，不能当作仅 HUB_TOKEN 的新版本。</li></ul></div>
+      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>本地候选固定 linux/amd64，默认只配置 HUB_TOKEN，管理与指标路由关闭。xfer-sync 公开固定标签尚未证实，本页提供本地镜像归档；旧 1.3.1 不支持此最简配置。</li></ul></div>
       <ol class="steps">
-        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>检查固定版本的 Sync 镜像</h3><p>已有 1.3.1 候选以 SHA256 固定；本次公网读取未确认可匿名下载。先检查拉取结果，失败则保留配置并等待授权发布，不替换成臆造标签。</p>
-          ${snippet('sync-build', '拉取与检查 Sync 镜像', `docker pull --platform linux/amd64 ${syncImage} &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}' &&\n  mkdir -p xfer-sync-local && cd xfer-sync-local`)}
+        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>加载固定版本的本地 Sync 候选</h3><p>下载归档并核对 SHA256 后导入 Docker；这不会拉取或发布公网镜像。需要 Linux amd64 容器运行环境。</p>
+          ${snippet('sync-build', '加载与检查 Sync 镜像', `mkdir -p xfer-sync-local && cd xfer-sync-local &&\n  curl -fsSLO ${syncArchiveURL} &&\n  curl -fsSLO ${syncArchiveURL}.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c ${syncArchive}.sha256; else shasum -a 256 -c ${syncArchive}.sha256; fi) &&\n  gzip -dc ${syncArchive} | docker load &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}'`)}
           <p class="note">后续命令都在此主机的 <code>xfer-sync-local</code> 目录运行。Sync 是独立容器，不使用 Relay 安装器。</p>
-          <details class="legacy"><summary>已有完整单仓源码时，才从源码构建</summary><p>仅当你的源码已包含 <code>apps/sync</code> 和根目录 <code>sync-image</code> 目标，才可在仓库根运行 <code>make sync-image LOCAL_IMAGE=registry-sync:1.3.1-xfer-local</code>，再将 .env 的镜像值改为该本地标签。公开 GitHub main 目前仍是旧结构，克隆它不能执行此构建；首次使用请走上面的公开镜像路径。</p></details>
+          <p class="note">已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。</p><a href="/guides/sync-1.3.1.md">旧 1.3.1 完整配置与兼容说明 ↗</a>
         </li>
-        <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>把 .env 的 CHANGE_ME 值替换为自己环境中的值；三个 token 各自独立。不要把真实 .env 提交到仓库。</p>
+        <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。</p>
           ${snippet('sync-env', '保存为 .env', syncEnv, 'dotenv')}
           <p>把 config.yaml 的 <code>hub.example.invalid</code>、<code>acr.example.invalid</code>、<code>tcr.example.invalid</code> 替换成各 Registry 的主机名，不含协议或命名空间。按实际 ACR/TCR 命名空间修改策略的 PREFIX；本例两边均为 public。</p>
           ${snippet('sync-config', '保存为 config.yaml', syncConfig, 'yaml')}
+          <details class="legacy"><summary>可选：私有 Registry 登录、管理与指标</summary><p>配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。</p><p>为需要登录的 SOURCES 或 TARGETS 条目添加 USERNAME_ENV 与 PASSWORD_ENV，再在 .env 中填写它们引用的环境变量。源 Hub 仅授予读权限，目标仅授予所需命名空间写权限。</p>
+            ${snippet('sync-private', '私有仓库配置示例', 'SOURCES:\n  - ID: hub\n    REGISTRY: hub.example.invalid\n    USERNAME_ENV: HUB_USERNAME\n    PASSWORD_ENV: HUB_PASSWORD\n    WEBHOOK_TOKEN_ENV: HUB_TOKEN\n    PROVIDERS: [{TYPE: harbor}]\n# .env: HUB_USERNAME=... and HUB_PASSWORD=...\n# Add equivalent references to private TARGETS entries.', 'yaml')}
+            <p>仅在需要管理或指标时，在 HTTP 中加入对应引用，并在 .env 设置独立密钥；显式引用但缺少密钥会拒绝启动。API_CLIENTS 可独立启用有限权限，关闭 admin 不影响已有客户端权限。反向代理仍只公开事件路径。</p>
+            ${snippet('sync-optional-http', '可选 HTTP 密钥配置', 'HTTP:\n  LISTEN: ":8080"\n  MAX_BODY_BYTES: 1048576\n  METRICS_TOKEN_ENV: METRICS_TOKEN\n  ADMIN_TOKEN_ENV: ADMIN_TOKEN\n# .env: set two distinct bearer tokens, each different from HUB_TOKEN.', 'yaml')}
+          </details>
           <p>Compose 只监听本机回环地址，用命名卷保存 SQLite 队列，单实例运行。不要让两个实例共用活动队列，也不要用删卷来处理启动失败。</p>
           ${snippet('sync-compose', '保存为 compose.yaml', compose, 'yaml')}
         </li>
@@ -197,6 +195,15 @@ async function copy(button, target) {
 document.addEventListener('command', (event) => {
   if (event.command === '--copy') copy(event.source, event.target)
 }, true)
+// Keep horizontal code navigation reliable when the browser selects another scroller.
+document.addEventListener('keydown', (event) => {
+  const region = event.target
+  if (!region.matches?.('pre[tabindex="0"][role="region"]') || region.scrollWidth <= region.clientWidth) return
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !getSelection().isCollapsed) return
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  region.scrollLeft += event.key === 'ArrowRight' ? 40 : -40
+})
 if (!('CommandEvent' in window)) {
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented) return
@@ -216,6 +223,20 @@ function updateThemeLabel() {
 }
 
 const localeText = {
+  "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub and writes them to target registries according to policy. It uses an independent Docker image and configuration, without the Relay CLI or Kodo.",
+  "本地候选固定 linux/amd64，默认只配置 HUB_TOKEN，管理与指标路由关闭。xfer-sync 公开固定标签尚未证实，本页提供本地镜像归档；旧 1.3.1 不支持此最简配置。": "The local candidate targets linux/amd64. Only HUB_TOKEN is configured by default, with administration and metrics disabled. A public fixed xfer-sync tag is unconfirmed; this page provides a local image archive. Version 1.3.1 does not support this minimal configuration.",
+  "加载固定版本的本地 Sync 候选": "Load the pinned local Sync candidate",
+  "下载归档并核对 SHA256 后导入 Docker；这不会拉取或发布公网镜像。需要 Linux amd64 容器运行环境。": "Download the archive, verify SHA256 and import it into Docker. This does not pull or publish a public image. A Linux amd64 container runtime is required.",
+  "加载与检查 Sync 镜像": "Load and inspect the Sync image",
+  "已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。": "For registry-sync:1.3.1, keep its complete authentication configuration. The minimal example below requires the new candidate.",
+  "旧 1.3.1 完整配置与兼容说明 ↗": "Version 1.3.1 configuration and compatibility notes ↗",
+  "只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。": "Set HUB_TOKEN to a dedicated event secret. Administration and metrics are disabled by default and return 404 when omitted. Never reuse an administration key or commit a real .env.",
+  "可选：私有 Registry 登录、管理与指标": "Optional: private registry credentials, administration and metrics",
+  "配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。": "Registry credentials are omitted for existing authorized environments that permit anonymous access. Private Hub, ACR and TCR registries need their own least-privilege accounts. Do not enable anonymous writes to simplify setup.",
+  "为需要登录的 SOURCES 或 TARGETS 条目添加 USERNAME_ENV 与 PASSWORD_ENV，再在 .env 中填写它们引用的环境变量。源 Hub 仅授予读权限，目标仅授予所需命名空间写权限。": "Add USERNAME_ENV and PASSWORD_ENV to each SOURCES or TARGETS entry that requires login, then set those environment variables in .env. Grant source read access and target write access only to the required namespaces.",
+  "私有仓库配置示例": "Private registry configuration example",
+  "仅在需要管理或指标时，在 HTTP 中加入对应引用，并在 .env 设置独立密钥；显式引用但缺少密钥会拒绝启动。API_CLIENTS 可独立启用有限权限，关闭 admin 不影响已有客户端权限。反向代理仍只公开事件路径。": "Enable administration or metrics only when needed by adding the corresponding HTTP references and distinct secrets in .env. Missing referenced secrets prevent startup. Scoped API_CLIENTS work independently of admin. Keep the reverse proxy limited to event paths.",
+  "可选 HTTP 密钥配置": "Optional HTTP secret configuration",
   "默认安装到 ": "Installs into ",
   "。已有 PATH 可直接运行；缺少时安装器为默认 Bash/Zsh 保存配置，打开新终端后生效。当前终端可使用安装器打印的完整路径；其他 Shell 按提示自行配置。": ". If it is already on PATH, run xfer directly. Otherwise the installer saves the default Bash/Zsh configuration for new terminals. Use the printed full path in this terminal; configure other shells as instructed.",
   "填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备所需工具。": "Enter your AK/SK, the same bucket and prefix; press Enter to skip Harbor. The wizard prepares the required tools automatically.",
