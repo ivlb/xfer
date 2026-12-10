@@ -130,6 +130,24 @@ func (s *Store) object(key string) string {
 	return path.Join(s.root, "objects", base64.RawURLEncoding.EncodeToString([]byte(key)))
 }
 
+// A hard link publishes complete bytes atomically without replacing a server file.
+// Metadata stays in the legacy layout so existing clients can still read new uploads.
+func (s *Store) publishFile(key string, m domain.Manifest) error {
+	if m.Kind != "file" || strings.Contains(key, "/") {
+		return nil
+	}
+	if key == "objects" || strings.HasPrefix(key, ".") {
+		return domain.E(domain.InvalidPath, "SFTP filename is reserved")
+	}
+	if err := s.safe(s.root, true); err != nil {
+		return err
+	}
+	if err := s.client.Link(path.Join(s.object(key), "payload"), path.Join(s.root, key)); err != nil {
+		return domain.E(domain.Conflict, "cannot publish server filename; it may exist or the server may not support hard links; legacy object kept for recovery")
+	}
+	return nil
+}
+
 // Reject symlinks and require the server's canonical path to stay under the configured root.
 func (s *Store) safe(p string, directory bool) error {
 	info, err := s.client.Lstat(p)
@@ -205,9 +223,19 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
 	if opts.Overwrite {
 		return domain.ObjectInfo{}, domain.E(domain.UnsupportedCapability, "SFTP 不覆盖远端对象；请使用新 key")
 	}
+	if m.Kind == "file" && !strings.Contains(key, "/") {
+		if key == "objects" || strings.HasPrefix(key, ".") {
+			return domain.ObjectInfo{}, domain.E(domain.InvalidPath, "SFTP filename is reserved")
+		}
+		if _, e := s.client.Lstat(path.Join(s.root, key)); e == nil {
+			return domain.ObjectInfo{}, domain.E(domain.Conflict, "server filename already exists")
+		} else if !errors.Is(e, os.ErrNotExist) {
+			return domain.ObjectInfo{}, domain.E(domain.Internal, "cannot check server filename")
+		}
+	}
 	if old, err := s.Stat(ctx, key); err == nil {
 		if old.Manifest.Digest == m.Digest && old.Manifest.Kind == m.Kind {
-			return old, nil
+			return old, s.publishFile(key, m)
 		}
 		return domain.ObjectInfo{}, domain.E(domain.Conflict, "SFTP key 已存在；请使用新 key")
 	} else if domain.Code(err) != domain.NotFound {
@@ -246,6 +274,10 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
 	if err != nil {
 		return domain.ObjectInfo{}, domain.E(domain.Internal, "无法创建 SFTP 文件")
 	}
+	if err := f.Chmod(0600); err != nil {
+		f.Close()
+		return domain.ObjectInfo{}, domain.E(domain.Internal, "无法限制 SFTP 文件权限")
+	}
 	h := sha256.New()
 	n, copyErr := io.Copy(io.MultiWriter(f, h), r)
 	closeErr := f.Close()
@@ -276,6 +308,9 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, m domain.Manif
 	}
 	if err := s.client.Rename(tmp, s.object(key)); err != nil {
 		return domain.ObjectInfo{}, domain.E(domain.Conflict, "SFTP 发布失败或 key 已存在；可用相同 key 重试")
+	}
+	if err := s.publishFile(key, m); err != nil {
+		return domain.ObjectInfo{}, err
 	}
 	return domain.ObjectInfo{Manifest: m}, nil
 }

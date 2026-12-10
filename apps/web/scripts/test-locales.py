@@ -36,7 +36,8 @@ assert origin.startswith(('http://localhost:', 'http://127.0.0.1:')), origin
 browser('goto', '--url', origin)
 baseline = evaluate('[...document.querySelectorAll("code[id]")].map(n=>[n.id,n.textContent])')
 assert {name for name, _ in baseline} >= {'source-install', 'relay-init', 'relay-test', 'relay-upload', 'relay-download', 'ssh-upload', 'ssh-download'}, baseline
-assert len(baseline) == 16, len(baseline)
+assert len(baseline) == 17, len(baseline)
+assert dict(baseline)['source-install'] == f'curl -fsSL {origin}/install.sh | sh'
 for width, height in [(1440, 900), (390, 844)]:
     for language in ['zh-CN', 'en']:
         if evaluate('document.documentElement.lang') != language:
@@ -100,7 +101,7 @@ for width, height in [(1440, 900), (390, 844)]:
         browser('viewport', '--width', str(width), '--height', str(height),
                 *(['--mobile'] if width == 390 else []))
         capture = browser('screenshot')
-        destination = Path(__file__).resolve().parents[1] / 'evidence' / f'first-use-20261210-{language}-{width}px.png'
+        destination = Path(__file__).resolve().parents[1] / 'evidence' / f'first-use-20261210-local2-{language}-{width}px.png'
         shutil.copyfile(capture['path'], destination)
         evaluate('(document.documentElement.style.scrollBehavior="auto")')
         for anchor in ['install', 'configure', 'transfer']:
@@ -110,6 +111,13 @@ for width, height in [(1440, 900), (390, 844)]:
             capture = browser('screenshot')
             path = destination.with_name(destination.stem + f'-{anchor}.png')
             shutil.copyfile(capture['path'], path)
+        evaluate('([...document.querySelectorAll("details")].forEach(n=>n.open=true),true)')
+        for diagram in ['harbor', 'zot']:
+            selector = f'img[src="/guides/{diagram}-webhook.svg"]'
+            assert evaluate(f'document.querySelector({json.dumps(selector)}).complete && document.querySelector({json.dumps(selector)}).naturalWidth === 760')
+            evaluate(f'document.querySelector({json.dumps(selector)}).scrollIntoView()')
+            capture = browser('screenshot')
+            shutil.copyfile(capture['path'], destination.with_name(destination.stem + f'-{diagram}.png'))
         print(f'PASS {language} {width}px: metadata, refresh, three steps, downloads, both guides, {len(baseline)} real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot={destination}', flush=True)
 console = browser('console', '--limit', '100')
 assert not console['truncated'] and not console['entries'], console

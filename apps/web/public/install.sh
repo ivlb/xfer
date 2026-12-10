@@ -2,9 +2,11 @@
 set -eu
 
 DEFAULT_RELEASE_BASE_URL="http://localhost:4173/releases"
+DEFAULT_VERSION="0.1.0-local.20261210.2"
 RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-$DEFAULT_RELEASE_BASE_URL}"
-VERSION="${XFER_VERSION:-latest}"
+VERSION="${XFER_VERSION:-$DEFAULT_VERSION}"
 INSTALL_DIR="${XFER_INSTALL_DIR:-$HOME/.local/bin}"
+requested_install_dir="$INSTALL_DIR"
 
 fail() {
   printf 'xfer install: %s\n' "$*" >&2
@@ -114,12 +116,34 @@ fi
 check_destination
 if [ -f "$destination" ] && cmp -s "$staged" "$destination"; then
   printf 'already installed at %s (%s)\n' "$destination" "$version_output"
-  exit 0
+else
+  action=installed
+  if [ -f "$destination" ]; then action=updated; fi
+  mv -f "$staged" "$destination"
+  printf '%s %s (%s)\n' "$action" "$destination" "$version_output"
 fi
-action=installed
-if [ -f "$destination" ]; then action=updated; fi
-mv -f "$staged" "$destination"
-printf '%s %s (%s)\n' "$action" "$destination" "$version_output"
-if [ "$action" = installed ]; then
-  printf 'add %s to PATH if needed, then run: xfer init\n' "$INSTALL_DIR"
-fi
+case ":$PATH:" in
+  *":$INSTALL_DIR:"*|*":$requested_install_dir:"*) printf 'Run: xfer init\n' ;;
+  *)
+    # A child process cannot change its parent PATH. Only known default shell files
+    # receive an idempotent line; custom bin directories and other shells stay manual.
+    profile=''
+    if [ "$requested_install_dir" = "$HOME/.local/bin" ]; then
+      case "${SHELL:-}" in
+        */zsh) if [ -z "${ZDOTDIR:-}" ]; then profile="$HOME/.zshrc"; fi ;;
+        */bash) profile="$HOME/.bashrc" ;;
+      esac
+    fi
+    line='export PATH="$HOME/.local/bin:$PATH" # xfer installer'
+    if [ -n "$profile" ] && [ ! -L "$profile" ] && { [ ! -e "$profile" ] || [ -f "$profile" ]; }; then
+      if ! grep -Fqx "$line" "$profile" 2>/dev/null; then
+        if ! printf '\n%s\n' "$line" >> "$profile"; then profile=''; fi
+      fi
+      [ -z "$profile" ] || printf 'PATH saved in %s; open a new interactive shell to use xfer. This terminal is unchanged.\n' "$profile"
+    else
+      profile=''
+    fi
+    [ -n "$profile" ] || printf 'PATH is missing %s; add it to your shell startup configuration. No shell file was changed.\n' "$INSTALL_DIR"
+    printf 'Use now without restarting: "%s/xfer" init\n' "$INSTALL_DIR"
+    ;;
+esac

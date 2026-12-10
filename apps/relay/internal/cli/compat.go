@@ -128,7 +128,7 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 
 var workflowUsage = map[string]string{
 	"init":     "用法: xfer init\n",
-	"upload":   "用法: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
-	"download": "用法: xfer download <镜像|@镜像列表文件> [下载目录]\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n",
+	"upload":   "SSH: xfer upload <文件>\n七牛: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
+	"download": "SSH: xfer download <文件名>  (保存到当前目录)\n七牛: xfer download <镜像|@镜像列表文件> [下载目录]\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n",
 	"harbor":   "用法: xfer harbor <镜像|本地镜像包|@镜像列表文件>\n      xfer harbor pull <镜像>\n      xfer harbor login\n",
 }

@@ -265,7 +265,7 @@ func initSSH(ctx context.Context, in *bufio.Reader, out io.Writer, t *term.Termi
 	if err != nil {
 		return domain.E(domain.InvalidConfig, "无法保存配置")
 	}
-	fmt.Fprintf(out, "已添加 SSH/SFTP profile %s，原配置已保留；使用 xfer put/get，七牛 upload/download 仍使用原配置。\r\n", name)
+	fmt.Fprintf(out, "已添加 SSH/SFTP profile %s，原配置已保留；使用 xfer upload 文件名 / xfer download 文件名，旧 put/get 参数仍可使用。\r\n", name)
 	return nil
 }
 

@@ -147,3 +147,7 @@ summary { padding-block: 8px; cursor: pointer; color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .path-action, .brand-mark { border: 1px solid ButtonText; } }
+/* Configuration diagrams keep readable labels; narrow screens can scroll the image. */
+.webhook-diagram { margin: 1.5rem 0; overflow-x: auto; }
+.webhook-diagram img { display: block; width: 100%; min-width: 600px; height: auto; }
+.webhook-diagram figcaption { margin-top: .75rem; font-size: .85rem; color: var(--muted); }

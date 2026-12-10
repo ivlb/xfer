@@ -4,21 +4,20 @@
 
 ## 第一步：安装
 
-本地候选 `0.1.0-local.20261210.1` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[本机入门页](http://127.0.0.1:4174/#install)选择平台下载，或在两台设备各自运行自动选包安装：
+本地候选 `0.1.0-local.20261210.2` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[本机入门页](http://127.0.0.1:4174/#install)选择平台下载，或在两台设备各自运行自动选包安装：
 
 ```bash
-curl -fsSL http://127.0.0.1:4174/install.sh | XFER_VERSION=0.1.0-local.20261210.1 sh
-export PATH="$HOME/.local/bin:$PATH"
+curl -fsSL http://127.0.0.1:4174/install.sh | sh
 xfer version
 ```
 
-本机 HTTP 预览只在运行它的电脑上可达；这些新功能尚未公开发布。自动安装会校验 SHA256，默认安装到 `~/.local/bin`，无需 Go 或 sudo。直接下载后解压，把 `xfer` 放入 PATH，或用完整路径运行。PATH 的 export 对当前终端生效；需要长期使用时再加入自己的 shell 配置。
+本机 HTTP 预览只在运行它的电脑上可达；这些新功能尚未公开发布。安装器固定本次可下载版本、自动选平台并校验 SHA256，默认安装到 `~/.local/bin`，无需 Go 或 sudo。已有 PATH 时直接运行；缺少时仅为默认 Bash/Zsh 保存配置，打开新的交互 Shell 后生效，当前终端使用安装器打印的完整路径。未知 Shell、自定义目录、ZDOTDIR 和符号链接配置文件由用户自行配置，安装器不擅自修改。子 Shell 不能改变父终端 PATH。
 
 开发者源码安装、公开旧包和发布验证边界见[开发指南](docs/development.md)。
 
 ## 第二步：配置七牛或自有中转机
 
-先在七牛控制台准备一个你有读写权限的对象存储空间，以及对应的 Access Key 和 Secret Key。选择七牛时，`xfer init` 会在用户数据目录准备官方固定版本 qshell（v2.22.1），先做 SHA256 校验再原子安装；不改系统 PATH、不使用 sudo。普通 `xfer put/get` 直接复用 Go SDK，不需要 qshell。第一次建议用测试空间，不必安装 Docker 或 zstd。
+选择七牛时，先准备有读写权限的 Bucket 与 AK/SK；向导会自动准备所需工具。选择 SSH 时，准备下述专用服务器目录。普通文件传输不需要 Docker 或 zstd。
 
 ```bash
 xfer init
@@ -33,20 +32,24 @@ xfer init
 
 先由服务器管理员准备专用目录（例如 `/srv/xfer-relay`）、SFTP 子系统和授权公钥，并通过可信渠道核对 SSH 主机指纹，写入两端各自的 `known_hosts`。不能把未核对的 `ssh-keyscan` 输出直接视为可信。向导填写实际 `host:port`，不读取 `~/.ssh/config` 的别名或跳板配置；加密私钥先由用户通过 `ssh-add` 加入现有 agent。
 
-中转机和下载机各运行一次 `xfer init`，选择 SSH/SFTP、填同一服务器和目录。新增 profile 会成为 `put/get` 的默认 profile；原有 `workflow.json` 七牛配置和 YAML 中其他 profile/storage 保留。文件示例：
+中转机和下载机各运行一次 `xfer init`，选择 SSH/SFTP、填同一服务器和目录。新增 profile 成为默认中转，原有七牛配置与其他 profile 保留。两端在各自不同的本地目录操作：
 
 ```sh
 # 中转机：在本机创建并上传文件，记下打印的 SHA256
 printf 'hello xfer\n' > hello.txt
-xfer put ./hello.txt --key first-use/hello.txt --json
+xfer upload hello.txt --json
 
 # 下载机：完成自己的 xfer init 后执行
-xfer get first-use/hello.txt -o ./received-hello.txt --json
-shasum -a 256 ./received-hello.txt
-cat ./received-hello.txt
+xfer download hello.txt --json
+shasum -a 256 hello.txt
+cat hello.txt
 ```
 
-成功标志是两端 `digest` 与本地 SHA256 一致、内容为 `hello xfer`。同 key 同内容重复上传可成功；同 key 不同内容返回 `CONFLICT`，换新 key 即可，SFTP 不提供远端覆盖、删除或 task resume。握手/传输最多容忍 30 秒网络无进展；SIGINT 取消返回 130，失败或中断后可重跑原 `put/get`。发布前的暂存目录不作为对象可见，断连后可能残留权限 0700 的 `.part-*`，由服务器管理员确认没有活动上传后清理。
+成功标志是两端 `digest` 与本地 SHA256 一致、内容为 `hello xfer`。接收默认写入当前目录；上传和下载都拒绝已有同名文件。服务器配置目录中的 `hello.txt` 是原始文件，可直接 `cat`，不是自定义对象封装；它与 `objects/` 中受限 payload 为同一文件的硬链接，权限 0600。保留元数据供摘要校验和旧客户端读取，不要独立修改或删除；修改原始文件将导致下载校验失败。
+
+旧 `xfer put <path> --key <key>` 与 `xfer get <key> -o <path>` 参数及旧对象继续可读；带路径的旧 key 保留旧存储布局。新文件名不能是隐藏名称或保留名称 objects。服务器须支持 SFTP hardlink 扩展且目录位于同一文件系统；数据先写入私有暂存目录、校验后发布对象，再以不覆盖硬链接原子发布服务器文件。硬链接不支持、目标冲突或断连时不修改既有文件；可能保留完整旧布局对象，管理员确认后可读取恢复，或用旧 put 命令在恢复硬链接能力后重试。不要自动回滚删除服务器数据。
+
+SFTP 不提供远端覆盖、删除或 task resume；握手/传输最多容忍 30 秒无进展，SIGINT 退出 130。发布前的暂存目录不作为对象可见；断连残留的 0700 `.part-*` 仅由管理员在确认无活动上传后清理。
 
 配置按当前用户保存，换目录也能用，不需要项目 `.env`。AK/SK 存在权限为 `0600` 的本地明文 `workflow.json` 中，请勿分享。默认位置是 macOS 的 `~/Library/Application Support/xfer/` 或 Linux 的 `~/.config/xfer/`（支持 `XDG_CONFIG_HOME`），也可用绝对路径 `XFER_HOME` 隔离。旧版使用 `.env` 的用户升级后需重新初始化一次；旧文件不会被自动导入或删除。`put/get` 使用独立的 `config.yaml`。
 
@@ -72,7 +75,7 @@ demo_dir=$(mktemp -d) && cd "$demo_dir" &&
 
 | 想做什么 | 从源码安装 | 官网新版安装器发布后 |
 | --- | --- | --- |
-| 升级 | 更新仓库后再运行 `make install` | 重跑原安装命令，安装官网 `latest` |
+| 升级 | 更新仓库后再运行 `make install` | 重跑原安装命令，安装脚本固定且已提供的版本 |
 | 回退 | 从所需版本的源码运行 `make install` | 用 `XFER_VERSION` 指定仍可下载的版本 |
 | 卸载 | 在仓库根目录运行 `make uninstall` | 使用 `--uninstall` 参数 |
 
@@ -94,7 +97,7 @@ curl -fsSL https://xfer.vlb.cn/install.sh | sh -s -- --uninstall
 
 | 看到什么 | 怎么做 |
 | --- | --- |
-| `xfer: command not found` | 先执行第一步的 `export PATH=...`，再用 `command -v xfer` 确认运行的是哪一个文件。 |
+| `xfer: command not found` | 按安装器提示打开新交互 Shell，或用打印的完整路径；未知 Shell 请手动配置 PATH。 |
 | `release not found` 或 `404` | 该版本或平台的安装包未发布。先检查 `uname -sm`，不要重复执行同一命令；可以改走源码安装。 |
 | `xfer init` 还要求选择 `.env` 目录 | 运行的是旧版。先安装仓库里的新版本，再运行 `xfer init`。 |
 | qshell 官方下载超时或校验失败 | 检查网络后重跑 `xfer init`；归档会保留在用户数据目录，校验通过前不会替换可用文件。普通 `xfer put/get` 不依赖 qshell。 |

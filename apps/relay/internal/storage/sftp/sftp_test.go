@@ -394,6 +394,60 @@ func TestSFTPFileKeyAfterUnrelatedAgentKey(t *testing.T) {
 	s.Close()
 }
 
+func TestSFTPRawFileAndLegacyRead(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	t.Setenv("SSH_AUTH_SOCK", "")
+	s, err := Open(context.Background(), f.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	data := []byte("usable without xfer\n")
+	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	raw := filepath.Join(f.Config.Root, "hello.txt")
+	got, err := os.ReadFile(raw)
+	if err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("raw server file: %q %v", got, err)
+	}
+	info, _ := os.Stat(raw)
+	if info.Mode().Perm() != 0600 {
+		t.Fatal("raw file permissions", info.Mode())
+	}
+	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); domain.Code(err) != domain.Conflict {
+		t.Fatal("existing raw name", err)
+	}
+	for _, key := range []string{"objects", ".hidden"} {
+		if _, err := s.Put(context.Background(), key, bytes.NewReader(data), manifest(key, data), domain.PutOptions{}); domain.Code(err) != domain.InvalidPath {
+			t.Fatal("reserved filename", key, err)
+		}
+	}
+	if err := os.Remove(raw); err != nil {
+		t.Fatal(err)
+	}
+	// The retained manifest/payload directory is exactly the pre-change layout.
+	r, m, err := s.Get(context.Background(), "hello.txt")
+	if err != nil {
+		t.Fatal("legacy read", err)
+	}
+	got, err = io.ReadAll(r)
+	r.Close()
+	if err != nil || !bytes.Equal(got, data) || m.Manifest.Digest != manifest("hello.txt", got).Digest {
+		t.Fatal("legacy content", err)
+	}
+	if err := os.WriteFile(raw, []byte("foreign file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Put(context.Background(), "hello.txt", bytes.NewReader(data), manifest("hello.txt", data), domain.PutOptions{}); domain.Code(err) != domain.Conflict {
+		t.Fatal("unmanaged file overwritten", err)
+	}
+	got, _ = os.ReadFile(raw)
+	if string(got) != "foreign file" {
+		t.Fatal("unmanaged file changed")
+	}
+}
+
 func TestSFTPStalledUploadTimeout(t *testing.T) {
 	f := newFixture(t, t.TempDir())
 	t.Setenv("SSH_AUTH_SOCK", "")

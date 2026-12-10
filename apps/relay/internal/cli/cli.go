@@ -50,15 +50,34 @@ type check struct {
 }
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) != 0 {
-		if _, ok := workflowUsage[args[0]]; ok {
-			return workflow(ctx, args[0], args[1:], os.Stdin, stdout, stderr)
-		}
-	}
 	jsonOutput := false
 	for _, arg := range args {
 		if arg == "--json" {
 			jsonOutput = true
+		}
+	}
+	if len(args) != 0 {
+		if _, ok := workflowUsage[args[0]]; ok {
+			if len(args) == 2 && (args[1] == "--help" || args[1] == "-h" || args[1] == "help") {
+				fmt.Fprint(stdout, workflowUsage[args[0]])
+				return 0
+			}
+			// SSH uses the native transfer pipeline; Kodo retains its existing workflow.
+			native := false
+			if args[0] == "upload" || args[0] == "download" {
+				paths, err := config.ResolvePaths()
+				if err != nil {
+					return fail(err, jsonOutput, stdout, stderr, "")
+				}
+				cfg, profile, err := config.Load(paths.Config, "")
+				if err != nil {
+					return fail(err, jsonOutput, stdout, stderr, "")
+				}
+				native = cfg.Storages[profile.Storage].Type == "sftp"
+			}
+			if !native {
+				return workflow(ctx, args[0], args[1:], os.Stdin, stdout, stderr)
+			}
 		}
 	}
 	opts, positionals, err := parse(args)
@@ -225,7 +244,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	a := app.App{Provider: local.Store{Root: paths.Objects}, Tasks: tasks, Tmp: paths.Tmp, MaxWorkingBytes: profile.MaxWorkingBytes}
-	if selected.Type == "sftp" && (cmd == "put" || cmd == "get") {
+	if selected.Type == "sftp" && (cmd == "put" || cmd == "get" || cmd == "upload" || cmd == "download") {
 		store, err := sftp.Open(ctx, selected)
 		if err != nil {
 			return fail(err, jsonOutput, stdout, stderr, "")
@@ -249,6 +268,35 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		a.MaxWorkingBytes = min(a.MaxWorkingBytes, kodo.MaxSize)
 	}
 	var t state.Task
+	if cmd == "upload" || cmd == "download" {
+		if len(args) != 1 || opts.key != "" || opts.output != "" || opts.overwrite {
+			return fail(domain.E(domain.InvalidConfig, "usage: xfer upload <file> | xfer download <filename>"), jsonOutput, stdout, stderr, "")
+		}
+		if cmd == "upload" {
+			info, e := os.Lstat(args[0])
+			if e != nil || !info.Mode().IsRegular() {
+				return fail(domain.E(domain.InvalidPath, "upload requires a regular file"), jsonOutput, stdout, stderr, "")
+			}
+			opts.key = filepath.Base(args[0])
+			if _, e := a.Provider.Stat(ctx, opts.key); e == nil {
+				return fail(domain.E(domain.Conflict, "filename already exists on server"), jsonOutput, stdout, stderr, "")
+			} else if domain.Code(e) != domain.NotFound {
+				return fail(e, jsonOutput, stdout, stderr, "")
+			}
+			cmd = "put"
+		} else {
+			if filepath.Base(args[0]) != args[0] || domain.ValidKey(args[0]) != nil {
+				return fail(domain.E(domain.InvalidPath, "download requires a filename without a remote path"), jsonOutput, stdout, stderr, "")
+			}
+			opts.output = args[0]
+			if _, e := os.Lstat(opts.output); e == nil {
+				return fail(domain.E(domain.Conflict, "local filename already exists"), jsonOutput, stdout, stderr, "")
+			} else if !errors.Is(e, os.ErrNotExist) {
+				return fail(domain.E(domain.InvalidPath, "cannot check local filename"), jsonOutput, stdout, stderr, "")
+			}
+			cmd = "get"
+		}
+	}
 	switch cmd {
 	case "put":
 		if len(args) != 1 || opts.key == "" || opts.output != "" {

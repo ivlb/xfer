@@ -2,10 +2,10 @@ import './style.css'
 
 const repository = 'https://github.com/helibin/xfer'
 const syncImage = 'hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8'
-const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.1'
+const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.2'
 const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
-const installerURL = new URL('../install.sh', new URL(`${releaseBase}/`, location.href)).href
-const install = `curl -fsSL ${installerURL} | XFER_VERSION=${releaseVersion} sh\nexport PATH="$HOME/.local/bin:$PATH"`
+const installerURL = new URL('/install.sh', location.origin).href
+const install = `curl -fsSL ${installerURL} | sh`
 const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const snippet = (id, label, text, kind = 'sh') => `
   <div class="snippet" data-kind="${kind}">
@@ -101,28 +101,29 @@ document.querySelector('#app').innerHTML = `
       <ol class="steps">
         <li id="install"><div class="step-label">两台设备 · 终端</div><h3>下载 xfer</h3><p>本地候选，尚未公开发布。选择平台直接下载，或用下方命令自动选包并校验安装。无需 Go 或 sudo。</p>
           <div class="inline-links downloads">${[['darwin-amd64', 'macOS Intel'], ['darwin-arm64', 'macOS Apple Silicon'], ['linux-amd64', 'Linux amd64'], ['linux-arm64', 'Linux arm64']].map(([platform, label]) => `<a download href="${escapeHTML(releaseBase)}/${escapeHTML(releaseVersion)}/xfer-${platform}.tar.gz">${label} ↓</a>`).join('')}</div>
-          <p class="note">解压后把 xfer 放到 PATH 中，或使用自动安装命令。默认安装到 <code>~/.local/bin</code>。</p>
+          <p class="note">默认安装到 <code>~/.local/bin</code>。已有 PATH 可直接运行；缺少时安装器为默认 Bash/Zsh 保存配置，打开新终端后生效。当前终端可使用安装器打印的完整路径；其他 Shell 按提示自行配置。</p>
           ${snippet('source-install', '自动安装', install)}
           <p class="note"><span>候选版本：</span><code>${escapeHTML(releaseVersion)}</code></p>
         </li>
         <li id="configure"><div class="step-label">两台设备 · 终端</div><h3>配置中转</h3><p>两端运行向导，选择相同的中转方式。</p>
           ${snippet('relay-init', '配置向导', 'xfer init')}
-          <p><strong>七牛 Kodo：</strong>填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备官方 qshell，无需另外安装。</p>
+          <p><strong>七牛 Kodo：</strong>填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备所需工具。</p>
           <p><strong>自有 SSH 服务器：</strong>填入地址、用户名、已存在的目录、私钥和可信 known_hosts；两端使用同一个远端目录。</p>
           <p class="note">凭据只在本机输入和保存，请勿分享配置文件。配置后可选检查连接；检查不会上传或删除文件，也不证明读写权限。</p>
           ${snippet('relay-test', '可选连接检查', 'xfer test')}
         </li>
-        <li id="transfer"><div class="step-label">上传端 → 接收端</div><h3>收发文件</h3><p>按你在第 2 步选择的方式操作。把示例前缀或 key 换成这次传输的唯一名称。</p>
-          <details class="legacy" open><summary>七牛 Kodo</summary>
+        <li id="transfer"><div class="step-label">上传端 → 接收端</div><h3>收发文件</h3><p>两端可以在不同本地目录运行。SSH 使用文件名收发，共用向导中配置的服务器目录。</p>
+          <details class="legacy" open><summary>自有服务器 SSH/SFTP</summary>
+            ${snippet('ssh-upload', '上传端', "printf 'hello xfer\\n' > hello.txt\nxfer upload hello.txt")}
+            ${snippet('ssh-download', '接收端', 'xfer download hello.txt\ncat hello.txt')}
+            <p class="result">文件下载到当前目录并自动核对 SHA256；服务器目录中的 hello.txt 也可直接读取。同名文件拒绝覆盖。</p>
+          </details>
+          <details class="legacy"><summary>七牛 Kodo</summary>
             ${snippet('relay-upload', '上传端', upload)}
             ${snippet('relay-download', '接收端', download)}
             <p class="note">接收文件在 received 目录内，保留对象路径；下载后核对内容。</p>
           </details>
-          <details class="legacy"><summary>自有服务器 SSH/SFTP</summary>
-            ${snippet('ssh-upload', '上传端', "printf 'hello xfer\\n' > hello.txt\nxfer put ./hello.txt --key YOUR_UNIQUE_KEY")}
-            ${snippet('ssh-download', '接收端', 'xfer get YOUR_UNIQUE_KEY -o ./received.txt\ncat ./received.txt')}
-            <p class="result">SSH 下载自动核对摘要；看到 hello xfer 即完成第一次传输。</p>
-          </details>
+          <p class="note">旧版 put/get 参数和旧对象仍可读取。服务器须支持 SFTP 硬链接；不支持时原文件保持不变，安装或上传失败请按错误提示处理，不要删除 objects 元数据目录。</p>
         </li>
       </ol>
       <a class="next-guide" href="#sync">需要自动分发镜像？继续看 Sync 指南 <span aria-hidden="true">↗</span></a>
@@ -131,9 +132,9 @@ document.querySelector('#app').innerHTML = `
     <section class="guide sync-section section-pad" id="sync">
       <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 registry-sync 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
       <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
-      <div class="prepare"><h3>先准备好</h3><ul><li>一台运行 Linux 容器的 Docker 主机，装好 Docker Compose；可访问公开镜像、Hub 与目标 Registry。本例固定镜像为 <code>linux/amd64</code>，不是多架构镜像。macOS 需 Docker 的 Linux 虚拟机；ARM 主机需自行准备 amd64 仿真，本页未验证仿真运行。</li><li>Hub 读权限、ACR/TCR 写权限，以及事先建好的项目 / 命名空间。本例使用 Harbor Hub，匹配 <code>public/**</code>，目标仍保留 <code>public/</code>。</li><li>Hub 能访问的 HTTPS 反向代理和域名，转发至 Sync 主机；各端证书需受信任。配置中的 Hub/ACR/TCR 域名与凭据都是占位符，必须替换；公开 Sync 镜像地址保持原值。</li></ul></div>
+      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>本地已有候选为 registry-sync:1.3.1，固定 linux/amd64。新名称 xfer-sync 的公开固定标签尚未证实；下方保留已有版本的完整鉴权配置，不能当作仅 HUB_TOKEN 的新版本。</li></ul></div>
       <ol class="steps">
-        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>拉取固定版本的公开 Sync 镜像</h3><p>无需克隆源码。下方直接拉取公开的 <code>1.3.1</code>，并用 SHA256 digest 固定内容；检查结果应为 <code>linux/amd64</code>。</p>
+        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>检查固定版本的 Sync 镜像</h3><p>已有 1.3.1 候选以 SHA256 固定；本次公网读取未确认可匿名下载。先检查拉取结果，失败则保留配置并等待授权发布，不替换成臆造标签。</p>
           ${snippet('sync-build', '拉取与检查 Sync 镜像', `docker pull --platform linux/amd64 ${syncImage} &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}' &&\n  mkdir -p xfer-sync-local && cd xfer-sync-local`)}
           <p class="note">后续命令都在此主机的 <code>xfer-sync-local</code> 目录运行。Sync 是独立容器，不使用 Relay 安装器。</p>
           <details class="legacy"><summary>已有完整单仓源码时，才从源码构建</summary><p>仅当你的源码已包含 <code>apps/sync</code> 和根目录 <code>sync-image</code> 目标，才可在仓库根运行 <code>make sync-image LOCAL_IMAGE=registry-sync:1.3.1-xfer-local</code>，再将 .env 的镜像值改为该本地标签。公开 GitHub main 目前仍是旧结构，克隆它不能执行此构建；首次使用请走上面的公开镜像路径。</p></details>
@@ -152,7 +153,14 @@ document.querySelector('#app').innerHTML = `
         <li><div class="step-label">反向代理主机 + Harbor 管理界面</div><h3>让 Hub 的 Webhook 找到 Sync</h3><p>在你的 HTTPS 代理上将事件路径转发到 Docker 主机的 <code>127.0.0.1:18080</code>（代理同机时）。代理异机时需单独配置受保护的可达上游。保留 TLS，不记录 Authorization，不把 loopback URL 填给远端 Hub。</p>
           <p>在 Harbor 的 <strong>Projects → public → Webhooks</strong> 添加策略：HTTP，Default 或 CloudEvents，勾选 <strong>Artifact pushed</strong>，保持证书校验开启。Endpoint 填下方地址并替换域名；Auth Header 填 <code>Bearer </code> 加 .env 中实际的 <code>HUB_TOKEN</code>。末段 <code>hub</code> 对应配置的 SOURCES.ID。</p>
           ${snippet('sync-webhook', 'Harbor Webhook Endpoint', 'https://sync.example.invalid/v1/events/harbor/hub', 'text')}
-          <p class="note">本页默认示例使用 Harbor。如果 Hub 是 Zot，需要改用 Zot provider、匹配 EVENT_SOURCE 和事件路由；已拥有完整单仓源码时可查阅 <code>apps/sync/docs/zot-events.md</code>。公开 GitHub main 尚未提供这份文档，不能把 Harbor 示例直接作为 Zot 配置。</p>
+          <figure class="webhook-diagram"><img src="/guides/harbor-webhook.svg" alt="Harbor 2.14 Webhook 配置示意图" width="760" height="360" loading="lazy"><figcaption>Harbor 2.14 配置示意图，非产品截图。</figcaption></figure>
+          <p class="note">依据 Harbor 2.14 官方文档配置；Default 与 CloudEvents 均支持。认证令牌只用于事件路径，不复用管理密钥。</p>
+          <details class="legacy"><summary>Zot 2.1.23 Hub 配置</summary><p>在 Sync 的 SOURCES 中将 PROVIDERS 改为 [{TYPE: zot, EVENT_SOURCE: "https://hub.example.invalid", EVENT_TYPE_PREFIX: zotregistry}]，保持 ID: hub 和 WEBHOOK_TOKEN_ENV: HUB_TOKEN。将下方片段合并到 Zot 配置文件，保留原有存储、端口与鉴权。</p>
+            ${snippet('zot-config', 'Zot 配置文件片段', JSON.stringify({extensions:{events:{enable:true,source:'https://hub.example.invalid',typePrefix:'zotregistry',sinks:[{type:'http',address:'https://sync.example.invalid/v1/events/zot/hub',credentials:{token:'REPLACE_WITH_HUB_TOKEN'}}]}}}, null, 2), 'json')}
+            <p class="note">将 REPLACE_WITH_HUB_TOKEN 替换为 .env 中同一个 HUB_TOKEN；Zot 不会在 JSON 内展开环境变量。只配置 credentials.token，避免重复 Authorization。Zot 发送 CloudEvents binary；Sync 接受 image.updated，忽略其他已鉴权事件。重启 Zot 后推送测试标签并检查投递日志。</p>
+            <figure class="webhook-diagram"><img src="/guides/zot-webhook.svg" alt="Zot 2.1.23 HTTP sink 配置示意图" width="760" height="360" loading="lazy"><figcaption>Zot 2.1.23 配置示意图，非产品截图。</figcaption></figure>
+          </details>
+          <p class="inline-links"><a href="https://goharbor.io/docs/2.14.0/working-with-projects/project-configuration/configure-webhooks/">Harbor 2.14 官方文档 ↗</a><a href="https://zotregistry.dev/v2.1.23/articles/events/">Zot 2.1.23 官方文档 ↗</a></p>
         </li>
         <li><div class="step-label">能访问 Registry 的终端 + Docker 主机</div><h3>推送测试标签，核对两端结果</h3><p>把下面三个主机名换成与你 config.yaml 一致的值。使用你已有且获准分发的本地镜像，先替换 <code>YOUR_LOCAL_IMAGE:TAG</code>；登录时交互输入凭据。</p>
           ${snippet('sync-push', '推送测试镜像', 'docker login hub.example.invalid &&\n  docker tag YOUR_LOCAL_IMAGE:TAG hub.example.invalid/public/smoke:v1 &&\n  docker push hub.example.invalid/public/smoke:v1')}
@@ -208,6 +216,28 @@ function updateThemeLabel() {
 }
 
 const localeText = {
+  "默认安装到 ": "Installs into ",
+  "。已有 PATH 可直接运行；缺少时安装器为默认 Bash/Zsh 保存配置，打开新终端后生效。当前终端可使用安装器打印的完整路径；其他 Shell 按提示自行配置。": ". If it is already on PATH, run xfer directly. Otherwise the installer saves the default Bash/Zsh configuration for new terminals. Use the printed full path in this terminal; configure other shells as instructed.",
+  "填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备所需工具。": "Enter your AK/SK, the same bucket and prefix; press Enter to skip Harbor. The wizard prepares the required tools automatically.",
+  "两端可以在不同本地目录运行。SSH 使用文件名收发，共用向导中配置的服务器目录。": "Run from different local directories on each device. SSH sends and receives by filename through the server directory configured in the wizard.",
+  "文件下载到当前目录并自动核对 SHA256；服务器目录中的 hello.txt 也可直接读取。同名文件拒绝覆盖。": "Downloads go into the current directory and verify SHA256 automatically. The server directory also contains a directly readable hello.txt. Existing filenames are protected from overwrite.",
+  "旧版 put/get 参数和旧对象仍可读取。服务器须支持 SFTP 硬链接；不支持时原文件保持不变，安装或上传失败请按错误提示处理，不要删除 objects 元数据目录。": "Existing put/get options and legacy objects remain supported. The server must support SFTP hard links. On failure, existing files stay intact; follow the error message and keep the objects metadata directory.",
+  "源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。": "Read access to the source Hub, write access to the targets, and existing namespaces. This example matches public/** and retains public/.",
+  "Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。": "The Docker Compose host can reach the source and targets. Hub can deliver to the Sync event path over trusted HTTPS. Proxy only that path; keep administration and metrics private.",
+  "本地已有候选为 registry-sync:1.3.1，固定 linux/amd64。新名称 xfer-sync 的公开固定标签尚未证实；下方保留已有版本的完整鉴权配置，不能当作仅 HUB_TOKEN 的新版本。": "The available local candidate is registry-sync:1.3.1 for linux/amd64. A public fixed tag under xfer-sync is unconfirmed. The complete authentication configuration below belongs to the existing version and cannot be used as a HUB_TOKEN-only release.",
+  "检查固定版本的 Sync 镜像": "Check the pinned Sync image",
+  "已有 1.3.1 候选以 SHA256 固定；本次公网读取未确认可匿名下载。先检查拉取结果，失败则保留配置并等待授权发布，不替换成臆造标签。": "The existing 1.3.1 candidate is pinned by SHA256; anonymous public download could not be confirmed in this run. Check the pull result first. If it fails, keep the configuration and wait for an authorized release.",
+  "Harbor 2.14 配置示意图，非产品截图。": "Harbor 2.14 configuration diagram; not a product screenshot.",
+  "依据 Harbor 2.14 官方文档配置；Default 与 CloudEvents 均支持。认证令牌只用于事件路径，不复用管理密钥。": "Based on Harbor 2.14 official documentation. Both Default and CloudEvents are supported. Use the event token only for webhooks; never reuse an administration secret.",
+  "Zot 2.1.23 Hub 配置": "Configure a Zot 2.1.23 Hub",
+  "在 Sync 的 SOURCES 中将 PROVIDERS 改为 [{TYPE: zot, EVENT_SOURCE: \"https://hub.example.invalid\", EVENT_TYPE_PREFIX: zotregistry}]，保持 ID: hub 和 WEBHOOK_TOKEN_ENV: HUB_TOKEN。将下方片段合并到 Zot 配置文件，保留原有存储、端口与鉴权。": "In Sync SOURCES, set PROVIDERS to [{TYPE: zot, EVENT_SOURCE: \"https://hub.example.invalid\", EVENT_TYPE_PREFIX: zotregistry}], retaining ID: hub and WEBHOOK_TOKEN_ENV: HUB_TOKEN. Merge the following fragment into the Zot configuration, retaining storage, ports and authentication.",
+  "Zot 配置文件片段": "Zot configuration fragment",
+  "将 REPLACE_WITH_HUB_TOKEN 替换为 .env 中同一个 HUB_TOKEN；Zot 不会在 JSON 内展开环境变量。只配置 credentials.token，避免重复 Authorization。Zot 发送 CloudEvents binary；Sync 接受 image.updated，忽略其他已鉴权事件。重启 Zot 后推送测试标签并检查投递日志。": "Replace REPLACE_WITH_HUB_TOKEN with the same HUB_TOKEN from .env. Zot does not expand environment variables in JSON. Use credentials.token alone to avoid duplicate Authorization. Zot sends binary CloudEvents; Sync accepts image.updated and ignores other authenticated events. Restart Zot, push a test tag and check delivery logs.",
+  "Zot 2.1.23 配置示意图，非产品截图。": "Zot 2.1.23 configuration diagram; not a product screenshot.",
+  "Harbor 2.14 官方文档 ↗": "Harbor 2.14 official documentation ↗",
+  "Zot 2.1.23 官方文档 ↗": "Zot 2.1.23 official documentation ↗",
+  "Harbor 2.14 Webhook 配置示意图": "Harbor 2.14 webhook configuration diagram",
+  "Zot 2.1.23 HTTP sink 配置示意图": "Zot 2.1.23 HTTP sink configuration diagram",
   "两台设备都能访问七牛 Kodo 或你的 SSH 服务器，就能开始。": "Start when both devices can reach Qiniu Kodo or your SSH server.",
   "Relay 入门三步": "Three steps to start Relay",
   "下载": "Download",
@@ -407,6 +437,7 @@ const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT
 const originalNodes = []
 for (let node = textWalker.nextNode(); node; node = textWalker.nextNode()) if (!node.parentElement.closest('code,pre,script,style')) originalNodes.push([node, node.textContent])
 const originalLabels = [...document.querySelectorAll('[aria-label]:not(.locale-toggle):not(.theme-toggle)')].map((node) => [node, node.getAttribute('aria-label')])
+const originalAlts = [...document.querySelectorAll('img[alt]')].map((node) => [node, node.alt])
 const translateText = (value) => {
   const trimmed = value.trim()
   return localeText[value] ?? (localeText[trimmed] ? value.replace(trimmed, localeText[trimmed]) : value)
@@ -431,6 +462,7 @@ function setLocale(locale) {
     const translated = english ? translateText(original) : original
     node.setAttribute('aria-label', translated)
   }
+  for (const [node, original] of originalAlts) node.alt = english ? translateText(original) : original
   updateThemeLabel()
   document.querySelectorAll('.copy-status').forEach((status) => { status.textContent = '' })
   try { localStorage.setItem('xfer-locale', locale) } catch { /* Language switching remains available when storage is blocked. */ }

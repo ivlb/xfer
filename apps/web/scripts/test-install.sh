@@ -36,21 +36,22 @@ expect_failure() {
 
 pack 1.0.0 1.0.0
 pack latest 1.1.0
+pack 0.1.0-local.20261210.2 0.1.0-local.20261210.2
 XFER_VERSION=1.0.0 sh "$installer"
-sh "$installer" | grep '^updated '
+XFER_VERSION=latest sh "$installer" | grep '^updated '
 "$destination" version | grep '^xfer 1\.1\.0 '
-sh "$installer" | grep '^already installed '
+XFER_VERSION=latest sh "$installer" | grep '^already installed '
 XFER_VERSION=1.0.0 sh "$installer" | grep '^updated '
 "$destination" version | grep '^xfer 1\.0\.0 '
 
 cp "$destination" "$tmp/previous"
 mv "$tmp/releases/latest/$archive.sha256" "$tmp/checksum"
-expect_failure sh "$installer"
+expect_failure env XFER_VERSION=latest sh "$installer"
 grep 'release checksum not found' "$tmp/failure"
 cmp "$tmp/previous" "$destination"
 mv "$tmp/checksum" "$tmp/releases/latest/$archive.sha256"
 printf 'corrupt' >> "$tmp/releases/latest/$archive"
-expect_failure sh "$installer"
+expect_failure env XFER_VERSION=latest sh "$installer"
 grep 'checksum verification failed' "$tmp/failure"
 cmp "$tmp/previous" "$destination"
 expect_failure env GO=false bash install.sh
@@ -86,4 +87,22 @@ printf '#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo riscv64 ;; esac\n' > 
 expect_failure env PATH="$tmp/fake-platform:$PATH" sh "$installer"
 grep 'unsupported architecture' "$tmp/failure"
 test ! -e "$destination"
+path_home="$tmp/path-home"
+mkdir -p "$path_home"
+env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" sh "$installer" > "$tmp/path-install"
+grep 'PATH saved' "$tmp/path-install"
+grep 'This terminal is unchanged' "$tmp/path-install"
+grep -Fqx 'export PATH="$HOME/.local/bin:$PATH" # xfer installer' "$path_home/.bashrc"
+env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" sh "$installer" > /dev/null
+test "$(wc -l < "$path_home/.bashrc" | tr -d ' ')" = 2
+env HOME="$path_home" bash --noprofile --rcfile "$path_home/.bashrc" -ic 'command -v xfer; xfer version' | grep 'xfer 0.1.0-local.20261210.2 '
+cp "$path_home/.bashrc" "$tmp/known-profile"
+env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" PATH="$path_home/.local/bin:$PATH" sh "$installer" > "$tmp/path-existing"
+grep 'Run: xfer init' "$tmp/path-existing"
+cmp "$tmp/known-profile" "$path_home/.bashrc"
+mkdir "$tmp/unknown-shell"
+env HOME="$tmp/unknown-shell" SHELL=/usr/bin/fish XFER_INSTALL_DIR="$tmp/unknown-shell/.local/bin" sh "$installer" > "$tmp/path-unknown"
+grep 'No shell file was changed' "$tmp/path-unknown"
+test ! -e "$tmp/unknown-shell/.zshrc"
+printf 'PATH existing/missing, persistent new shell, idempotence and unknown shell checks passed\n'
 printf 'Installer lifecycle checks passed\n'

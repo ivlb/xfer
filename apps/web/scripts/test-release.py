@@ -57,10 +57,11 @@ installer = args.directory / 'install.sh'
 installer.write_bytes(urllib.request.urlopen(args.base + '/install.sh', timeout=10).read())
 assert f'DEFAULT_RELEASE_BASE_URL="{args.base}/releases"' in installer.read_text()
 bin_dir = args.directory / 'bin space'
-env = {**os.environ, 'XFER_INSTALL_DIR': str(bin_dir), 'XFER_VERSION': args.version,
+env = {**os.environ, 'XFER_INSTALL_DIR': str(bin_dir),
        'XFER_HOME': str(args.directory / 'home')}
 env.pop('XFER_RELEASE_BASE_URL', None)
-run(['sh', '-c', f'curl -fsSL {shlex.quote(args.base + "/install.sh")} | XFER_VERSION={shlex.quote(args.version)} sh'], env)
+env.pop('XFER_VERSION', None)
+run(['sh', '-c', f'curl -fsSL {shlex.quote(args.base + "/install.sh")} | sh'], env)
 version = json.loads(run([str(bin_dir / 'xfer'), 'version', '--json'], env))
 assert version['version'] == args.version and version['commit'] == args.commit
 host_arch = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(platform.machine(), platform.machine())

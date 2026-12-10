@@ -25,7 +25,7 @@ import threading
 import time
 
 REPO = Path(__file__).resolve().parents[3]
-VERSION = '0.1.0-local.20261210.1'
+VERSION = '0.1.0-local.20261210.2'
 
 
 def run(args, env=None, cwd=None, code=0, timeout=90):
@@ -252,6 +252,22 @@ def main():
                 receiver_env = {**env, 'XFER_HOME': str(receiver)}
                 ssh_init(str(binary), receiver_env, cfg)
                 run([str(binary), 'test', '--json'], receiver_env)
+                sender_dir = root / 'sender-working-directory'
+                receiver_dir = root / 'receiver-working-directory'
+                sender_dir.mkdir()
+                receiver_dir.mkdir()
+                (sender_dir / 'hello.txt').write_bytes(payload.read_bytes())
+                sent = json.loads(run([str(binary), 'upload', 'hello.txt', '--json'], env, cwd=sender_dir).stdout)
+                got = json.loads(run([str(binary), 'download', 'hello.txt', '--json'], receiver_env, cwd=receiver_dir).stdout)
+                assert sent['digest'] == got['digest'] == expected
+                assert (receiver_dir / 'hello.txt').read_bytes() == payload.read_bytes()
+                server_file = Path(cfg['root']) / 'hello.txt'
+                assert server_file.is_file() and not server_file.is_symlink()
+                assert server_file.read_bytes() == payload.read_bytes()
+                assert json.loads(run([str(binary), 'upload', 'hello.txt', '--json'], env, cwd=sender_dir, code=1).stdout)['errorCode'] == 'CONFLICT'
+                assert json.loads(run([str(binary), 'download', 'hello.txt', '--json'], receiver_env, cwd=receiver_dir, code=1).stdout)['errorCode'] == 'CONFLICT'
+                assert json.loads(run([str(binary), 'download', '../hello.txt', '--json'], receiver_env, cwd=receiver_dir, code=2).stdout)['errorCode'] == 'INVALID_PATH'
+                print('PASS filename upload/download in separate client working directories; server raw file usable, digests match, same-name upload/download refused', flush=True)
                 received = root / 'received.bin'
                 downloaded = json.loads(run([str(binary), 'get', 'tests/hello', '-o', str(received), '--json'], receiver_env).stdout)
                 assert downloaded['digest'] == expected and received.read_bytes() == payload.read_bytes()
