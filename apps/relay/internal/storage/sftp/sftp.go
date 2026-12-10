@@ -59,9 +59,12 @@ func Open(ctx context.Context, cfg config.Storage) (*Store, error) {
 	if socket := os.Getenv("SSH_AUTH_SOCK"); socket != "" {
 		if c, err := net.DialTimeout("unix", socket, 3*time.Second); err == nil {
 			defer c.Close()
+			c.SetDeadline(time.Now().Add(3 * time.Second))
+			stopAgent := context.AfterFunc(ctx, func() { c.Close() })
 			if available, err := agent.NewClient(c).Signers(); err == nil {
 				signers = append(signers, available...)
 			}
+			stopAgent()
 		}
 	}
 	keys := []string{cfg.IdentityFile}

@@ -72,4 +72,18 @@ mv "$destination" "$tmp/foreign-original"
 ln -s "$tmp/previous" "$destination"
 expect_failure sh "$installer" --uninstall
 test -L "$destination"
+rm "$destination"
+pack 9.9.9 1.0.0
+expect_failure env XFER_VERSION=9.9.9 sh "$installer"
+grep 'does not match requested version' "$tmp/failure"
+test ! -e "$destination"
+mkdir "$tmp/fake-platform"
+printf '#!/bin/sh\ncase "$1" in -s) echo FreeBSD ;; -m) echo x86_64 ;; esac\n' > "$tmp/fake-platform/uname"
+chmod +x "$tmp/fake-platform/uname"
+expect_failure env PATH="$tmp/fake-platform:$PATH" sh "$installer"
+grep 'unsupported operating system' "$tmp/failure"
+printf '#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo riscv64 ;; esac\n' > "$tmp/fake-platform/uname"
+expect_failure env PATH="$tmp/fake-platform:$PATH" sh "$installer"
+grep 'unsupported architecture' "$tmp/failure"
+test ! -e "$destination"
 printf 'Installer lifecycle checks passed\n'

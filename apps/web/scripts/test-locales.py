@@ -2,6 +2,8 @@
 """Exercise both locales through Orca and compare real macOS clipboard bytes."""
 import json
 import os
+from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -33,7 +35,8 @@ origin = evaluate('location.origin')
 assert origin.startswith(('http://localhost:', 'http://127.0.0.1:')), origin
 browser('goto', '--url', origin)
 baseline = evaluate('[...document.querySelectorAll("code[id]")].map(n=>[n.id,n.textContent])')
-assert len(baseline) == 14, len(baseline)
+assert {name for name, _ in baseline} >= {'source-install', 'relay-init', 'relay-test', 'relay-upload', 'relay-download', 'ssh-upload', 'ssh-download'}, baseline
+assert len(baseline) == 16, len(baseline)
 for width, height in [(1440, 900), (390, 844)]:
     for language in ['zh-CN', 'en']:
         if evaluate('document.documentElement.lang') != language:
@@ -55,6 +58,18 @@ for width, height in [(1440, 900), (390, 844)]:
         for anchor in ['relay', 'sync', 'install']:
             activate(f'nav a[href="#{anchor}"]')
             assert evaluate('location.hash') == f'#{anchor}'
+        for anchor in ['install', 'configure', 'transfer']:
+            activate(f'#relay .flow a[href="#{anchor}"]')
+            assert evaluate('location.hash') == f'#{anchor}'
+        browser('focus', '--selector', 'nav a[href="#relay"]')
+        browser('keypress', '--key', 'Tab')
+        assert evaluate('document.activeElement.getAttribute("href")') == '#sync'
+        browser('keypress', '--key', 'Enter')
+        assert evaluate('location.hash') == '#sync'
+        for index in range(4):
+            receipt = browser('click', '--selector', f'.downloads a:nth-child({index + 1})')
+            assert receipt.get('effects', {}).get('downloads'), receipt
+            print(f'PASS {language} {width}px download click {index + 1}: {receipt["effects"]["downloads"]}', flush=True)
         for selector in ['.path[href="#relay"]', '.path[href="#sync"]']:
             activate(selector)
             assert evaluate('location.hash') == ('#relay' if 'relay' in selector else '#sync')
@@ -63,6 +78,13 @@ for width, height in [(1440, 900), (390, 844)]:
             activate(f'button[commandfor="{identifier}"]')
             assert subprocess.check_output(['pbpaste']).decode() == text, (language, width, identifier)
             assert evaluate(f'document.querySelector("button[commandfor={identifier}]").nextElementSibling.textContent').strip() == ('Copied' if language == 'en' else '已复制')
+        if width == 390:
+            browser('focus', '--selector', 'button[commandfor="source-install"]')
+            browser('keypress', '--key', 'Tab')
+            assert evaluate('document.activeElement.matches("pre[role=region]") && parseFloat(getComputedStyle(document.activeElement).outlineWidth)>=3')
+            browser('keypress', '--key', 'ArrowRight')
+            assert evaluate('document.getElementById("source-install").parentElement.scrollLeft') > 0
+            browser('keypress', '--key', 'ArrowLeft')
         evaluate('(Object.defineProperty(navigator.clipboard,"writeText",{configurable:true,value:()=>Promise.reject(new Error("test clipboard refusal"))}),true)')
         activate('button[commandfor="source-install"]')
         assert evaluate('document.querySelector("button[commandfor=source-install]").nextElementSibling.textContent').strip() == ('Copy failed; select the content below manually' if language == 'en' else '复制失败，请手动选择下方内容')
@@ -78,7 +100,14 @@ for width, height in [(1440, 900), (390, 844)]:
         browser('viewport', '--width', str(width), '--height', str(height),
                 *(['--mobile'] if width == 390 else []))
         capture = browser('screenshot')
-        print(f'PASS {language} {width}px: metadata, refresh, both guides, 14 real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot={capture}', flush=True)
+        destination = Path(__file__).resolve().parents[1] / 'evidence' / f'first-use-20261210-{language}-{width}px.png'
+        shutil.copyfile(capture['path'], destination)
+        for anchor in ['install', 'configure', 'transfer']:
+            activate(f'#relay .flow a[href="#{anchor}"]')
+            capture = browser('screenshot')
+            path = destination.with_name(destination.stem + f'-{anchor}.png')
+            shutil.copyfile(capture['path'], path)
+        print(f'PASS {language} {width}px: metadata, refresh, three steps, downloads, both guides, {len(baseline)} real clipboard copies, simulated clipboard refusal, theme labels, identical command bytes; screenshot={destination}', flush=True)
 console = browser('console', '--limit', '100')
 assert not console['truncated'] and not console['entries'], console
 print('PASS browser console: no errors', flush=True)

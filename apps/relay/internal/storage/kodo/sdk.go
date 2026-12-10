@@ -11,6 +11,8 @@ import (
 	"github.com/qiniu/go-sdk/v7/auth"
 	"github.com/qiniu/go-sdk/v7/client"
 	"github.com/qiniu/go-sdk/v7/storage"
+	"github.com/qiniu/go-sdk/v7/storagev2/apis"
+	httpclient "github.com/qiniu/go-sdk/v7/storagev2/http_client"
 	"github.com/qiniu/go-sdk/v7/storagev2/uplog"
 )
 
@@ -18,7 +20,7 @@ type sdk struct {
 	bucket, origin string
 	cred           *auth.Credentials
 	upload         *storage.FormUploader
-	buckets        *storage.BucketManager
+	listAPI        *apis.Storage
 	http           *http.Client
 }
 
@@ -32,8 +34,9 @@ func New(bucket, prefix, origin, accessKey, secretKey string) Store {
 	sdkClient := &client.Client{Client: httpClient}
 	return Store{prefix + "/", &sdk{
 		bucket: bucket, origin: origin, cred: cred,
-		upload: storage.NewFormUploaderEx(cfg, sdkClient), buckets: storage.NewBucketManagerEx(cred, cfg, sdkClient),
-		http: httpClient,
+		upload:  storage.NewFormUploaderEx(cfg, sdkClient),
+		listAPI: apis.NewStorage(&httpclient.Options{Credentials: cred, BasicHTTPClient: httpClient}),
+		http:    httpClient,
 	}}
 }
 
@@ -67,7 +70,9 @@ func (s *sdk) insert(ctx context.Context, key string, r io.Reader, n int64) erro
 }
 
 func (s *sdk) list(ctx context.Context, prefix, cursor string, limit int) ([]string, string, error) {
-	page, _, err := s.buckets.ListFilesWithContext(ctx, s.bucket, storage.ListInputOptionsPrefix(prefix), storage.ListInputOptionsMarker(cursor), storage.ListInputOptionsLimit(limit))
+	// The older BucketManager resolves regions with context.Background().
+	// Use the installed SDK's context-aware API so discovery also cancels.
+	page, err := s.listAPI.GetObjects(ctx, &apis.GetObjectsRequest{Bucket: s.bucket, Prefix: prefix, Marker: cursor, Limit: int64(limit), Credentials: s.cred}, nil)
 	if err != nil {
 		return nil, "", safeError(ctx, err)
 	}

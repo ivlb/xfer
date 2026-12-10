@@ -61,6 +61,7 @@ h1 { display: flex; align-items: center; gap: 64px; margin-block-end: 24px; }
 .flow li:not(:last-child)::after { content: '→'; position: absolute; inset-inline-end: 12px; inset-block-start: 24px; color: var(--lime); }
 .flow strong { color: var(--lime); font-size: 1.1rem; }
 .flow span { color: var(--muted); font-size: .8rem; }
+.flow a { display: grid; gap: 8px; min-block-size: 44px; }
 .prepare { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 32px; margin-block-end: 48px; }
 .prepare h3 { margin-block-start: 8px; font-size: 1rem; }
 .prepare ul { padding-inline-start: 20px; margin: 0; color: var(--muted); }

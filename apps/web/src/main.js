@@ -2,7 +2,10 @@ import './style.css'
 
 const repository = 'https://github.com/helibin/xfer'
 const syncImage = 'hub.vlb.cn/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8'
-const sourceInstall = 'make install && export PATH="$HOME/.local/bin:$PATH" && xfer init'
+const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.1'
+const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
+const installerURL = new URL('../install.sh', new URL(`${releaseBase}/`, location.href)).href
+const install = `curl -fsSL ${installerURL} | XFER_VERSION=${releaseVersion} sh\nexport PATH="$HOME/.local/bin:$PATH"`
 const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const snippet = (id, label, text, kind = 'sh') => `
   <div class="snippet" data-kind="${kind}">
@@ -10,28 +13,8 @@ const snippet = (id, label, text, kind = 'sh') => `
     <pre tabindex="0" role="region" aria-label="${label}"><code id="${id}">${escapeHTML(text)}</code></pre>
   </div>`
 
-const upload = `demo_dir=$(mktemp -d) && cd "$demo_dir" &&
-  prefix="xfer-demo/$(basename "$demo_dir")" &&
-  mkdir payload && printf 'hello xfer\\n' > payload/hello.txt &&
-  (cd payload && if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum hello.txt > SHA256SUMS
-  else
-    shasum -a 256 hello.txt > SHA256SUMS
-  fi) &&
-  xfer upload ./payload "$prefix" &&
-  printf 'Use this prefix on the receiving machine: %s/\\n' "$prefix"`
-const download = `# Replace this prefix with the actual value printed by the relay host
-prefix='xfer-demo/REPLACE_WITH_ACTUAL_ID/'
-received_dir=$(mktemp -d) &&
-  xfer download prefix "$prefix" "$received_dir" &&
-  checksum_file=$(find "$received_dir" -name SHA256SUMS -type f -print -quit) &&
-  test -n "$checksum_file" &&
-  (cd "$(dirname "$checksum_file")" &&
-    if command -v sha256sum >/dev/null 2>&1; then
-      sha256sum -c SHA256SUMS
-    else
-      shasum -a 256 -c SHA256SUMS
-    fi && cat hello.txt)`
+const upload = `printf 'hello xfer\\n' > hello.txt\nxfer upload ./hello.txt YOUR_UNIQUE_PREFIX`
+const download = 'xfer download prefix YOUR_UNIQUE_PREFIX/ ./received'
 const syncEnv = `REGISTRY_SYNC_IMAGE=${syncImage}
 METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
 ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
@@ -113,28 +96,33 @@ document.querySelector('#app').innerHTML = `
     </section>
 
     <section class="guide section-pad" id="relay">
-      <div class="guide-heading"><p class="eyebrow">01 / Xfer Relay</p><h2>从中转机出发，<br><span>在本机拿到文件。</span></h2><p>适合两台设备无法直接互传，但都能访问七牛 Kodo 的情况。</p></div>
-      <ol class="flow" aria-label="Relay 传输流程"><li><strong>中转机</strong><span>能访问源文件 · 运行上传</span></li><li><strong>七牛 Kodo</strong><span>同一个 Bucket · 临时存放对象</span></li><li><strong>本机</strong><span>运行下载 · 校验文件</span></li></ol>
-      <div class="prepare"><h3>先准备好</h3><ul><li>两端安装当前 Xfer Relay；选择七牛后，<code>xfer init</code> 会自动准备官方固定版本 qshell，无需自行下载、sudo 或修改系统 PATH。</li><li>同一个测试 Bucket 与可访问的网络；中转机凭据可写，本机凭据可读。AK/SK 只在各自设备的向导输入。</li><li>第一次只传小文件，无需 Docker 或 zstd；传 Docker 镜像时才额外需要这两项。</li></ul></div>
+      <div class="guide-heading"><p class="eyebrow">01 / Xfer Relay</p><h2>从中转机出发，<br><span>在本机拿到文件。</span></h2><p>两台设备都能访问七牛 Kodo 或你的 SSH 服务器，就能开始。</p></div>
+      <ol class="flow" aria-label="Relay 入门三步"><li><a href="#install"><strong>下载</strong><span>两端只需安装 xfer</span></a></li><li><a href="#configure"><strong>配置中转</strong><span>七牛 Kodo 或自有 SSH 服务器</span></a></li><li><a href="#transfer"><strong>收发文件</strong><span>上传端发送 · 接收端取回</span></a></li></ol>
       <ol class="steps">
-        <li id="install"><div class="step-label">两台设备 · 终端</div><h3>安装当前 Relay，配置各自凭据</h3><p>新增流程尚未公开发布。请在已提供的当前候选源码根目录运行下方命令，需要 make、Bash 和 Go 1.24+。默认安装到 <code>~/.local/bin</code>，无需 sudo；下方旧预览包的 curl 命令不包含本节新向导。</p>
-          ${snippet('source-install', '源码安装完整命令', sourceInstall)}
-          <p>在 <code>xfer init</code> 中选「七牛 Kodo」，填 AK/SK、同一个 Bucket 和对象前缀；暂不用 Harbor 就直接回车跳过。密钥按当前用户保存在本机权限 0600 的明文配置中，请勿分享；保存成功不代表联网鉴权已通过。</p>
-          ${snippet('relay-check', '检查 Relay 安装', 'export PATH="$HOME/.local/bin:$PATH"\nxfer version\nxfer help\nxfer doctor')}
-          <p class="note">应看到 <code>xfer dev</code> 或版本号，并且 <code>xfer doctor</code> 成功。PATH 只对当前终端生效；以后需要时把 export 行加入自己的 shell 配置。</p>
-          <details class="legacy"><summary>只想试旧预编译包？目前仅支持 Intel Mac</summary><p>2026-12-07 官网 GET 核对：仅 <code>Darwin x86_64 / darwin-amd64</code> 的 <code>0.1.0-preview.1</code> 与 latest 包可下载，均有 SHA256；Apple Silicon、Linux amd64/arm64 尚未提供。旧包不含当前配置向导，不能照后续新向导步骤操作；首次使用建议源码安装。</p>
-            ${snippet('preview-install', '旧预览包安装命令', 'curl -fsSL https://xfer.vlb.cn/install.sh | XFER_VERSION=0.1.0-preview.1 sh')}
-            <div class="inline-links"><a href="https://xfer.vlb.cn/install.sh">查看安装脚本 ↗</a><a href="https://xfer.vlb.cn/releases/0.1.0-preview.1/xfer-darwin-amd64.tar.gz">下载 Intel Mac 旧预览包 ↗</a><a href="https://xfer.vlb.cn/releases/0.1.0-preview.1/xfer-darwin-amd64.tar.gz.sha256">SHA256 校验文件 ↗</a></div>
+        <li id="install"><div class="step-label">两台设备 · 终端</div><h3>下载 xfer</h3><p>本地候选，尚未公开发布。选择平台直接下载，或用下方命令自动选包并校验安装。无需 Go 或 sudo。</p>
+          <div class="inline-links downloads">${[['darwin-amd64', 'macOS Intel'], ['darwin-arm64', 'macOS Apple Silicon'], ['linux-amd64', 'Linux amd64'], ['linux-arm64', 'Linux arm64']].map(([platform, label]) => `<a download href="${escapeHTML(releaseBase)}/${escapeHTML(releaseVersion)}/xfer-${platform}.tar.gz">${label} ↓</a>`).join('')}</div>
+          <p class="note">解压后把 xfer 放到 PATH 中，或使用自动安装命令。默认安装到 <code>~/.local/bin</code>。</p>
+          ${snippet('source-install', '自动安装', install)}
+          <p class="note"><span>候选版本：</span><code>${escapeHTML(releaseVersion)}</code></p>
+        </li>
+        <li id="configure"><div class="step-label">两台设备 · 终端</div><h3>配置中转</h3><p>两端运行向导，选择相同的中转方式。</p>
+          ${snippet('relay-init', '配置向导', 'xfer init')}
+          <p><strong>七牛 Kodo：</strong>填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备官方 qshell，无需另外安装。</p>
+          <p><strong>自有 SSH 服务器：</strong>填入地址、用户名、已存在的目录、私钥和可信 known_hosts；两端使用同一个远端目录。</p>
+          <p class="note">凭据只在本机输入和保存，请勿分享配置文件。配置后可选检查连接；检查不会上传或删除文件，也不证明读写权限。</p>
+          ${snippet('relay-test', '可选连接检查', 'xfer test')}
+        </li>
+        <li id="transfer"><div class="step-label">上传端 → 接收端</div><h3>收发文件</h3><p>按你在第 2 步选择的方式操作。把示例前缀或 key 换成这次传输的唯一名称。</p>
+          <details class="legacy" open><summary>七牛 Kodo</summary>
+            ${snippet('relay-upload', '上传端', upload)}
+            ${snippet('relay-download', '接收端', download)}
+            <p class="note">接收文件在 received 目录内，保留对象路径；下载后核对内容。</p>
           </details>
-        </li>
-        <li><div class="step-label">中转机 · 终端</div><h3>用一个小文件跑通上传</h3><p>以下命令创建独立临时目录和前缀，上传 <code>hello.txt</code> 与校验文件。记下最后输出的前缀，交给本机。</p>
-          ${snippet('relay-upload', '中转机上传命令', upload)}
-          <p class="note">对象位置：<code>Bucket / xfer-demo / TEMP_DIRECTORY / hello.txt</code> 与 <code>SHA256SUMS</code>。自定义上传前缀是完整对象前缀，不会自动再拼接 init 中的前缀。</p>
-        </li>
-        <li><div class="step-label">本机 · 终端</div><h3>按同一对象前缀下载，再验证</h3><p>本机已完成第 1 步后，将示例中的 <code>REPLACE_WITH_ACTUAL_ID</code> 换成中转机输出的真实值。下载保留对象路径，所以命令会定位到校验文件所在目录。</p>
-          ${snippet('relay-download', '本机下载与校验命令', download)}
-          <p class="result">完成标志：看到 <code>hello.txt: OK</code> 和 <code>hello xfer</code>。前缀下载本身不自动校验；这里显式检查 SHA256。确认后只在七牛控制台清理本次测试前缀，保留其他对象。</p>
-          <p>换成真实目录时，用 <code>xfer upload ./release YOUR_UNIQUE_PREFIX</code>，本机再用 <code>xfer download prefix YOUR_UNIQUE_PREFIX/ ./received</code>；文件内容仍需自行核对。镜像包的 <code>.tar.zst / .ref / .sha256</code> 格式保持独立。</p>
+          <details class="legacy"><summary>自有服务器 SSH/SFTP</summary>
+            ${snippet('ssh-upload', '上传端', "printf 'hello xfer\\n' > hello.txt\nxfer put ./hello.txt --key YOUR_UNIQUE_KEY")}
+            ${snippet('ssh-download', '接收端', 'xfer get YOUR_UNIQUE_KEY -o ./received.txt\ncat ./received.txt')}
+            <p class="result">SSH 下载自动核对摘要；看到 hello xfer 即完成第一次传输。</p>
+          </details>
         </li>
       </ol>
       <a class="next-guide" href="#sync">需要自动分发镜像？继续看 Sync 指南 <span aria-hidden="true">↗</span></a>
@@ -220,6 +208,35 @@ function updateThemeLabel() {
 }
 
 const localeText = {
+  "两台设备都能访问七牛 Kodo 或你的 SSH 服务器，就能开始。": "Start when both devices can reach Qiniu Kodo or your SSH server.",
+  "Relay 入门三步": "Three steps to start Relay",
+  "下载": "Download",
+  "两端只需安装 xfer": "Install only xfer on both devices",
+  "配置中转": "Configure a relay",
+  "七牛 Kodo 或自有 SSH 服务器": "Qiniu Kodo or your SSH server",
+  "收发文件": "Send and receive files",
+  "上传端发送 · 接收端取回": "Send on one device · receive on the other",
+  "下载 xfer": "Download xfer",
+  "本地候选，尚未公开发布。选择平台直接下载，或用下方命令自动选包并校验安装。无需 Go 或 sudo。": "Local candidate, not publicly released. Download for your platform, or let the command below select and verify the package. No Go or sudo required.",
+  "解压后把 xfer 放到 PATH 中，或使用自动安装命令。默认安装到 ": "Extract xfer into your PATH, or use the automatic installer. The default directory is ",
+  "自动安装": "Automatic install",
+  "候选版本：": "Candidate version: ",
+  "两端运行向导，选择相同的中转方式。": "Run the wizard on both devices and choose the same relay type.",
+  "配置向导": "Configuration wizard",
+  "七牛 Kodo：": "Qiniu Kodo: ",
+  "填入各自 AK/SK、同一个 Bucket 与前缀；暂不用 Harbor 可直接回车。向导自动准备官方 qshell，无需另外安装。": "Enter your AK/SK, the same bucket and prefix; press Enter to skip Harbor. The wizard prepares official qshell automatically.",
+  "自有 SSH 服务器：": "Your SSH server: ",
+  "填入地址、用户名、已存在的目录、私钥和可信 known_hosts；两端使用同一个远端目录。": "Enter the address, user, existing directory, private key and trusted known_hosts. Use the same remote directory on both devices.",
+  "凭据只在本机输入和保存，请勿分享配置文件。配置后可选检查连接；检查不会上传或删除文件，也不证明读写权限。": "Enter and store credentials locally; keep configuration private. Optionally check the connection after setup. This does not upload or delete files, or verify read/write permissions.",
+  "可选连接检查": "Optional connection check",
+  "上传端 → 接收端": "Sender → receiver",
+  "按你在第 2 步选择的方式操作。把示例前缀或 key 换成这次传输的唯一名称。": "Use the relay type chosen in step 2. Replace the example prefix or key with a unique name for this transfer.",
+  "上传端": "Sender",
+  "接收端": "Receiver",
+  "接收文件在 received 目录内，保留对象路径；下载后核对内容。": "Files arrive under received with their object paths preserved. Check the contents after downloading.",
+  "自有服务器 SSH/SFTP": "Your SSH/SFTP server",
+  "SSH 下载自动核对摘要；看到 hello xfer 即完成第一次传输。": "SSH downloads verify the digest automatically. Seeing hello xfer completes your first transfer.",
+
   "新增流程尚未公开发布。请在已提供的当前候选源码根目录运行下方命令，需要 make、Bash 和 Go 1.24+。默认安装到 ": "The new flow is not published yet. Run this command from the supplied current candidate checkout with make, Bash and Go 1.24+. The default install directory is ",
   "，无需 sudo；下方旧预览包的 curl 命令不包含本节新向导。": "; no sudo is required. The legacy preview curl command below does not include this new wizard.",
   "主导航": "Primary navigation",

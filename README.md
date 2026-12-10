@@ -4,30 +4,17 @@
 
 ## 第一步：安装
 
-打开终端。先选一种安装方式，不需要两种都跑。
-
-**想使用新的配置向导？** 当前先从源码安装。在这个仓库的根目录运行下面的命令，需要 Go 1.24 或更高版本：
+本地候选 `0.1.0-local.20261210.1` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[本机入门页](http://127.0.0.1:4174/#install)选择平台下载，或在两台设备各自运行自动选包安装：
 
 ```bash
-make install
-```
-
-没有 `make` 时，可用 `bash install.sh`。默认安装到 `~/.local/bin`，不会要求 `sudo`。
-
-**只想试官网安装？** 截至 2026 年 12 月 8 日，官网仍只发布 Intel Mac 的 `0.1.0-preview.1` 旧预览；当前候选尚未公开发布。新版本发布后，固定版本安装命令为：
-
-```bash
-curl -fsSL https://xfer.vlb.cn/install.sh | XFER_VERSION=0.1.0-preview.1 sh
-```
-
-两种方式安装后，都在终端检查：
-
-```bash
+curl -fsSL http://127.0.0.1:4174/install.sh | XFER_VERSION=0.1.0-local.20261210.1 sh
 export PATH="$HOME/.local/bin:$PATH"
 xfer version
 ```
 
-看到 `xfer` 和版本号就表示安装成功；源码构建可能显示 `xfer dev`。`export` 只对当前终端生效，要让以后打开的终端也能找到它，可把这一行加到 `~/.zshrc`（zsh）或 `~/.bashrc`（Bash）。
+本机 HTTP 预览只在运行它的电脑上可达；这些新功能尚未公开发布。自动安装会校验 SHA256，默认安装到 `~/.local/bin`，无需 Go 或 sudo。直接下载后解压，把 `xfer` 放入 PATH，或用完整路径运行。PATH 的 export 对当前终端生效；需要长期使用时再加入自己的 shell 配置。
+
+开发者源码安装、公开旧包和发布验证边界见[开发指南](docs/development.md)。
 
 ## 第二步：配置七牛或自有中转机
 
@@ -62,6 +49,8 @@ cat ./received-hello.txt
 成功标志是两端 `digest` 与本地 SHA256 一致、内容为 `hello xfer`。同 key 同内容重复上传可成功；同 key 不同内容返回 `CONFLICT`，换新 key 即可，SFTP 不提供远端覆盖、删除或 task resume。握手/传输最多容忍 30 秒网络无进展；SIGINT 取消返回 130，失败或中断后可重跑原 `put/get`。发布前的暂存目录不作为对象可见，断连后可能残留权限 0700 的 `.part-*`，由服务器管理员确认没有活动上传后清理。
 
 配置按当前用户保存，换目录也能用，不需要项目 `.env`。AK/SK 存在权限为 `0600` 的本地明文 `workflow.json` 中，请勿分享。默认位置是 macOS 的 `~/Library/Application Support/xfer/` 或 Linux 的 `~/.config/xfer/`（支持 `XDG_CONFIG_HOME`），也可用绝对路径 `XFER_HOME` 隔离。旧版使用 `.env` 的用户升级后需重新初始化一次；旧文件不会被自动导入或删除。`put/get` 使用独立的 `config.yaml`。
+
+配置后可选运行 `xfer test`：SSH 会验证主机身份、密钥和目录；七牛会执行带签名的前缀列表（最多一项）。它只读，不上传、删除或下载对象，不证明传输读写权限。没有配置时提示 `xfer init`，网络或鉴权失败退出 1，配置错误退出 2，Ctrl+C 退出 130；检查在 15 秒内结束。可用 `--json` 保持 schemaVersion 1 输出，或用 `--profile` / `--storage` 选择 YAML 中的中转。默认先用 YAML 当前 profile；没有远端 YAML 配置时沿用七牛向导的 workflow.json。
 
 ## 第三步：传一个小文件
 

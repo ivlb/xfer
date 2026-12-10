@@ -36,6 +36,12 @@ func (s Store) Capabilities() domain.Capabilities {
 	return domain.Capabilities{ConditionalWrite: true}
 }
 
+// Check authenticates a bounded read-only list without fetching object contents.
+func (s Store) Check(ctx context.Context) error {
+	_, _, err := s.list(ctx, s.root, "", 1)
+	return err
+}
+
 func (s Store) ref(key string) string { return s.root + "refs/" + key }
 
 func (s Store) load(ctx context.Context, key string) (reference, error) {

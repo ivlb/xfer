@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/qiniu-kit/xfer/apps/relay/internal/app"
@@ -35,6 +36,8 @@ type result struct {
 	Version       string         `json:"version,omitempty"`
 	Commit        string         `json:"commit,omitempty"`
 	BuildTime     string         `json:"buildTime,omitempty"`
+	OS            string         `json:"os,omitempty"`
+	Arch          string         `json:"arch,omitempty"`
 	Checks        []check        `json:"checks,omitempty"`
 	Config        *config.Config `json:"config,omitempty"`
 	Tasks         []state.Task   `json:"tasks,omitempty"`
@@ -89,6 +92,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		base.Version = Version
 		base.Commit = Commit
 		base.BuildTime = BuildTime
+		base.OS, base.Arch = runtime.GOOS, runtime.GOARCH
 		if jsonOutput {
 			emit(stdout, base)
 		} else {
@@ -99,6 +103,12 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	paths, err := config.ResolvePaths()
 	if err != nil {
 		return fail(err, jsonOutput, stdout, stderr, "")
+	}
+	if cmd == "test" {
+		if len(args) != 0 {
+			return fail(domain.E(domain.InvalidConfig, "usage: xfer test [--profile <name>] [--json]"), jsonOutput, stdout, stderr, "")
+		}
+		return testConnection(ctx, paths, opts, jsonOutput, stdout, stderr)
 	}
 	cfg, profile, err := config.Load(paths.Config, opts.profile)
 	if err != nil {
@@ -361,6 +371,7 @@ Commands:
   xfer harbor <image|archive|@list>
   xfer help
   xfer version [--json]
+  xfer test [--profile <name>] [--json]
   xfer doctor [--non-interactive] [--json]
   xfer config show [--json]
   xfer put <path> --key <key> [--overwrite] [--json]

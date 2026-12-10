@@ -11,6 +11,7 @@ import hashlib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import platform
 from pathlib import Path
 import pty
 import select
@@ -24,7 +25,7 @@ import threading
 import time
 
 REPO = Path(__file__).resolve().parents[3]
-VERSION = '0.1.0-local.20261208'
+VERSION = '0.1.0-local.20261210.1'
 
 
 def run(args, env=None, cwd=None, code=0, timeout=90):
@@ -132,6 +133,8 @@ class StallConnection(socketserver.BaseRequestHandler):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--proxy', help='Existing HTTP proxy for opt-in official qshell checks')
+    parser.add_argument('--qshell-cache', type=Path, help='Previously downloaded official archive; Xfer rechecks its pinned SHA256')
+    parser.add_argument('--installed-binary', type=Path, help='Use an already HTTP-installed candidate instead of packaging another binary')
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='xfer-first-use-') as directory:
         root = Path(directory).resolve()
@@ -141,8 +144,10 @@ def main():
             shutil.copyfile(REPO / name, source / name)
         shutil.copytree(REPO / 'apps/relay', source / 'apps/relay')
         env = {**os.environ, 'VERSION': VERSION}
-        run(['sh', str(REPO / 'apps/web/scripts/package-release.sh')], env, source)
+        if not options.installed_binary:
+            run(['sh', str(REPO / 'apps/web/scripts/package-release.sh')], env, source)
         release = source / 'dist'
+        release.mkdir(exist_ok=True)
         shutil.copyfile(REPO / 'apps/web/public/install.sh', release / 'install.sh')
         http = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHTTP, directory=str(release)))
         threading.Thread(target=http.serve_forever, daemon=True).start()
@@ -154,9 +159,17 @@ def main():
         binary = root / 'bin space/xfer'
         command = f'curl -fsSL {base}/install.sh | XFER_VERSION={VERSION} XFER_RELEASE_BASE_URL={base}/releases XFER_INSTALL_DIR={shlex.quote(str(binary.parent))} sh'
         try:
-            run(['sh', '-c', command], env)
+            if options.installed_binary:
+                binary.parent.mkdir()
+                shutil.copyfile(options.installed_binary, binary)
+                binary.chmod(0o755)
+                print(f'Using HTTP-installed candidate {options.installed_binary}', flush=True)
+            else:
+                run(['sh', '-c', command], env)
             run([str(binary), 'version'], env)
             run([str(binary), 'help'], env)
+            missing = run([str(binary), 'test', '--json'], env, code=2)
+            assert json.loads(missing.stdout)['errorCode'] == 'INVALID_CONFIG'
             terminal = Terminal(str(binary), env)
             terminal.expect('选择存储厂商')
             terminal.send('\x03')
@@ -192,6 +205,30 @@ def main():
                 info = json.loads((fixture_root / 'fixture.json').read_text())
                 cfg = info['config']
                 ssh_init(str(binary), env, cfg)
+                before_test = list(Path(cfg['root']).iterdir())
+                run([str(binary), 'test'], env)
+                assert list(Path(cfg['root']).iterdir()) == before_test, 'test wrote remote objects'
+                for field, value, expected_code in [('knownHosts', info['wrongHosts'], 'AUTH_FAILED'), ('identityFile', info['wrongKey'], 'AUTH_FAILED'), ('address', '127.0.0.1:1', 'INTERNAL')]:
+                    test_home = root / ('test-' + field)
+                    test_home.mkdir()
+                    (test_home / 'config.yaml').write_text(json.dumps({'version': 1, 'currentProfile': 'server', 'profiles': {'server': {'storage': 'server', 'maxWorkingBytes': 1048576}}, 'storages': {'server': {**cfg, field: value}}}))
+                    failed = run([str(binary), 'test', '--json'], {**env, 'XFER_HOME': str(test_home)}, code=1)
+                    assert json.loads(failed.stdout)['errorCode'] == expected_code
+                for interrupt in [True, False]:
+                    Path(info['pause']).touch()
+                    process = subprocess.Popen([str(binary), 'test', '--json'], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    start = time.monotonic()
+                    if interrupt:
+                        time.sleep(.15)
+                        process.send_signal(signal.SIGINT)
+                    stdout, stderr = process.communicate(timeout=20)
+                    elapsed = time.monotonic() - start
+                    print(f'$ {binary} test --json [SSH paused, interrupt={interrupt}]\nexit={process.returncode} seconds={elapsed:.3f}\n{stdout.decode()}{stderr.decode()}', flush=True)
+                    assert process.returncode == (130 if interrupt else 1)
+                    assert json.loads(stdout)['errorCode'] == ('INTERRUPTED' if interrupt else 'INTERNAL')
+                    assert elapsed < (3 if interrupt else 18)
+                    Path(info['pause']).unlink()
+                run([str(binary), 'test', '--json'], env)
                 assert workflow.read_bytes() == old_workflow
                 assert config_file.with_name('config.yaml.backup').read_bytes() == old_config
                 shown = json.loads(run([str(binary), 'config', 'show', '--json'], env).stdout)['config']
@@ -214,6 +251,7 @@ def main():
                 receiver.mkdir()
                 receiver_env = {**env, 'XFER_HOME': str(receiver)}
                 ssh_init(str(binary), receiver_env, cfg)
+                run([str(binary), 'test', '--json'], receiver_env)
                 received = root / 'received.bin'
                 downloaded = json.loads(run([str(binary), 'get', 'tests/hello', '-o', str(received), '--json'], receiver_env).stdout)
                 assert downloaded['digest'] == expected and received.read_bytes() == payload.read_bytes()
@@ -296,6 +334,16 @@ def main():
                 fixture_log.close()
                 if info:
                     shutil.rmtree(Path(info['agent']).parent)
+            if options.qshell_cache:
+                fresh = root / 'qiniu-cached'
+                arch = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(platform.machine(), platform.machine())
+                tool_dir = fresh / 'tools' / f'qshell-2.22.1-{platform.system().lower()}-{arch}'
+                tool_dir.mkdir(parents=True)
+                shutil.copyfile(options.qshell_cache, tool_dir / 'qshell.tar.gz')
+                cached_env = {**env, 'XFER_HOME': str(fresh), 'HTTPS_PROXY': 'http://127.0.0.1:1', 'HTTP_PROXY': 'http://127.0.0.1:1'}
+                qiniu_init(str(binary), cached_env).finish()
+                run([str(tool_dir / 'qshell'), 'version'], cached_env)
+                print('PASS official qshell cache, pinned full SHA256, real init without network; real Qiniu account not tested', flush=True)
             if options.proxy:
                 network_env = {**env, 'HTTP_PROXY': options.proxy, 'HTTPS_PROXY': options.proxy, 'NO_PROXY': '127.0.0.1,localhost'}
                 fresh = root / 'qiniu-fresh'
@@ -340,7 +388,7 @@ def main():
                 assert (retry / 'workflow.json.backup').read_bytes() == old_workflow
                 print('PASS official cold init, verified-cache offline repeat, failed-download config preservation and real network retry', flush=True)
             else:
-                print('SKIP official qshell: pass --proxy with an existing authorized HTTP proxy', flush=True)
+                print('SKIP new official qshell download; existing pinned cache checked if --qshell-cache supplied', flush=True)
         finally:
             http.shutdown()
             http.server_close()
