@@ -4,7 +4,7 @@
 
 ## 第一步：安装
 
-本地候选 `0.1.0-local.20261210.3` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[本机入门页](http://127.0.0.1:4174/#install)选择平台下载，或在两台设备各自运行自动选包安装：
+本地候选 `0.1.0-local.20261211.1` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[本机入门页](http://127.0.0.1:4174/#install)选择平台下载，或在两台设备各自运行自动选包安装：
 
 ```bash
 curl -fsSL http://127.0.0.1:4174/install.sh | sh
@@ -114,7 +114,7 @@ xfer upload nginx:alpine
 xfer upload @/root/images.txt
 ```
 
-文件和目录可额外指定七牛前缀；不指定时默认使用 `$QINIU_PREFIX/files/YYYYMMDD/`。上传镜像时，先使用本地镜像，缺失才拉取；只有上传全部成功后，才清理本次自动拉取的镜像及临时包。已有镜像、失败的产物和用户传入的源文件不会删除。设置 `DELETE_LOCAL_AFTER_UPLOAD=0` 可以保留本次产物。
+文件和目录可额外指定七牛前缀；不指定时默认使用 `$QINIU_PREFIX/files/`；接收端运行 `xfer download ./received`，将这个配置范围内的普通文件保存到本地 `./received`（例如 `./received/hello.txt`），拒绝覆盖已有文件，不需要 Docker。旧日期目录对象仍可用 `download prefix` 读取；镜像与列表语法保持不变。上传镜像时，先使用本地镜像，缺失才拉取；只有上传全部成功后，才清理本次自动拉取的镜像及临时包。已有镜像、失败的产物和用户传入的源文件不会删除。设置 `DELETE_LOCAL_AFTER_UPLOAD=0` 可以保留本次产物。
 
 ## 下载
 

@@ -47,6 +47,29 @@ func statError(path string) error {
 	return err
 }
 
+func TestWorkflowDirectoryPreparesQshell(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XFER_HOME", home)
+	t.Setenv("XFER_QSHELL", "")
+	t.Setenv("PATH", home)
+	qshell := filepath.Join(home, "managed-qshell")
+	if err := os.WriteFile(qshell, []byte("#!/bin/sh\nif [ \"$1\" = listbucket2 ]; then while [ $# -gt 0 ]; do if [ \"$1\" = -o ]; then shift; : > \"$1\"; break; fi; shift; done; fi\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	oldEnsure := ensureQshell
+	prepared := false
+	ensureQshell = func(context.Context, string) (string, error) { prepared = true; return qshell, nil }
+	t.Cleanup(func() { ensureQshell = oldEnsure })
+	if err := writeWorkflowConfig(filepath.Join(home, "workflow.json"), workflowConfig{Provider: "qiniu", AccessKey: "fake-ak", SecretKey: "fake-sk", Bucket: "test", Prefix: "scope"}); err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"download", filepath.Join(home, "received")}, &out, &stderr)
+	if !prepared || code != 1 || !strings.Contains(stderr.String(), "NOT_FOUND") {
+		t.Fatalf("managed qshell not used for directory receive: prepared=%v code=%d stderr=%s", prepared, code, stderr.String())
+	}
+}
+
 func TestWorkflowCleanup(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("Bash compatibility backend required")

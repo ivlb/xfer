@@ -67,7 +67,7 @@ upload_dir_to_qiniu() {
 
 upload_file_to_qiniu() {
   local file="$1"
-  local key_prefix="${2:-$QINIU_PREFIX/files/$(date '+%Y%m%d')}"
+  local key_prefix="${2:-$QINIU_PREFIX/files}"
   local tmp_dir
 
   [ -f "$file" ] || die "文件不存在: $file"
@@ -86,7 +86,7 @@ upload_file_to_qiniu() {
 
 upload_plain_dir_to_qiniu() {
   local dir="$1"
-  local key_prefix="${2:-$QINIU_PREFIX/files/$(date '+%Y%m%d')}"
+  local key_prefix="${2:-$QINIU_PREFIX/files}"
 
   upload_dir_to_qiniu "$dir" "$key_prefix"
 }
@@ -246,13 +246,13 @@ auto_upload() {
 
   if [ -d "$input" ]; then
     log "自动识别为目录: $input"
-    upload_plain_dir_to_qiniu "$input" "${key_prefix:-$QINIU_PREFIX/files/$(date '+%Y%m%d')}"
+    upload_plain_dir_to_qiniu "$input" "${key_prefix:-$QINIU_PREFIX/files}"
     return 0
   fi
 
   if [ -f "$input" ]; then
     log "自动识别为文件: $input"
-    upload_file_to_qiniu "$input" "${key_prefix:-$QINIU_PREFIX/files/$(date '+%Y%m%d')}"
+    upload_file_to_qiniu "$input" "${key_prefix:-$QINIU_PREFIX/files}"
     return 0
   fi
 

@@ -5,7 +5,7 @@ const syncVersion = '1.3.2-local.20261210.1'
 const syncImage = `xfer-sync:${syncVersion}`
 const syncArchive = `xfer-sync-linux-amd64.tar.gz`
 const syncArchiveURL = new URL(`/releases/xfer-sync/${syncVersion}/${syncArchive}`, location.origin).href
-const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261210.3'
+const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.1.0-local.20261211.1'
 const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
 const installerURL = new URL('/install.sh', location.origin).href
 const install = `curl -fsSL ${installerURL} | sh`
@@ -16,8 +16,8 @@ const snippet = (id, label, text, kind = 'sh') => `
     <pre tabindex="0" role="region" aria-label="${label}"><code id="${id}">${escapeHTML(text)}</code></pre>
   </div>`
 
-const upload = `printf 'hello xfer\\n' > hello.txt\nxfer upload ./hello.txt YOUR_UNIQUE_PREFIX`
-const download = 'xfer download prefix YOUR_UNIQUE_PREFIX/ ./received'
+const upload = 'xfer upload ./hello.txt'
+const download = 'xfer download ./received'
 const syncEnv = `REGISTRY_SYNC_IMAGE=${syncImage}
 HUB_TOKEN=CHANGE_ME_HUB_TOKEN`
 const syncConfig = `CONFIG_VERSION: 1
@@ -114,7 +114,7 @@ document.querySelector('#app').innerHTML = `
           <details class="legacy"><summary>七牛 Kodo</summary>
             ${snippet('relay-upload', '上传端', upload)}
             ${snippet('relay-download', '接收端', download)}
-            <p class="note">接收文件在 received 目录内，保留对象路径；下载后核对内容。</p>
+            <p class="note">先在上传端准备 hello.txt。两端沿用已配置的 Bucket 与前缀；./received 是接收方的本地目的目录，文件保存为 ./received/hello.txt，同名文件拒绝覆盖。普通文件无需 Docker。</p>
           </details>
           <p class="note">旧版 put/get 参数和旧对象仍可读取。服务器须支持 SFTP 硬链接；不支持时原文件保持不变，安装或上传失败请按错误提示处理，不要删除 objects 元数据目录。</p>
         </li>
@@ -127,13 +127,15 @@ document.querySelector('#app').innerHTML = `
       <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
       <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>本地预览固定 linux/amd64，仅需 HUB_TOKEN，管理与指标默认关闭。</li></ul></div>
       <ol class="steps">
-        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>选择 Sync 镜像来源</h3>
-          <p><strong>已发布镜像：</strong>将 VERSION 占位值换成发布方确认的版本。当前尚未证实新名称有可匿名拉取的标签；公开镜像请按对应版本文档配置。</p>
-          ${snippet('sync-pull', '公开镜像地址 · 先替换 VERSION', 'VERSION=REPLACE_WITH_PUBLISHED_VERSION\ndocker pull "hub.vlb.cn/public/xfer-sync:${VERSION}"')}
+        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>拉取 Sync 镜像</h3>
+          <p>先将 REPLACE_WITH_PUBLISHED_VERSION 换成已发布版本；该占位标签不可直接拉取。</p>
+          ${snippet('sync-pull', '公开镜像地址', 'docker pull hub.vlb.cn/public/xfer-sync:REPLACE_WITH_PUBLISHED_VERSION')}
+          <details class="legacy" id="sync-local"><summary>本地预览归档与兼容说明</summary>
           <p><strong>当前本地预览：</strong>下载、校验并加载已验证的 linux/amd64 归档，继续使用下方 .env 和最简配置。</p>
           ${snippet('sync-build', '加载与检查 Sync 镜像', `mkdir -p xfer-sync-local && cd xfer-sync-local &&\n  curl -fsSLO ${syncArchiveURL} &&\n  curl -fsSLO ${syncArchiveURL}.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c ${syncArchive}.sha256; else shasum -a 256 -c ${syncArchive}.sha256; fi) &&\n  gzip -dc ${syncArchive} | docker load &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}'`)}
           <p class="note">后续命令都在此主机的 <code>xfer-sync-local</code> 目录运行。Sync 是独立容器，不使用 Relay 安装器。</p>
           <p class="note">已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。</p><a href="/guides/sync-1.3.1.md">旧 1.3.1 完整配置与兼容说明 ↗</a>
+          </details>
         </li>
         <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。</p>
           ${snippet('sync-env', '保存为 .env', syncEnv, 'dotenv')}
@@ -226,6 +228,11 @@ function updateThemeLabel() {
 }
 
 const localeText = {
+  "拉取 Sync 镜像": "Pull the Sync image",
+  "先将 REPLACE_WITH_PUBLISHED_VERSION 换成已发布版本；该占位标签不可直接拉取。": "Replace REPLACE_WITH_PUBLISHED_VERSION with a published version first; this placeholder tag cannot be pulled as written.",
+  "公开镜像地址": "Public image address",
+  "本地预览归档与兼容说明": "Local preview archive and compatibility",
+  "先在上传端准备 hello.txt。两端沿用已配置的 Bucket 与前缀；./received 是接收方的本地目的目录，文件保存为 ./received/hello.txt，同名文件拒绝覆盖。普通文件无需 Docker。": "Prepare hello.txt on the sending machine first. Both machines use the configured bucket and prefix; ./received is the receiver’s local destination directory, saving ./received/hello.txt without overwriting existing files. Plain files need no Docker.",
   "Harbor 2.14 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Harbor 2.14 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Zot 2.1.23 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Zot 2.1.23 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub and writes them to target registries according to policy. It uses an independent Docker image and configuration, without the Relay CLI or Kodo.",
