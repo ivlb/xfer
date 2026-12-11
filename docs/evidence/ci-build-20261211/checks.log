@@ -1,0 +1,313 @@
+=== actionlint.log ===
+$ /tmp/xfer-ci-task_6169d0cc557f/tools/actionlint -no-color .github/workflows/check.yml
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+
+exit=0
+
+=== failure-propagation.log ===
+$ python3 /tmp/xfer-ci-task_6169d0cc557f/failure-checks.py
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+$ python3 .github/scripts/verify-relay.py /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-negative-j8esrexf/releases 0.0.0-ci.22928011e1218a59acb5fc9aecec8d2db768c11f 22928011e1218a59acb5fc9aecec8d2db768c11f
+expected_exit=1 actual_exit=1
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/.github/scripts/verify-relay.py", line 28, in <module>
+    assert Path(str(archive) + ".sha256").read_text().split() == [digest, archive.name], archive
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-negative-j8esrexf/releases/xfer-darwin-amd64.tar.gz
+
+$ python3 .github/scripts/verify-relay.py /tmp/xfer-ci-task_6169d0cc557f/releases/0.0.0-ci.22928011e1218a59acb5fc9aecec8d2db768c11f 0.0.0-ci.22928011e1218a59acb5fc9aecec8d2db768c11f wrong-commit
+expected_exit=1 actual_exit=1
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/.github/scripts/verify-relay.py", line 33, in <module>
+    assert metadata["version"] == version and metadata["commit"] == commit, metadata
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'version': '0.0.0-ci.22928011e1218a59acb5fc9aecec8d2db768c11f', 'commit': '22928011e1218a59acb5fc9aecec8d2db768c11f', 'buildTime': '2026-12-11T04:55:37Z', 'os': 'darwin', 'arch': 'amd64'}
+
+$ python3 .github/scripts/verify-sync.py /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-negative-j8esrexf/Architecture.json 22928011e1218a59acb5fc9aecec8d2db768c11f 1.3.1
+expected_exit=1 actual_exit=1
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/.github/scripts/verify-sync.py", line 8, in <module>
+    assert (image["Os"], image["Architecture"]) == ("linux", "amd64"), image
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'Id': 'sha256:963a009608666f6c5c0238ad065b8d8edf3193a5890a169263326495fce12b08', 'RepoTags': ['registry-sync:ci-task-6169d0cc557f'], 'RepoDigests': [], 'Comment': 'buildkit.dockerfile.v0', 'Created': '2026-12-11T12:56:28.035035842+08:00', 'Config': {'User': '65532:65532', 'ExposedPorts': {'8080/tcp': {}}, 'Env': ['PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'], 'Entrypoint': ['/registry-sync'], 'Cmd': ['serve'], 'WorkingDir': '/', 'Labels': {'org.opencontainers.image.revision': '22928011e1218a59acb5fc9aecec8d2db768c11f', 'org.opencontainers.image.title': 'registry-sync', 'org.opencontainers.image.version': '1.3.1'}, 'ArgsEscaped': True}, 'Architecture': 'arm64', 'Os': 'linux', 'Size': 16552985, 'GraphDriver': {'Data': {'LowerDir': '/var/lib/docker/overlay2/tkv1tvtk0w8jbrcnn8kp6lro6/diff:/var/lib/docker/overlay2/vho7yia9y2cki9hdm5slvdagr/diff', 'MergedDir': '/var/lib/docker/overlay2/svahdcm2cdp1ekjti7s6kq6lz/merged', 'UpperDir': '/var/lib/docker/overlay2/svahdcm2cdp1ekjti7s6kq6lz/diff', 'WorkDir': '/var/lib/docker/overlay2/svahdcm2cdp1ekjti7s6kq6lz/work'}, 'Name': 'overlay2'}, 'RootFS': {'Type': 'layers', 'Layers': ['sha256:e66071b9e671e0a6ffaf4b17c1082b0b5ec93a3aeef1fc568258e2ddbd441995', 'sha256:1cff62f465f45bc2c144c0b28b91a524864fe3cc401afcccddf192531e6622d9', 'sha256:24b1dc3e51ce13c7e0895f9c34af22b1d8eb07cb58739d35f81b94af5548416f']}, 'Metadata': {'LastTagTime': '2026-12-11T12:56:28.217780118+08:00'}}
+
+$ python3 .github/scripts/verify-sync.py /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-negative-j8esrexf/revision.json 22928011e1218a59acb5fc9aecec8d2db768c11f 1.3.1
+expected_exit=1 actual_exit=1
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/.github/scripts/verify-sync.py", line 11, in <module>
+    assert labels["org.opencontainers.image.revision"] == sys.argv[2], labels
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'org.opencontainers.image.revision': 'wrong-commit', 'org.opencontainers.image.title': 'registry-sync', 'org.opencontainers.image.version': '1.3.1'}
+
+$ bash -e -c 'make web-release
+printf reached > /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-negative-j8esrexf/should-not-exist'
+expected_exit=2 actual_exit=2
+GO="/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-negative-j8esrexf/go-fails" sh apps/web/scripts/package-release.sh
+make: *** [web-release] Error 23
+
+PASS checksum, Relay metadata, image architecture/revision and Make-to-runner failure propagation
+
+exit=0
+
+=== go-check.log ===
+$ make check build sync-setup sync-check sync-test-race sync-build
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+go vet ./...
+go test -count=1 ./...
+?   	github.com/qiniu-kit/xfer/apps/relay	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/app	4.528s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/artifact	0.810s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/cli	25.724s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/config	1.606s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/domain	[no test files]
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/lock	1.997s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/state	3.926s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/kodo	2.813s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/local	3.314s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp	34.785s
+ok  	github.com/qiniu-kit/xfer/apps/relay/internal/tools	4.400s
+?   	github.com/qiniu-kit/xfer/apps/relay/internal/workflows	[no test files]
+GO="go" sh apps/web/scripts/test-install.sh
+installed /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+PATH is missing /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space; add it to your shell startup configuration. No shell file was changed.
+Use now without restarting: "/private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space/xfer" init
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+xfer 1.1.0 (unknown, unknown)
+already installed at /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space/xfer (xfer 1.1.0 (unknown, unknown))
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space/xfer (xfer 1.0.0 (unknown, unknown))
+xfer 1.0.0 (unknown, unknown)
+xfer install: release checksum not found
+xfer install: checksum verification failed
+updated /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space/xfer (xfer dev (unknown, unknown))
+removed /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space/xfer; configuration and data kept
+xfer is not installed at /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/bin space/xfer
+xfer install: release binary does not match requested version: 9.9.9
+xfer install: unsupported operating system: freebsd
+xfer install: unsupported architecture: riscv64
+PATH saved in /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/path-home/.bashrc
+PATH saved in /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/path-home/.bash_profile
+Open a new interactive shell to use xfer. This terminal is unchanged.
+bash: no job control in this shell
+xfer 0.1.0-local.20261211.1 (unknown, unknown)
+bash: no job control in this shell
+xfer 0.1.0-local.20261211.1 (unknown, unknown)
+bash: no job control in this shell
+xfer 0.1.0-local.20261211.1 (unknown, unknown)
+Run: xfer init
+PATH is missing /private/var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/tmp.2BlC2bl81m/unknown-shell/.local/bin; add it to your shell startup configuration. No shell file was changed.
+PATH existing/missing, persistent new shell, idempotence and unknown shell checks passed
+Installer lifecycle checks passed
+go build -o dist/xfer ./apps/relay
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/sync setup
+cd . && go mod download && go mod verify
+all modules verified
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/sync check
+./scripts/check.sh
+ok  	registry-sync/cmd/registry-sync	(cached)
+ok  	registry-sync/internal/config	(cached)
+ok  	registry-sync/internal/httpapi	(cached)
+?   	registry-sync/internal/model	[no test files]
+ok  	registry-sync/internal/notify	(cached)
+ok  	registry-sync/internal/service	(cached)
+all modules verified
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/sync test-race
+cd . && go test -race ./...
+ok  	registry-sync/cmd/registry-sync	3.504s
+ok  	registry-sync/internal/config	3.080s
+ok  	registry-sync/internal/httpapi	1.537s
+?   	registry-sync/internal/model	[no test files]
+ok  	registry-sync/internal/notify	3.271s
+ok  	registry-sync/internal/service	27.538s
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/sync build
+mkdir -p bin
+cd . && CGO_ENABLED=0 go build -trimpath -o bin/registry-sync ./cmd/registry-sync
+
+exit=0
+
+=== preservation-check.log ===
+$ python3 /tmp/xfer-ci-task_6169d0cc557f/preservation-check.py
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+PASS containers: original=207, current=207, none removed or left behind
+PASS volumes: original=526, current=526, none removed or left behind
+PASS preserved all 53 dirty/untracked preview files byte-for-byte; preview 4174 HTTP 200
+Python 3.12.8
+Node v22.22.0
+npm 10.9.4
+Docker Compose version v5.5.0
+
+exit=0
+
+=== relay-package.log ===
+$ make web-release
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+GO="go" sh apps/web/scripts/package-release.sh
+
+exit=0
+
+=== relay-verify.log ===
+$ python3 .github/scripts/verify-relay.py /tmp/xfer-ci-task_6169d0cc557f/releases/0.0.0-ci.22928011e1218a59acb5fc9aecec8d2db768c11f 0.0.0-ci.22928011e1218a59acb5fc9aecec8d2db768c11f 22928011e1218a59acb5fc9aecec8d2db768c11f
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+PASS xfer-darwin-amd64.tar.gz sha256=b007a031487b4a5b1504b416ad52f61403fa360ea9d3f07691253c64b97cf969 /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-verify-qbbvxozt/xfer: Mach-O 64-bit executable x86_64
+PASS native darwin-amd64 version: {'schemaVersion': 1, 'status': 'succeeded', 'bytes': 0, 'digest': '', 'errorCode': '', 'version': '0.0.0-ci.22928011e1218a59acb5fc9aecec8d2db768c11f', 'commit': '22928011e1218a59acb5fc9aecec8d2db768c11f', 'buildTime': '2026-12-11T04:55:37Z', 'os': 'darwin', 'arch': 'amd64'}
+PASS xfer-darwin-arm64.tar.gz sha256=c4b467e13eaf824017ff5e38deb9ec77221852e700cf90a758760f0438ab9ec8 /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-verify-qbbvxozt/xfer: Mach-O 64-bit executable arm64
+PASS xfer-linux-amd64.tar.gz sha256=9d6ce540729e255d37a724d8551d4b4fbeb0d0b3dcf4d7cc30879aa40594e8b6 /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-verify-qbbvxozt/xfer: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=Stteug-60xedcg1eLZyZ/OZ95BjCSLtyrLtuM-lX2/HSR3MopUVj77YUJ564i-/b94ZhJeB6qjyEIEbo84c, BuildID[sha1]=07d78a120f92310ae425f1ddf012ccc2c8fc476b, with debug_info, not stripped
+PASS xfer-linux-arm64.tar.gz sha256=74054a1348e986d0185c73385e98c2e8425f7e15d8375ff4c409790cc09b5aa3 /var/folders/16/7vrstbz95431pzgb79v1wxrm0000gn/T/xfer-ci-verify-qbbvxozt/xfer: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=_8oHguycJYu_KIXgb4ij/L3i3hFDDHe6oeyi0ABDz/i1NRCNrjaukckvwT6gVl/Is3oWE0AJMb--S5jCPa4, BuildID[sha1]=319cee07e8c2cac2e94cce491518da58c23f708b, with debug_info, not stripped
+
+exit=0
+
+=== sync-container.log ===
+$ make sync-test-container
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+cd apps/sync && python3 tests/e2e/container.py
+PASS deployment image reports missing webhook field without logging credential values
+PASS deployment image accepts Feishu without a signing secret reference
+PASS empty named volume initialized automatically without migration command
+PASS compose service ready as uid 65532 with read-only rootfs and isolated volume
+PASS metrics token enforced and Prometheus endpoint returned 200
+PASS core queue metric exported
+PASS Compose network: Zot webhook -> container service -> target Zot, equal digest and complete blobs
+PASS same image digest pushed as latest triggers webhook-only sync
+PASS public API independent client scopes, metrics isolation and cursor pagination
+PASS real Docker push with offline target exposes failed batch through third-party API
+PASS concurrent retry creates one durable child; real target recovers and restart replay retains history
+PASS Docker push logs webhook acceptance and correlated sync start/success without tokens
+PASS docker compose restart retained migrated database and readiness
+PASS backup output mode 0600 and SQLite integrity/schema verified
+PASS webhook-only container sync and restart never start reconciliation
+PASS stopped source service, restored backup into isolated bind directory, and recovered readiness
+PASS single-file Zot Compose starts from root-owned mode 0755 bind directory without chown or migrate
+PASS Compose network: Zot webhook -> container service -> target Zot, equal digest and complete blobs
+PASS same image digest pushed as latest triggers webhook-only sync
+PASS second bind service rejected by directory lock with controlled diagnostic
+PASS existing uid 65532 mode 0700 bind directory reopens without startup ownership changes
+Evidence: /private/tmp/xfer-ci-task_6169d0cc557f/container-evidence
+
+exit=0
+
+=== sync-identity.log ===
+$ python3 .github/scripts/verify-sync.py /tmp/xfer-ci-task_6169d0cc557f/sync-image.json 22928011e1218a59acb5fc9aecec8d2db768c11f 1.3.1
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+sha256:963a009608666f6c5c0238ad065b8d8edf3193a5890a169263326495fce12b08 linux amd64 {'org.opencontainers.image.revision': '22928011e1218a59acb5fc9aecec8d2db768c11f', 'org.opencontainers.image.title': 'registry-sync', 'org.opencontainers.image.version': '1.3.1'}
+
+exit=0
+
+=== sync-image.log ===
+$ make sync-image LOCAL_IMAGE=registry-sync:ci-task-6169d0cc557f REVISION=22928011e1218a59acb5fc9aecec8d2db768c11f
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/sync image
+docker build --build-arg BUILD_IMAGE="golang:1.27.3-bookworm" --build-arg GOPROXY="https://goproxy.io,direct" --build-arg VERSION="1.3.1" --build-arg REVISION="22928011e1218a59acb5fc9aecec8d2db768c11f" -t "registry-sync:ci-task-6169d0cc557f" .
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile:
+#1 transferring dockerfile: 882B 0.0s done
+#1 DONE 0.5s
+
+#2 [internal] load metadata for docker.io/library/golang:1.27.3-bookworm
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 32B
+#3 transferring context: 133B done
+#3 DONE 0.5s
+
+#4 [build 1/6] FROM docker.io/library/golang:1.27.3-bookworm
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 16.61kB 0.0s done
+#5 DONE 1.1s
+
+#6 [build 3/6] COPY go.mod go.sum ./
+#6 CACHED
+
+#7 [build 2/6] WORKDIR /src
+#7 CACHED
+
+#8 [build 4/6] RUN go mod download && go mod verify
+#8 CACHED
+
+#9 [build 5/6] COPY . ./
+#9 DONE 0.6s
+
+#10 [build 6/6] RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /registry-sync ./cmd/registry-sync && mkdir /data
+#10 DONE 49.0s
+
+#11 [stage-1 1/3] COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+#11 CACHED
+
+#12 [stage-1 2/3] COPY --from=build /registry-sync /registry-sync
+#12 DONE 0.3s
+
+#13 [stage-1 3/3] COPY --from=build --chown=65532:65532 /data /var/lib/registry-sync
+#13 DONE 0.2s
+
+#14 exporting to image
+#14 exporting layers 0.1s done
+#14 writing image sha256:963a009608666f6c5c0238ad065b8d8edf3193a5890a169263326495fce12b08 done
+#14 naming to docker.io/library/registry-sync:ci-task-6169d0cc557f 0.0s done
+#14 DONE 0.2s
+
+exit=0
+
+=== sync-notification.log ===
+$ make sync-test-notification
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+cd apps/sync && REGISTRY_SYNC_TEST_REVISION="${REGISTRY_SYNC_TEST_REVISION:-$(git rev-parse HEAD)}" python3 tests/e2e/notification_card.py
+PASS fixed: official serve, real batch 19, two successful targets, outbox sent, captured HTTPS payload
+PASS candidate card matches sanitized approved layout after normalizing measured values
+Evidence: /Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/sync/artifacts/notification-card-20261211T125750
+
+exit=0
+
+=== web-build.log ===
+$ make web-build
+cwd=/private/tmp/xfer-ci-task_6169d0cc557f/web-source
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C apps/web build
+VITE_XFER_RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-/releases}" VITE_XFER_VERSION="${XFER_VERSION:-0.1.0-local.20261211.1}" npm run build -- --emptyOutDir false
+
+> @xfer/web@0.1.0 build
+> vite build --emptyOutDir false
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 4 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  0.76 kB │ gzip:  0.54 kB
+dist/assets/index-DPE6mOBL.css   9.96 kB │ gzip:  2.83 kB
+dist/assets/index-Jxb3hIr2.js   65.78 kB │ gzip: 23.41 kB
+✓ built in 1.01s
+XFER_RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-http://localhost:4173/releases}" sh scripts/render-install.sh
+
+exit=0
+
+=== web-install.log ===
+$ npm ci --ignore-scripts
+cwd=/private/tmp/xfer-ci-task_6169d0cc557f/web-source/apps/web
+
+added 14 packages, and audited 15 packages in 24s
+
+5 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+
+exit=0
+
+=== web-smoke.log ===
+$ python3 /tmp/xfer-ci-task_6169d0cc557f/web-smoke.py
+cwd=/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix
+127.0.0.1 - - [11/Dec/2026 13:00:07] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [11/Dec/2026 13:00:07] "GET /install.sh HTTP/1.1" 200 -
+127.0.0.1 - - [11/Dec/2026 13:00:07] "GET /favicon.svg HTTP/1.1" 200 -
+127.0.0.1 - - [11/Dec/2026 13:00:07] "GET /assets/index-Jxb3hIr2.js HTTP/1.1" 200 -
+127.0.0.1 - - [11/Dec/2026 13:00:07] "GET /assets/index-DPE6mOBL.css HTTP/1.1" 200 -
+PASS HTTP 200 / bytes=757 content-type=text/html
+PASS HTTP 200 /install.sh bytes=6235 content-type=application/x-sh
+PASS HTTP 200 /favicon.svg bytes=198 content-type=image/svg+xml
+PASS HTTP 200 /assets/index-Jxb3hIr2.js bytes=65783 content-type=text/javascript
+PASS HTTP 200 /assets/index-DPE6mOBL.css bytes=9956 content-type=text/css
+PASS static artifact assertions and referenced files; no historical release bundles
+
+exit=0

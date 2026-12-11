@@ -1,0 +1,37 @@
+{
+  "image": "registry-sync:ci-task-6169d0cc557f",
+  "image_id": "sha256:963a009608666f6c5c0238ad065b8d8edf3193a5890a169263326495fce12b08 65532:65532",
+  "passed": [
+    "deployment image reports missing webhook field without logging credential values",
+    "deployment image accepts Feishu without a signing secret reference",
+    "empty named volume initialized automatically without migration command",
+    "compose service ready as uid 65532 with read-only rootfs and isolated volume",
+    "metrics token enforced and Prometheus endpoint returned 200",
+    "core queue metric exported",
+    "Compose network: Zot webhook -> container service -> target Zot, equal digest and complete blobs",
+    "same image digest pushed as latest triggers webhook-only sync",
+    "public API independent client scopes, metrics isolation and cursor pagination",
+    "real Docker push with offline target exposes failed batch through third-party API",
+    "concurrent retry creates one durable child; real target recovers and restart replay retains history",
+    "Docker push logs webhook acceptance and correlated sync start/success without tokens",
+    "docker compose restart retained migrated database and readiness",
+    "backup output mode 0600 and SQLite integrity/schema verified",
+    "webhook-only container sync and restart never start reconciliation",
+    "stopped source service, restored backup into isolated bind directory, and recovered readiness",
+    "single-file Zot Compose starts from root-owned mode 0755 bind directory without chown or migrate",
+    "Compose network: Zot webhook -> container service -> target Zot, equal digest and complete blobs",
+    "same image digest pushed as latest triggers webhook-only sync",
+    "second bind service rejected by directory lock with controlled diagnostic",
+    "existing uid 65532 mode 0700 bind directory reopens without startup ownership changes"
+  ],
+  "failures": [],
+  "zot_image": "ghcr.io/project-zot/zot-linux-amd64:v2.1.23",
+  "rollback_image": null,
+  "verified_image": {
+    "source_digest": "sha256:d897519afbbd1f997462e9bcdc41cbc41f8211acf52c0a5bd3d9b218c762dc30",
+    "target_digest": "sha256:d897519afbbd1f997462e9bcdc41cbc41f8211acf52c0a5bd3d9b218c762dc30",
+    "blobs_verified": 2
+  },
+  "external_registries": "isolated local Zot source and target; no cloud services",
+  "chat_notifications": "not configured"
+}
