@@ -1,0 +1,52 @@
+CONFIG_VERSION: 1
+HTTP:
+  LISTEN: ":8080"
+  MAX_BODY_BYTES: 1048576
+STORAGE: {PATH: /var/lib/registry-sync/queue.db}
+WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
+RECONCILE: {ENABLED: false, INTERVAL: 10m}
+SOURCES:
+  - ID: hub
+    REGISTRY: hub.example.invalid
+    # USERNAME_ENV: HUB_USERNAME
+    # PASSWORD_ENV: HUB_PASSWORD
+    WEBHOOK_TOKEN_ENV: HUB_TOKEN
+    PROVIDERS:
+      - TYPE: harbor
+      # Optional Zot provider; match the Hub event source exactly.
+      # - TYPE: zot
+      #   EVENT_SOURCE: https://hub.example.invalid
+      #   EVENT_TYPE_PREFIX: zotregistry
+TARGETS:
+  - ID: acr
+    REGISTRY: acr.example.invalid
+    # USERNAME_ENV: ACR_USERNAME
+    # PASSWORD_ENV: ACR_PASSWORD
+  - ID: tcr
+    REGISTRY: tcr.example.invalid
+    # USERNAME_ENV: TCR_USERNAME
+    # PASSWORD_ENV: TCR_PASSWORD
+# Optional notifications: enable channel(s), .env values AND policy NOTIFY.
+# CHANNELS:
+#   - ID: releases
+#     TYPE: feishu
+#     WEBHOOK_ENV: FEISHU_WEBHOOK_URL
+#     SIGNING_SECRET_ENV: FEISHU_SIGNING_SECRET
+#     STYLE: standard
+#     FORMAT: native
+#     LANGUAGE: zh-CN
+#     TIMEZONE: UTC
+#   - ID: operations
+#     TYPE: dingtalk
+#     WEBHOOK_ENV: DINGTALK_WEBHOOK_URL
+#     SIGNING_SECRET_ENV: DINGTALK_SIGNING_SECRET
+POLICIES:
+  - ID: public-images
+    ENABLED: true
+    SOURCE: hub
+    REPOSITORIES: ["public/**"]
+    TAGS_INCLUDE: ["*"]
+    # NOTIFY: [releases, operations]
+    DESTINATIONS:
+      - {TARGET: acr, STRIP_PREFIX: "public/", PREFIX: "public/"}
+      - {TARGET: tcr, STRIP_PREFIX: "public/", PREFIX: "public/"}

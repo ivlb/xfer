@@ -1,0 +1,6 @@
+PASS zh 1440px: clipboard x7, default files contain only HUB_TOKEN, localized optional HTTP fragments, independent targets, no overflow; screenshots saved
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-sync-files.py", line 85, in <module>
+    assert evaluate(f'document.getElementById({json.dumps(id)}).parentElement.scrollLeft > 0'), id
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: sync-http-config

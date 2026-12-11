@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "<string>", line 5, in <module>
+AssertionError: ['cc0d37c64905d3921b5b636f33da67538dc7663174ad74d74bdd2e44bad2305a', '/novastack-platform-dev-postgres-1', 'postgres:16.13-alpine@sha256:93d55776e04376e19adb2733e3ccebb4392ee7dd86d8ff238503b30fe719c84f', 'true']
+PASS all 82 pre-existing installer/release files retain their SHA256 bytes
+PASS pre-existing running container preserved: lumimax-food-csv-rabbit
+PASS pre-existing running container preserved: lumimax-food-csv-s3
+PASS pre-existing running container preserved: lumimax-food-csv-redis
+PASS pre-existing running container preserved: lumimax-food-csv-pg
+PASS pre-existing running container preserved: ucs-g2-da945e98d2
+PASS pre-existing running container preserved: ucs-g2-5dd5b57d4d
+PASS pre-existing running container preserved: ucs-g2-c66fbbcbaa
+PASS pre-existing running container preserved: ucs-g2-1c40394c4b
+PASS pre-existing running container preserved: ucs-g2-7c870a2c1c
+PASS pre-existing running container preserved: ucs-g2-fe0e6896db
+PASS pre-existing running container preserved: ucs-g2-4db2ac423e
+PASS pre-existing running container preserved: ucs-g2-43e3b06eb8
+PASS pre-existing running container preserved: ucs-g2-c4e6b06cfc
+PASS pre-existing running container preserved: ucs-g2-44ba0fdb9d
+PASS pre-existing running container preserved: ucs-g2-d8f8f1776f
+PASS pre-existing running container preserved: ucs-g2-85e19fd152
+PASS pre-existing running container preserved: ucs-g2-8aaf96d827
+PASS pre-existing running container preserved: ucs-g2-419114a33b
+PASS pre-existing running container preserved: ucs-g2-12e576c817
+PASS pre-existing running container preserved: ucs-g2-6f19ace325
+PASS pre-existing running container preserved: ucs-g2-89555b3420
+PASS pre-existing running container preserved: ucs-g2-22fb9682e3
+PASS pre-existing running container preserved: ucs-g2-65c7cc0ee6
+PASS pre-existing running container preserved: nova-github-acceptance-v2-postgres-1

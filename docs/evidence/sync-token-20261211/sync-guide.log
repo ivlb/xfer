@@ -1,0 +1,110 @@
+xfer-sync-linux-amd64.tar.gz: OK
+Loaded image: xfer-sync:1.3.2-local.20261210.1
+linux/amd64
+PASS page HTTP image archive download, SHA256 verification, docker load and architecture inspection
+PASS failed archive download stops the command before docker load or successful architecture inspection
+PASS page Compose/config/.env extracted; isolated Compose config valid
+ Network xfer-guide-d2acc54b0b59_default Creating
+ Volume xfer-guide-d2acc54b0b59_queue Creating
+ Volume xfer-guide-d2acc54b0b59_queue Creating
+ Network xfer-guide-d2acc54b0b59_default Creating
+ Volume xfer-guide-d2acc54b0b59_queue Created
+ Volume xfer-guide-d2acc54b0b59_queue Created
+ Network xfer-guide-d2acc54b0b59_default Created
+ Network xfer-guide-d2acc54b0b59_default Created
+ Container xfer-guide-d2acc54b0b59-xfer-sync-run-1dc1fb2ede67 Creating
+ Container xfer-guide-d2acc54b0b59-xfer-sync-run-1dc1fb2ede67 Created
+PASS pinned local candidate image container check; public pull not asserted
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Creating
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Created
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Starting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Started
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Waiting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Healthy
+PASS isolated Compose startup and healthy state
+PASS /health/live HTTP200 via in-container healthcheck
+PASS /health/ready HTTP200 via in-container healthcheck
+PASS running image xfer-sync:1.3.2-local.20261210.1
+PASS isolated HTTP /health/live: 200 (probe exit 0)
+PASS isolated HTTP /health/ready: 200 (probe exit 0)
+PASS isolated HTTP /metrics: 404 (probe exit 1)
+PASS isolated HTTP /v1/batches: 404 (probe exit 1)
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Recreate
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Recreated
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Starting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Started
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Waiting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Healthy
+PASS isolated HTTP /metrics: 404 (probe exit 1)
+PASS isolated HTTP /v1/batches: 404 (probe exit 1)
+PASS secrets in .env alone leave routes disabled
+PASS ADMIN_TOKEN_ENV enabled: check exit 0
+PASS ADMIN_TOKEN_ENV missing: check exit 1, field HTTP.ADMIN_TOKEN_ENV
+PASS ADMIN_TOKEN_ENV empty: check exit 1, field HTTP.ADMIN_TOKEN_ENV
+PASS METRICS_TOKEN_ENV enabled: check exit 0
+PASS METRICS_TOKEN_ENV missing: check exit 1, field HTTP.METRICS_TOKEN_ENV
+PASS METRICS_TOKEN_ENV empty: check exit 1, field HTTP.METRICS_TOKEN_ENV
+PASS duplicate admin/event token rejected: check exit 1, field SOURCES[0].PROVIDERS[0].WEBHOOK_TOKEN_ENV
+PASS duplicate metrics/event token rejected: check exit 1, field SOURCES[0].PROVIDERS[0].WEBHOOK_TOKEN_ENV
+PASS duplicate admin/metrics token rejected: check exit 1, field HTTP.ADMIN_TOKEN_ENV
+PASS admin and metrics enabled with distinct secrets: check exit 0
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Recreate
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Recreated
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Starting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Started
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Waiting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Healthy
+PASS isolated HTTP /metrics: 401 (probe exit 1)
+PASS isolated HTTP /metrics: 200 (probe exit 0)
+PASS isolated HTTP /v1/batches: 401 (probe exit 1)
+PASS isolated HTTP /v1/batches: 200 (probe exit 0)
+PASS isolated HTTP /v1/batches: 401 (probe exit 1)
+PASS API client read-only without admin: check exit 0
+PASS API client missing: check exit 1, field HTTP.API_CLIENTS[0].TOKEN_ENV
+PASS duplicate API client/event token rejected: check exit 1, field HTTP.API_CLIENTS[0].TOKEN_ENV
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Recreate
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Recreated
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Starting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Started
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Waiting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Healthy
+PASS isolated HTTP /metrics: 404 (probe exit 1)
+PASS isolated HTTP /v1/batches: 401 (probe exit 1)
+PASS isolated HTTP /v1/batches: 200 (probe exit 0)
+PASS isolated HTTP /v1/batches: 401 (probe exit 1)
+PASS all three private credential pairs: check exit 0
+PASS HUB missing USERNAME: check exit 1, field SOURCES[0].USERNAME_ENV
+PASS HUB missing PASSWORD: check exit 1, field SOURCES[0].PASSWORD_ENV
+PASS ACR missing USERNAME: check exit 1, field TARGETS[0].USERNAME_ENV
+PASS ACR missing PASSWORD: check exit 1, field TARGETS[0].PASSWORD_ENV
+PASS TCR missing USERNAME: check exit 1, field TARGETS[1].USERNAME_ENV
+PASS TCR missing PASSWORD: check exit 1, field TARGETS[1].PASSWORD_ENV
+PASS Harbor and Zot inherit source HUB_TOKEN: check exit 0
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Recreate
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Recreated
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Starting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Started
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Waiting
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Healthy
+PASS harbor inherited HUB_TOKEN wrong token rejected: HTTP 401, probe exit 1
+PASS harbor inherited HUB_TOKEN accepted: HTTP 202, probe exit 0
+PASS zot inherited HUB_TOKEN wrong token rejected: HTTP 401, probe exit 1
+PASS zot inherited HUB_TOKEN accepted: HTTP 202, probe exit 0
+PASS isolated HTTP /metrics: 404 (probe exit 1)
+PASS isolated HTTP /v1/batches: 404 (probe exit 1)
+PASS both signed notification channels: check exit 0
+PASS FEISHU_WEBHOOK_URL missing: check exit 1, field CHANNELS[0].WEBHOOK_ENV
+PASS FEISHU_SIGNING_SECRET missing: check exit 1, field CHANNELS[0].SIGNING_SECRET_ENV
+PASS DINGTALK_WEBHOOK_URL missing: check exit 1, field CHANNELS[1].WEBHOOK_ENV
+PASS DINGTALK_SIGNING_SECRET missing: check exit 1, field CHANNELS[1].SIGNING_SECRET_ENV
+PASS unsigned Feishu allowed when field omitted: check exit 0
+PASS unsigned DingTalk rejected: check exit 1, field CHANNELS[1].SIGNING_SECRET_ENV
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Stopping
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Stopped
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Removing
+ Container xfer-guide-d2acc54b0b59-xfer-sync-1 Removed
+ Network xfer-guide-d2acc54b0b59_default Removing
+ Volume xfer-guide-d2acc54b0b59_queue Removing
+ Volume xfer-guide-d2acc54b0b59_queue Removed
+ Network xfer-guide-d2acc54b0b59_default Removed
+PASS removed only disposable project xfer-guide-d2acc54b0b59

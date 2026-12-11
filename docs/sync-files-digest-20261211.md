@@ -1,5 +1,7 @@
 # Sync 三文件与独立目标验证验收
 
+后续默认令牌精简见 [Sync 单事件令牌验收](sync-token-simplification-20261211.md)。下文保留 `931bb9e` 的历史验收；其中 provider 独立覆盖示例已经从当前页面移除，HTTP 令牌与 YAML 引用移入默认折叠的可选说明，三个默认文件仍完整可复制。
+
 接续 `b5097a6`，其 Relay 运行候选仍为 `f73cbf23e727cf1e13d7664b40b5b1753b418238`。本次只修改中英文 Sync 网页指南、相关验收脚本和本报告，没有修改 Relay、Sync 后端、安装器或发行包。既有 dirty 清单见 [dirty-before.log](evidence/sync-files-20261211/dirty-before.log)。
 
 本地预览保留在 **http://127.0.0.1:4174/#sync**，使用原 HTTP 服务（PID 62557），未新建临时预览服务。页面继续引用 `xfer-sync:1.3.2-local.20261210.1`，实际本地 Docker image ID 为 `sha256:c4ddc36a47507feeb4f885a49b5d91659549a000acaede212c2b31c51b77e236`，镜像 label revision 为 `d60916f5ab776af51df40f2b8e6ce0ec4b0afa15`，见 [candidate-image.log](evidence/sync-files-20261211/candidate-image.log)。本次网页改动不重建镜像，也不改这些版本标识。

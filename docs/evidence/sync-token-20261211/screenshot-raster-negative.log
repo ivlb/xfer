@@ -1,0 +1,2 @@
+FAIL en-1440-sync-http-env.png: right-half colors=3
+Expected exit 1; actual exit 1

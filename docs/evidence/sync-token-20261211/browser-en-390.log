@@ -1,0 +1,2 @@
+PASS en 390px: clipboard x7, default files contain only HUB_TOKEN, localized optional HTTP fragments, independent targets, no overflow; screenshots saved
+PASS console: no errors; archived DOM blocks match actual clipboard files

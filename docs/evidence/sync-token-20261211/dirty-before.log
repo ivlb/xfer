@@ -1,0 +1,27 @@
+ M apps/web/dist/index.html
+ M apps/web/dist/install.sh
+ M apps/web/dist/releases/latest/xfer-darwin-amd64.tar.gz
+ M apps/web/dist/releases/latest/xfer-darwin-amd64.tar.gz.sha256
+?? apps/web/dist/assets/index-BxuJ0jcU.js
+?? apps/web/dist/assets/index-CIHf3hum.js
+?? apps/web/dist/assets/index-CyE_N6qY.js
+?? apps/web/dist/assets/index-D1ddzGnB.js
+?? apps/web/dist/assets/index-DNkJg3h4.js
+?? apps/web/dist/assets/index-DPE6mOBL.css
+?? apps/web/dist/assets/index-Dkop89OH.js
+?? apps/web/dist/assets/index-F3LAlawG.js
+?? apps/web/dist/assets/index-RW2GXW6n.js
+?? apps/web/dist/assets/index-raK3Z6kW.js
+?? apps/web/dist/assets/index-zqiwybzH.js
+?? apps/web/dist/guides/
+?? apps/web/dist/releases/0.1.0-local.20261210.2/
+?? apps/web/dist/releases/0.1.0-local.20261210.3/
+?? apps/web/dist/releases/0.1.0-local.20261211.1/
+?? apps/web/dist/releases/latest/xfer-darwin-arm64.tar.gz
+?? apps/web/dist/releases/latest/xfer-darwin-arm64.tar.gz.sha256
+?? apps/web/dist/releases/latest/xfer-linux-amd64.tar.gz
+?? apps/web/dist/releases/latest/xfer-linux-amd64.tar.gz.sha256
+?? apps/web/dist/releases/latest/xfer-linux-arm64.tar.gz
+?? apps/web/dist/releases/latest/xfer-linux-arm64.tar.gz.sha256
+?? apps/web/dist/releases/xfer-sync/
+?? docs/evidence/sync-token-20261211/

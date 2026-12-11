@@ -15,13 +15,14 @@ if len(sys.argv) > 2:
 else:
     response = json.loads(subprocess.check_output([
         os.environ.get('ORCA_CLI_COMMAND', 'orca'), 'eval', '--page', page,
-        '--expression', 'JSON.stringify(Object.fromEntries(["sync-build","sync-env","sync-config","sync-compose"].map(id=>[id,document.getElementById(id).textContent])))', '--json',
+        '--expression', 'JSON.stringify(Object.fromEntries(["sync-build","sync-env","sync-config","sync-compose","sync-http-env","sync-http-config"].map(id=>[id,document.getElementById(id).textContent])))', '--json',
     ]))
     assert response['ok'], response
     blocks = json.loads(response['result']['result'])
 assert 'hub.example.invalid' in blocks['sync-config'] and 'CHANGE_ME_HUB_TOKEN' in blocks['sync-env']
 assert not re.search(r'^(ADMIN_TOKEN|METRICS_TOKEN)=', blocks['sync-env'], re.M)
 assert not re.search(r'^\s*(ADMIN_TOKEN_ENV|METRICS_TOKEN_ENV):', blocks['sync-config'], re.M)
+assert not any(token in blocks[key] for key in ['sync-env', 'sync-config'] for token in ['ADMIN_TOKEN', 'METRICS_TOKEN', 'NOVA_STACK_API_TOKEN', 'HARBOR_TOKEN', 'ZOT_TOKEN'])
 project = 'xfer-guide-' + uuid.uuid4().hex[:12]
 with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
     root = Path(directory)
@@ -44,6 +45,7 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
             args += ['--header', 'Authorization: Bearer ' + token]
         result = subprocess.run(args + ['http://xfer-sync:8080' + path], capture_output=True, text=True)
         assert f' {expected} ' in result.stderr, (path, result.returncode, result.stderr)
+        assert result.returncode == (0 if expected < 400 else 1), (path, result.returncode, result.stderr)
         print(f'PASS isolated HTTP {path}: {expected} (probe exit {result.returncode})', flush=True)
     def enable(text, keys):
         for key in keys:
@@ -52,13 +54,24 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
         return text
     def check_case(name, config, values, field=None):
         (root / 'config.yaml').write_text(config)
-        (root / '.env').write_text(blocks['sync-env'] + '\n' + '\n'.join(k + '=' + v for k, v in values.items()) + '\n')
+        (root / '.env').write_text(blocks['sync-env'] + '\n' + blocks['sync-http-env'] + '\n' + '\n'.join(k + '=' + v for k, v in values.items()) + '\n')
         result = subprocess.run(base + ['run', '--pull', 'never', '--rm', '--no-deps', 'xfer-sync', 'check'], cwd=root, capture_output=True, text=True)
         if field:
             assert result.returncode == 1 and 'invalid_configuration' in result.stdout and '"field":"' + field + '"' in result.stdout, (name, result)
         else:
             assert result.returncode == 0, (name, result)
         print(f'PASS {name}: check exit {result.returncode}' + (f', field {field}' if field else ''), flush=True)
+    def webhook(provider, token, expected):
+        fixture = json.loads((Path(__file__).resolve().parents[2] / 'sync/contracts/fixtures' / ('harbor-v2.14.0-default-tag.json' if provider == 'harbor' else 'zot-v2.1.23-binary.json')).read_text())
+        if provider == 'zot':
+            fixture['headers']['Ce-Source'] = 'https://hub.example.invalid'
+        args = ['docker', 'run', '--rm', '--pull', 'never', '--network', project + '_default', 'busybox:latest', 'wget', '-S', '-O', '-', '--header', 'Authorization: Bearer ' + token]
+        for name, value in fixture['headers'].items():
+            args += ['--header', name + ': ' + value]
+        result = subprocess.run(args + ['--post-data', json.dumps(fixture['body']), 'http://xfer-sync:8080/v1/events/' + provider + '/hub'], capture_output=True, text=True)
+        assert f' {expected} ' in result.stderr and result.returncode == (0 if expected == 202 else 1), result
+        assert ('accepted' if expected == 202 else 'unauthorized') in (result.stdout + result.stderr).lower(), result
+        print(f'PASS {provider} inherited HUB_TOKEN {"accepted" if expected == 202 else "wrong token rejected"}: HTTP {expected}, probe exit {result.returncode}', flush=True)
     try:
         compose('config', '--quiet')
         print('PASS page Compose/config/.env extracted; isolated Compose config valid', flush=True)
@@ -85,7 +98,8 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
         probe('/metrics', expected=404)
         probe('/v1/batches', expected=404)
         print('PASS secrets in .env alone leave routes disabled', flush=True)
-        original = blocks['sync-config']
+        # Merge only the optional HTTP fields; retain the complete default files.
+        original = blocks['sync-config'].replace('  MAX_BODY_BYTES: 1048576', '  MAX_BODY_BYTES: 1048576\n' + blocks['sync-http-config'])
         for key, variable in [('ADMIN_TOKEN_ENV', 'ADMIN_TOKEN'), ('METRICS_TOKEN_ENV', 'METRICS_TOKEN')]:
             config = enable(original, [key])
             check_case(key + ' enabled', config, {variable: tokens[variable]})
@@ -93,6 +107,8 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
             check_case(key + ' empty', config, {variable: ''}, 'HTTP.' + key)
         enabled_http = enable(original, ['ADMIN_TOKEN_ENV', 'METRICS_TOKEN_ENV'])
         check_case('duplicate admin/event token rejected', enabled_http, {'ADMIN_TOKEN': 'CHANGE_ME_HUB_TOKEN', 'METRICS_TOKEN': tokens['METRICS_TOKEN']}, 'SOURCES[0].PROVIDERS[0].WEBHOOK_TOKEN_ENV')
+        check_case('duplicate metrics/event token rejected', enabled_http, {'ADMIN_TOKEN': tokens['ADMIN_TOKEN'], 'METRICS_TOKEN': 'CHANGE_ME_HUB_TOKEN'}, 'SOURCES[0].PROVIDERS[0].WEBHOOK_TOKEN_ENV')
+        check_case('duplicate admin/metrics token rejected', enabled_http, {'ADMIN_TOKEN': tokens['METRICS_TOKEN'], 'METRICS_TOKEN': tokens['METRICS_TOKEN']}, 'HTTP.ADMIN_TOKEN_ENV')
         check_case('admin and metrics enabled with distinct secrets', enabled_http, tokens)
         compose('up', '--pull', 'never', '-d', '--force-recreate', '--wait', '--wait-timeout', '60')
         probe('/metrics', expected=401)
@@ -104,6 +120,7 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
         api = original.replace('  # API_CLIENTS:', '  API_CLIENTS:').replace('  #   - ID: nova-stack', '    - ID: nova-stack').replace('  #     TOKEN_ENV:', '      TOKEN_ENV:').replace('  #     PERMISSIONS:', '      PERMISSIONS:')
         check_case('API client read-only without admin', api, {'NOVA_STACK_API_TOKEN': tokens['NOVA_STACK_API_TOKEN']})
         check_case('API client missing', api, {}, 'HTTP.API_CLIENTS[0].TOKEN_ENV')
+        check_case('duplicate API client/event token rejected', api, {'NOVA_STACK_API_TOKEN': 'CHANGE_ME_HUB_TOKEN'}, 'HTTP.API_CLIENTS[0].TOKEN_ENV')
         (root / 'config.yaml').write_text(api)
         (root / '.env').write_text(blocks['sync-env'] + '\nNOVA_STACK_API_TOKEN=' + tokens['NOVA_STACK_API_TOKEN'] + '\n')
         compose('up', '--pull', 'never', '-d', '--force-recreate', '--wait', '--wait-timeout', '60')
@@ -117,13 +134,15 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
         for prefix, field in [('HUB', 'SOURCES[0]'), ('ACR', 'TARGETS[0]'), ('TCR', 'TARGETS[1]')]:
             for suffix in ['USERNAME', 'PASSWORD']:
                 check_case(prefix + ' missing ' + suffix, private, {k: v for k, v in credentials.items() if k != prefix + '_' + suffix}, field + '.' + suffix + '_ENV')
-        harbor = enable(original, ['WEBHOOK_TOKEN_ENV'])
-        check_case('Harbor provider override', harbor, {'HARBOR_TOKEN': 'fixture-harbor', 'ZOT_TOKEN': 'fixture-zot'})
-        check_case('Harbor override missing', harbor, {}, 'SOURCES[0].PROVIDERS[0].WEBHOOK_TOKEN_ENV')
-        # Only activate the documented Zot list entry and its fields, not its explanatory comment.
-        zot = original.replace('      # - TYPE: zot', '      - TYPE: zot').replace('      #   ', '        ')
-        check_case('Zot provider and override', zot, {'ZOT_TOKEN': 'fixture-zot'})
-        check_case('Zot override missing', zot, {}, 'SOURCES[0].PROVIDERS[1].WEBHOOK_TOKEN_ENV')
+        # Enable the documented Zot entry; neither provider gets a token override.
+        zot = blocks['sync-config'].replace('      # - TYPE: zot', '      - TYPE: zot').replace('      #   ', '        ')
+        check_case('Harbor and Zot inherit source HUB_TOKEN', zot, {})
+        compose('up', '--pull', 'never', '-d', '--force-recreate', '--wait', '--wait-timeout', '60')
+        for provider in ['harbor', 'zot']:
+            webhook(provider, 'fixture-wrong-token', 401)
+            webhook(provider, 'CHANGE_ME_HUB_TOKEN', 202)
+        probe('/metrics', expected=404)
+        probe('/v1/batches', expected=404)
         start, end = original.index('# CHANNELS:'), original.index('POLICIES:')
         notice = original[:start] + re.sub(r'(?m)^# ?', '', original[start:end]) + original[end:]
         notice = enable(notice, ['NOTIFY'])

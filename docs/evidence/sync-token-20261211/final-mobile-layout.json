@@ -1,0 +1,11 @@
+{
+  "id": "025c9427-7799-43b5-8496-9445a95e16f3",
+  "ok": true,
+  "result": {
+    "result": "{\"innerWidth\":390,\"clientWidth\":390,\"scrollWidth\":390,\"dpr\":1,\"scale\":1,\"lang\":\"en\",\"optionsOpen\":true}",
+    "origin": "http://127.0.0.1:4174/#sync"
+  },
+  "_meta": {
+    "runtimeId": "a3572d6a-ad14-46f2-a6f4-763e6ac08622"
+  }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the five complete Sync blocks through Orca and the real OS clipboard."""
+"""Copy complete Sync files and optional HTTP fragments via the real OS clipboard."""
 import json
 import os
 from pathlib import Path
@@ -13,7 +13,7 @@ assert selected is None or selected in {'zh:1440', 'zh:390', 'en:1440', 'en:390'
 out = Path(output).resolve()
 out.mkdir(parents=True, exist_ok=True)
 orca = os.environ.get('ORCA_CLI_COMMAND', 'orca')
-ids = ['sync-env', 'sync-config', 'sync-compose', 'sync-verify-tcr', 'sync-verify-acr']
+ids = ['sync-env', 'sync-config', 'sync-compose', 'sync-verify-tcr', 'sync-verify-acr', 'sync-http-env', 'sync-http-config']
 
 
 def browser(command, *args):
@@ -43,6 +43,8 @@ for lang in ('zh', 'en'):
         browser('viewport', '--width', str(width), '--height', '900' if width == 1440 else '844', *(['--mobile'] if width == 390 else []))
         blocks = evaluate(f'Object.fromEntries({json.dumps(ids + ["sync-build"])}.map(id=>[id,document.getElementById(id).textContent]))')
         assert not evaluate('document.querySelector("#sync-options").open')
+        for id in ('sync-env', 'sync-config'):
+            assert not any(token in blocks[id] for token in ('HARBOR_TOKEN', 'ZOT_TOKEN', 'ADMIN_TOKEN', 'METRICS_TOKEN', 'NOVA_STACK_API_TOKEN')), id
         intro = evaluate('document.querySelector("#sync-files > p").textContent')
         assert all(name in intro for name in ('.env', 'config.yaml', 'compose.yaml', 'HUB_TOKEN'))
         assert ('同一个' if lang == 'zh' else 'same xfer-sync-local directory') in intro, intro
@@ -50,9 +52,14 @@ for lang in ('zh', 'en'):
         assert evaluate('document.querySelector("#sync-files > h3").textContent') == ('分别保存三个文件' if lang == 'zh' else 'Save the three files separately')
         capture(f'{lang}-{width}-files-heading', '#sync-files')
         for id in ids:
+            if id == 'sync-http-env':
+                browser('focus', '--selector', '#sync-options > summary')
+                browser('keypress', '--key', 'Enter')
+                assert evaluate('document.querySelector("#sync-options").open')
+                capture(f'{lang}-{width}-options', '#sync-options')
             element = f'#{id}'
             label = evaluate(f'document.querySelector({json.dumps(element)}).closest(".snippet").querySelector(".snippet-heading > span").textContent')
-            expected_label = ({'sync-env': '.env', 'sync-config': 'config.yaml', 'sync-compose': 'compose.yaml'}.get(id)
+            expected_label = ({'sync-env': '.env', 'sync-config': 'config.yaml', 'sync-compose': 'compose.yaml', 'sync-http-env': '.env', 'sync-http-config': 'config.yaml'}.get(id)
                               or ('TCR' if id.endswith('tcr') else 'ACR'))
             assert expected_label in label, (id, label)
             if id.startswith('sync-verify'):
@@ -71,7 +78,7 @@ for lang in ('zh', 'en'):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(copied)
             capture(f'{lang}-{width}-{id}', '.snippet:has(> pre > ' + element + ')')
-            if width == 390:
+            if width == 390 and evaluate(f'document.getElementById({json.dumps(id)}).parentElement.scrollWidth > document.getElementById({json.dumps(id)}).parentElement.clientWidth'):
                 evaluate(f'(document.getElementById({json.dumps(id)}).parentElement.scrollLeft=0,true)')
                 browser('focus', '--selector', f'pre:has(> #{id})')
                 browser('keypress', '--key', 'ArrowRight')
@@ -81,16 +88,12 @@ for lang in ('zh', 'en'):
             (out / 'copied-blocks.json').write_text(json.dumps(blocks, indent=2) + '\n')
         else:
             assert baseline == blocks, 'Code differs between locale or viewport'
-        browser('focus', '--selector', '#sync-options > summary')
-        browser('keypress', '--key', 'Enter')
-        assert evaluate('document.querySelector("#sync-options").open')
-        capture(f'{lang}-{width}-options', '#sync-options')
         options = evaluate('document.querySelector("#sync-options").textContent')
         assert ('不会开启路由' if lang == 'zh' else 'does not enable routes') in options
         if lang == 'en':
             assert not any('\u4e00' <= char <= '\u9fff' for char in options), options
         assert evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
-        print(f'PASS {lang} {width}px: complete clipboard x5, localized headings and feature instructions, independent targets, no overflow; screenshots saved', flush=True)
+        print(f'PASS {lang} {width}px: clipboard x7, default files contain only HUB_TOKEN, localized optional HTTP fragments, independent targets, no overflow; screenshots saved', flush=True)
 console = browser('console', '--limit', '200')
 (out / 'console.json').write_text(json.dumps(console, indent=2) + '\n')
 assert not console['truncated'] and not any(item.get('level') == 'error' for item in console['entries']), console

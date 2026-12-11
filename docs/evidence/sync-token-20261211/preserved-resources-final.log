@@ -1,0 +1,5 @@
+PASS all 82 pre-existing installer/release files retain their SHA256 bytes
+PASS all 36 pre-existing running container IDs/names/image displays preserved
+PASS existing preview service PID 62557
+PASS disposable project fully removed: xfer-guide-d2acc54b0b59
+PASS disposable project fully removed: xfer-guide-dfb9903c3df9

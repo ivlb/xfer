@@ -1,0 +1,6 @@
+  # ADMIN_TOKEN_ENV: ADMIN_TOKEN
+  # METRICS_TOKEN_ENV: METRICS_TOKEN
+  # API_CLIENTS:
+  #   - ID: nova-stack
+  #     TOKEN_ENV: NOVA_STACK_API_TOKEN
+  #     PERMISSIONS: ["tasks:read"]

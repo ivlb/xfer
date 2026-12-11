@@ -1,0 +1,11 @@
+{
+  "id": "9646cd6c-0705-4bac-9175-dbcaca03d89e",
+  "ok": true,
+  "result": {
+    "result": "{\"innerWidth\":1440,\"lang\":\"zh-CN\",\"optionsOpen\":false,\"url\":\"http://127.0.0.1:4174/#sync\"}",
+    "origin": "http://127.0.0.1:4174/#sync"
+  },
+  "_meta": {
+    "runtimeId": "a3572d6a-ad14-46f2-a6f4-763e6ac08622"
+  }
+}

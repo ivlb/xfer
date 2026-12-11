@@ -29,13 +29,6 @@ HUB_TOKEN=CHANGE_ME_HUB_TOKEN
 # ACR_PASSWORD=CHANGE_ME_ACR_PASSWORD
 # TCR_USERNAME=CHANGE_ME_TCR_USERNAME
 # TCR_PASSWORD=CHANGE_ME_TCR_PASSWORD
-# Each enabled HTTP token must differ from HUB_TOKEN and each other.
-# ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
-# METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
-# NOVA_STACK_API_TOKEN=CHANGE_ME_API_CLIENT_TOKEN
-# Provider overrides: optional; same-source providers may share HUB_TOKEN.
-# HARBOR_TOKEN=CHANGE_ME_HARBOR_TOKEN
-# ZOT_TOKEN=CHANGE_ME_ZOT_TOKEN
 # Notifications: HTTPS URLs; signing secrets are separate from HTTP tokens.
 # FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/CHANGE_ME
 # FEISHU_SIGNING_SECRET=CHANGE_ME_FEISHU_SIGNING_SECRET
@@ -47,13 +40,6 @@ const syncConfig = `CONFIG_VERSION: 1
 HTTP:
   LISTEN: ":8080"
   MAX_BODY_BYTES: 1048576
-  # Optional: uncomment the reference AND set its .env value.
-  # ADMIN_TOKEN_ENV: ADMIN_TOKEN
-  # METRICS_TOKEN_ENV: METRICS_TOKEN
-  # API_CLIENTS:
-  #   - ID: nova-stack
-  #     TOKEN_ENV: NOVA_STACK_API_TOKEN
-  #     PERMISSIONS: ["tasks:read"]
 STORAGE: {PATH: /var/lib/registry-sync/queue.db}
 WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
 RECONCILE: {ENABLED: false, INTERVAL: 10m}
@@ -65,12 +51,10 @@ SOURCES:
     WEBHOOK_TOKEN_ENV: HUB_TOKEN
     PROVIDERS:
       - TYPE: harbor
-        # WEBHOOK_TOKEN_ENV: HARBOR_TOKEN
       # Optional Zot provider; match the Hub event source exactly.
       # - TYPE: zot
       #   EVENT_SOURCE: https://hub.example.invalid
       #   EVENT_TYPE_PREFIX: zotregistry
-      #   WEBHOOK_TOKEN_ENV: ZOT_TOKEN
 TARGETS:
   - ID: acr
     REGISTRY: acr.example.invalid
@@ -127,6 +111,18 @@ const compose = `services:
       retries: 3
 volumes:
   queue:`
+
+const syncHTTPEnv = `# Optional: uncomment only the tokens you enable in HTTP.
+# Each enabled token must differ from HUB_TOKEN and each other.
+# ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
+# METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
+# NOVA_STACK_API_TOKEN=CHANGE_ME_API_CLIENT_TOKEN`
+const syncHTTPConfig = `  # ADMIN_TOKEN_ENV: ADMIN_TOKEN
+  # METRICS_TOKEN_ENV: METRICS_TOKEN
+  # API_CLIENTS:
+  #   - ID: nova-stack
+  #     TOKEN_ENV: NOVA_STACK_API_TOKEN
+  #     PERMISSIONS: ["tasks:read"]`
 
 const verifyRegistry = (target) => `(\n  set -eu
   source_image='hub.example.invalid/public/smoke:v1'
@@ -223,8 +219,11 @@ document.querySelector('#app').innerHTML = `
           <details class="legacy" id="sync-options"><summary>可选变量与功能启用方式</summary><p>配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。</p>
             <p>REGISTRY_SYNC_IMAGE 必填，用于 Compose 的 image 插值；env_file 将 .env 传给容器。应用只固定读取 REGISTRY_SYNC_CONFIG（Compose 已指定挂载路径）与 REGISTRY_SYNC_HEALTH_URL（仅 healthcheck，默认 /health/ready）。YAML 不做文本插值，端口、并发、策略和通知展示选项直接改 YAML，没有对应的通用环境开关。</p>
             <p>仅在 .env 添加密钥不会开启路由或登录。私有 Registry 要同时取消对应 USERNAME_ENV、PASSWORD_ENV 及 .env 两项的注释；必须成对填写。宿主机 docker login 不会传入 Sync 容器。</p>
-            <p>管理与指标需分别取消 HTTP.ADMIN_TOKEN_ENV、HTTP.METRICS_TOKEN_ENV 的注释并填写引用值。API_CLIENTS 需启用整个列表、独立 TOKEN_ENV 与 PERMISSIONS，可只授予 tasks:read 或 tasks:retry；权限覆盖全实例。关闭 admin 不影响独立客户端，所有启用的 HTTP、客户端与不同 source 令牌值必须互异。</p>
-            <p>HUB_TOKEN 是必填事件令牌。HARBOR_TOKEN、ZOT_TOKEN 仅在启用对应 provider 并配置其 WEBHOOK_TOKEN_ENV 覆盖时需要；省略覆盖继承 HUB_TOKEN，同一 source 的 provider 可以共用事件令牌。Zot 的 EVENT_SOURCE 须与 Hub 一致；不要在 Harbor 上加 EVENT_*。</p>
+            <p>需要管理、指标或独立 API 客户端时，将下方变量追加到已有 .env，将 YAML 字段合并到已有 HTTP 下并保留 LISTEN、MAX_BODY_BYTES；这两个片段不能覆盖完整文件。仅取消所需功能的注释并填写独立密钥。</p>
+            ${snippet('sync-http-env', '追加到 .env（可选）', syncHTTPEnv, 'dotenv')}
+            ${snippet('sync-http-config', '合并到 config.yaml 的 HTTP 下（可选）', syncHTTPConfig, 'yaml')}
+            <p>管理与指标需分别启用 HTTP.ADMIN_TOKEN_ENV、HTTP.METRICS_TOKEN_ENV。API_CLIENTS 需启用整个列表、独立 TOKEN_ENV 与 PERMISSIONS，可只授予 tasks:read 或 tasks:retry；权限覆盖全实例。关闭 admin 不影响独立客户端，所有启用的 HTTP、客户端与不同 source 令牌值必须互异，不能与 Webhook 合并为单一令牌。</p>
+            <p>HUB_TOKEN 是必填事件令牌。Harbor 和 Zot 均继承 source 的 HUB_TOKEN，无需独立 provider 令牌。启用 Zot 时取消对应列表与字段的注释，EVENT_SOURCE 须与 Hub 一致；不要在 Harbor 上加 EVENT_*。</p>
             <p>通知需取消 CHANNELS、所选渠道字段及策略 NOTIFY 的注释，再填各自 WEBHOOK_ENV 引用的 HTTPS URL。飞书开启签名校验才需 SIGNING_SECRET_ENV；未开启时删除该字段。钉钉必须填写签名密钥。显式引用缺失或空值会使 check / 启动失败，不会自动降级；通知与登录不复用管理密钥。</p>
           </details>
           <p>Compose 只监听本机回环地址，用命名卷保存 SQLite 队列，单实例运行。不要让两个实例共用活动队列，也不要用删卷来处理启动失败。</p>
@@ -318,8 +317,11 @@ const localeText = {
   "可选变量与功能启用方式": "Optional variables and how to enable features",
   "REGISTRY_SYNC_IMAGE 必填，用于 Compose 的 image 插值；env_file 将 .env 传给容器。应用只固定读取 REGISTRY_SYNC_CONFIG（Compose 已指定挂载路径）与 REGISTRY_SYNC_HEALTH_URL（仅 healthcheck，默认 /health/ready）。YAML 不做文本插值，端口、并发、策略和通知展示选项直接改 YAML，没有对应的通用环境开关。": "REGISTRY_SYNC_IMAGE is required for Compose image interpolation; env_file passes .env into the container. The application reads only REGISTRY_SYNC_CONFIG (the mounted path set by Compose) and REGISTRY_SYNC_HEALTH_URL (healthcheck only, default /health/ready) by fixed names. YAML has no text interpolation: edit ports, workers, policies and notification presentation directly in YAML; there are no generic environment switches for these settings.",
   "仅在 .env 添加密钥不会开启路由或登录。私有 Registry 要同时取消对应 USERNAME_ENV、PASSWORD_ENV 及 .env 两项的注释；必须成对填写。宿主机 docker login 不会传入 Sync 容器。": "Adding secrets to .env alone does not enable routes or registry login. For a private registry, uncomment its USERNAME_ENV and PASSWORD_ENV fields and both matching .env entries; the pair is required together. Host docker login credentials are not passed into the Sync container.",
-  "管理与指标需分别取消 HTTP.ADMIN_TOKEN_ENV、HTTP.METRICS_TOKEN_ENV 的注释并填写引用值。API_CLIENTS 需启用整个列表、独立 TOKEN_ENV 与 PERMISSIONS，可只授予 tasks:read 或 tasks:retry；权限覆盖全实例。关闭 admin 不影响独立客户端，所有启用的 HTTP、客户端与不同 source 令牌值必须互异。": "For administration or metrics, uncomment HTTP.ADMIN_TOKEN_ENV or HTTP.METRICS_TOKEN_ENV respectively and set the referenced secret. API_CLIENTS needs the complete list, its own TOKEN_ENV and PERMISSIONS; grant tasks:read or tasks:retry as needed. Permissions cover the whole instance. Disabling admin leaves independent clients active. Enabled HTTP, client and different-source tokens must have distinct values.",
-  "HUB_TOKEN 是必填事件令牌。HARBOR_TOKEN、ZOT_TOKEN 仅在启用对应 provider 并配置其 WEBHOOK_TOKEN_ENV 覆盖时需要；省略覆盖继承 HUB_TOKEN，同一 source 的 provider 可以共用事件令牌。Zot 的 EVENT_SOURCE 须与 Hub 一致；不要在 Harbor 上加 EVENT_*。": "HUB_TOKEN is the required event token. HARBOR_TOKEN and ZOT_TOKEN are needed only when their provider is enabled with a WEBHOOK_TOKEN_ENV override. Omitting the override inherits HUB_TOKEN; providers of the same source may share an event token. Zot EVENT_SOURCE must match Hub; do not add EVENT_* fields to Harbor.",
+  "需要管理、指标或独立 API 客户端时，将下方变量追加到已有 .env，将 YAML 字段合并到已有 HTTP 下并保留 LISTEN、MAX_BODY_BYTES；这两个片段不能覆盖完整文件。仅取消所需功能的注释并填写独立密钥。": "For administration, metrics or independent API clients, append the variables below to the existing .env and merge the YAML fields into its existing HTTP section, keeping LISTEN and MAX_BODY_BYTES. These two fragments must not replace the complete files. Uncomment only the features you need and set distinct secrets.",
+  "追加到 .env（可选）": "Append to .env (optional)",
+  "合并到 config.yaml 的 HTTP 下（可选）": "Merge into config.yaml HTTP (optional)",
+  "管理与指标需分别启用 HTTP.ADMIN_TOKEN_ENV、HTTP.METRICS_TOKEN_ENV。API_CLIENTS 需启用整个列表、独立 TOKEN_ENV 与 PERMISSIONS，可只授予 tasks:read 或 tasks:retry；权限覆盖全实例。关闭 admin 不影响独立客户端，所有启用的 HTTP、客户端与不同 source 令牌值必须互异，不能与 Webhook 合并为单一令牌。": "For administration or metrics, enable HTTP.ADMIN_TOKEN_ENV or HTTP.METRICS_TOKEN_ENV respectively. API_CLIENTS needs the complete list, its own TOKEN_ENV and PERMISSIONS; grant tasks:read or tasks:retry as needed. Permissions cover the whole instance. Disabling admin leaves independent clients active. Enabled HTTP, client and different-source tokens must have distinct values; they cannot share one token with Webhooks.",
+  "HUB_TOKEN 是必填事件令牌。Harbor 和 Zot 均继承 source 的 HUB_TOKEN，无需独立 provider 令牌。启用 Zot 时取消对应列表与字段的注释，EVENT_SOURCE 须与 Hub 一致；不要在 Harbor 上加 EVENT_*。": "HUB_TOKEN is the required event token. Harbor and Zot both inherit HUB_TOKEN from their source and need no separate provider token. To enable Zot, uncomment its list entry and fields; EVENT_SOURCE must match Hub. Do not add EVENT_* fields to Harbor.",
   "通知需取消 CHANNELS、所选渠道字段及策略 NOTIFY 的注释，再填各自 WEBHOOK_ENV 引用的 HTTPS URL。飞书开启签名校验才需 SIGNING_SECRET_ENV；未开启时删除该字段。钉钉必须填写签名密钥。显式引用缺失或空值会使 check / 启动失败，不会自动降级；通知与登录不复用管理密钥。": "For notifications, uncomment CHANNELS, the selected channel fields and policy NOTIFY, then set each WEBHOOK_ENV reference to its HTTPS URL. Feishu needs SIGNING_SECRET_ENV only when signature verification is enabled; otherwise remove that field. DingTalk requires a signing secret. Missing or empty explicit references fail check / startup without fallback; do not reuse administration keys for notifications or registry login.",
   "。分别运行下方验证块，每块只需要源 Hub 与当前目标的权限。": ". Run the verification blocks separately; each needs access only to source Hub and its own target.",
   "需要 Docker buildx 和 grep。每块独立设置完整源镜像:tag 与目标镜像:tag；按 config.yaml 的 PREFIX 替换主机、路径和标签，登录时交互输入各自凭据。源已获准匿名读取时可删去该块的 Hub 登录行；私有源必须保留。终端登录仅供本次检查，不替代 Sync 的 YAML 登录配置。": "Requires Docker buildx and grep. Each block sets its own complete source image:tag and target image:tag. Replace hosts, paths and tags according to PREFIX in config.yaml; enter each registry's credentials interactively. Remove that block's Hub login line only if anonymous source reads are already authorized; keep it for private sources. Terminal login is for this check and does not replace Sync's YAML credential references.",
