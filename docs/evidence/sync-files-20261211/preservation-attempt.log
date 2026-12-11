@@ -1,0 +1,1 @@
+Initial post-build hash verification detected apps/web/dist/install.sh replaced by Vite publicDir copying. The existing 4174 preview installer still matched the recorded baseline SHA256; restored those exact bytes to dist/install.sh. No release archive mismatch was found.

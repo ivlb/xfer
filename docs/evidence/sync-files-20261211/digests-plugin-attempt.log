@@ -1,0 +1,6 @@
+PASS removed disposable registry containers and dedicated network
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-sync-digests.py", line 142, in <module>
+    assert code == (0 if should_match else 1), (case, code, text)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('equal-index', 125, "Username: fixture-user\r\nPassword: \r\nLogin Succeeded\r\nUsername: fixture-user\r\nPassword: \r\nLogin Succeeded\r\nunknown flag: --format\r\n\r\nUsage:  docker [OPTIONS] COMMAND [ARG...]\r\n\r\nRun 'docker --help' for more information\r\n")

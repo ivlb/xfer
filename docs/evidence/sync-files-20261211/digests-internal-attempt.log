@@ -1,0 +1,15 @@
+no public port '5000/tcp' published for xfer-digest-76f914c284-hub
+PASS removed disposable registry containers and internal network
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-sync-digests.py", line 117, in <module>
+    endpoints[role] = 'http://' + command(['docker', 'port', name, '5000/tcp'])
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-sync-digests.py", line 28, in command
+    return subprocess.check_output(args, text=True).strip()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.12/3.12.8/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.12/3.12.8/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['docker', 'port', 'xfer-digest-76f914c284-hub', '5000/tcp']' returned non-zero exit status 1.

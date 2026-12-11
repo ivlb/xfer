@@ -1,0 +1,10 @@
+PASS zh 1440px: complete clipboard x5, localized headings and feature instructions, independent targets, no overflow; screenshots saved
+PASS zh 390px: complete clipboard x5, localized headings and feature instructions, independent targets, no overflow; screenshots saved
+PASS en 1440px: complete clipboard x5, localized headings and feature instructions, independent targets, no overflow; screenshots saved
+Traceback (most recent call last):
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-sync-files.py", line 60, in <module>
+    browser('focus', '--selector', f'button[commandfor="{id}"]')
+  File "/Users/macadmin/orca/workspaces/xfer/xfer-install-copy-fix/apps/web/scripts/test-sync-files.py", line 20, in browser
+    assert result.returncode == 0 and response['ok'], response
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'id': '1ffbf48a-8ec3-45c3-b216-223e56ee5103', 'ok': False, 'error': {'code': 'browser_user_composing', 'message': 'The user is typing with an input method in Orca, so the input was not sent to keep their unfinished text. Retry in a moment.'}, '_meta': {'runtimeId': 'a3572d6a-ad14-46f2-a6f4-763e6ac08622'}}

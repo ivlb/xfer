@@ -1,0 +1,10 @@
+PASS tcr equal-index: fresh private source/target logins only; exit 0; source sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7; target sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7
+PASS tcr different-index: fresh private source/target logins only; exit 1; source sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7; target sha256:241e44d8ef14afa08ebf04d098d1e466fdeb0ca8b7726729744e0755409c28f0
+PASS tcr child-vs-index: fresh private source/target logins only; exit 1; source sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7; target sha256:6a660085d76fd1ecff2c173a44a612ba17836bd81238c494acbcfa540c35963f
+PASS tcr equal-manifest: fresh private source/target logins only; exit 0; source sha256:29f78bebf3d4abfb65b94721ce762073fe7b269d6930fc04e81b44bbc8d931b8; target sha256:29f78bebf3d4abfb65b94721ce762073fe7b269d6930fc04e81b44bbc8d931b8
+PASS acr equal-index: fresh private source/target logins only; exit 0; source sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7; target sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7
+PASS acr different-index: fresh private source/target logins only; exit 1; source sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7; target sha256:241e44d8ef14afa08ebf04d098d1e466fdeb0ca8b7726729744e0755409c28f0
+PASS acr child-vs-index: fresh private source/target logins only; exit 1; source sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7; target sha256:6a660085d76fd1ecff2c173a44a612ba17836bd81238c494acbcfa540c35963f
+PASS acr equal-manifest: fresh private source/target logins only; exit 0; source sha256:29f78bebf3d4abfb65b94721ce762073fe7b269d6930fc04e81b44bbc8d931b8; target sha256:29f78bebf3d4abfb65b94721ce762073fe7b269d6930fc04e81b44bbc8d931b8
+PASS both exact clipboard blocks run independently with local hostname substitutions only; real Docker/buildx and OCI manifest/index responses, no cloud credentials or public writes
+PASS removed disposable registry containers and dedicated network

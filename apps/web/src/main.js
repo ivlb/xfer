@@ -19,26 +19,88 @@ const snippet = (id, label, text, kind = 'sh') => `
 const upload = 'xfer upload ./hello.txt'
 const download = 'xfer download ./received'
 const syncEnv = `REGISTRY_SYNC_IMAGE=${syncImage}
-HUB_TOKEN=CHANGE_ME_HUB_TOKEN`
+HUB_TOKEN=CHANGE_ME_HUB_TOKEN
+
+# Optional: uncomment only with matching YAML references.
+# Private source: read access; private targets: scoped write access.
+# HUB_USERNAME=CHANGE_ME_HUB_USERNAME
+# HUB_PASSWORD=CHANGE_ME_HUB_PASSWORD
+# ACR_USERNAME=CHANGE_ME_ACR_USERNAME
+# ACR_PASSWORD=CHANGE_ME_ACR_PASSWORD
+# TCR_USERNAME=CHANGE_ME_TCR_USERNAME
+# TCR_PASSWORD=CHANGE_ME_TCR_PASSWORD
+# Each enabled HTTP token must differ from HUB_TOKEN and each other.
+# ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
+# METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
+# NOVA_STACK_API_TOKEN=CHANGE_ME_API_CLIENT_TOKEN
+# Provider overrides: optional; same-source providers may share HUB_TOKEN.
+# HARBOR_TOKEN=CHANGE_ME_HARBOR_TOKEN
+# ZOT_TOKEN=CHANGE_ME_ZOT_TOKEN
+# Notifications: HTTPS URLs; signing secrets are separate from HTTP tokens.
+# FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/CHANGE_ME
+# FEISHU_SIGNING_SECRET=CHANGE_ME_FEISHU_SIGNING_SECRET
+# DINGTALK_WEBHOOK_URL=https://oapi.dingtalk.com/robot/send?access_token=CHANGE_ME
+# DINGTALK_SIGNING_SECRET=CHANGE_ME_DINGTALK_SIGNING_SECRET
+# Healthcheck command only; default shown, no override needed.
+# REGISTRY_SYNC_HEALTH_URL=http://127.0.0.1:8080/health/ready`
 const syncConfig = `CONFIG_VERSION: 1
-HTTP: {LISTEN: ":8080", MAX_BODY_BYTES: 1048576}
+HTTP:
+  LISTEN: ":8080"
+  MAX_BODY_BYTES: 1048576
+  # Optional: uncomment the reference AND set its .env value.
+  # ADMIN_TOKEN_ENV: ADMIN_TOKEN
+  # METRICS_TOKEN_ENV: METRICS_TOKEN
+  # API_CLIENTS:
+  #   - ID: nova-stack
+  #     TOKEN_ENV: NOVA_STACK_API_TOKEN
+  #     PERMISSIONS: ["tasks:read"]
 STORAGE: {PATH: /var/lib/registry-sync/queue.db}
 WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
 RECONCILE: {ENABLED: false, INTERVAL: 10m}
 SOURCES:
   - ID: hub
     REGISTRY: hub.example.invalid
+    # USERNAME_ENV: HUB_USERNAME
+    # PASSWORD_ENV: HUB_PASSWORD
     WEBHOOK_TOKEN_ENV: HUB_TOKEN
-    PROVIDERS: [{TYPE: harbor}]
+    PROVIDERS:
+      - TYPE: harbor
+        # WEBHOOK_TOKEN_ENV: HARBOR_TOKEN
+      # Optional Zot provider; match the Hub event source exactly.
+      # - TYPE: zot
+      #   EVENT_SOURCE: https://hub.example.invalid
+      #   EVENT_TYPE_PREFIX: zotregistry
+      #   WEBHOOK_TOKEN_ENV: ZOT_TOKEN
 TARGETS:
-  - {ID: acr, REGISTRY: acr.example.invalid}
-  - {ID: tcr, REGISTRY: tcr.example.invalid}
+  - ID: acr
+    REGISTRY: acr.example.invalid
+    # USERNAME_ENV: ACR_USERNAME
+    # PASSWORD_ENV: ACR_PASSWORD
+  - ID: tcr
+    REGISTRY: tcr.example.invalid
+    # USERNAME_ENV: TCR_USERNAME
+    # PASSWORD_ENV: TCR_PASSWORD
+# Optional notifications: enable channel(s), .env values AND policy NOTIFY.
+# CHANNELS:
+#   - ID: releases
+#     TYPE: feishu
+#     WEBHOOK_ENV: FEISHU_WEBHOOK_URL
+#     SIGNING_SECRET_ENV: FEISHU_SIGNING_SECRET
+#     STYLE: standard
+#     FORMAT: native
+#     LANGUAGE: zh-CN
+#     TIMEZONE: UTC
+#   - ID: operations
+#     TYPE: dingtalk
+#     WEBHOOK_ENV: DINGTALK_WEBHOOK_URL
+#     SIGNING_SECRET_ENV: DINGTALK_SIGNING_SECRET
 POLICIES:
   - ID: public-images
     ENABLED: true
     SOURCE: hub
     REPOSITORIES: ["public/**"]
     TAGS_INCLUDE: ["*"]
+    # NOTIFY: [releases, operations]
     DESTINATIONS:
       - {TARGET: acr, STRIP_PREFIX: "public/", PREFIX: "public/"}
       - {TARGET: tcr, STRIP_PREFIX: "public/", PREFIX: "public/"}`
@@ -65,6 +127,23 @@ const compose = `services:
       retries: 3
 volumes:
   queue:`
+
+const verifyRegistry = (target) => `(\n  set -eu
+  source_image='hub.example.invalid/public/smoke:v1'
+  target_image='${target}.example.invalid/public/smoke:v1'
+  docker login hub.example.invalid
+  docker login ${target}.example.invalid
+  source_digest=$(docker buildx imagetools inspect "$source_image" --format '{{.Manifest.Digest}}')
+  target_digest=$(docker buildx imagetools inspect "$target_image" --format '{{.Manifest.Digest}}')
+  printf '%s\\n' "$source_digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
+  printf '%s\\n' "$target_digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
+  printf 'Source: %s@%s\\nTarget: %s@%s\\n' "$source_image" "$source_digest" "$target_image" "$target_digest"
+  if [ "$source_digest" != "$target_digest" ]; then
+    printf 'FAIL: top-level digests differ\\n' >&2
+    exit 1
+  fi
+  printf 'PASS: identical top-level manifest/index digest\\n'
+)`
 
 document.querySelector('#app').innerHTML = `
   <a class="skip-link" href="#hero-title">跳到主要内容</a>
@@ -137,14 +216,16 @@ document.querySelector('#app').innerHTML = `
           <p class="note">已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。</p><a href="/guides/sync-1.3.1.md">旧 1.3.1 完整配置与兼容说明 ↗</a>
           </details>
         </li>
-        <li><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。</p>
+        <li id="sync-files"><div class="step-label">Docker 主机 · xfer-sync-local</div><h3>分别保存三个文件</h3><p>在同一个 xfer-sync-local 目录分别保存 .env、config.yaml、compose.yaml；每个复制按钮仅复制该文件的完整内容。最小启动只需替换 HUB_TOKEN，其余可选项默认注释。</p><p>只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。</p>
           ${snippet('sync-env', '保存为 .env', syncEnv, 'dotenv')}
           <p>把 config.yaml 的 <code>hub.example.invalid</code>、<code>acr.example.invalid</code>、<code>tcr.example.invalid</code> 替换成各 Registry 的主机名，不含协议或命名空间。按实际 ACR/TCR 命名空间修改策略的 PREFIX；本例两边均为 public。</p>
           ${snippet('sync-config', '保存为 config.yaml', syncConfig, 'yaml')}
-          <details class="legacy"><summary>可选：私有 Registry 登录、管理与指标</summary><p>配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。</p><p>为需要登录的 SOURCES 或 TARGETS 条目添加 USERNAME_ENV 与 PASSWORD_ENV，再在 .env 中填写它们引用的环境变量。源 Hub 仅授予读权限，目标仅授予所需命名空间写权限。</p>
-            ${snippet('sync-private', '私有仓库配置示例', 'SOURCES:\n  - ID: hub\n    REGISTRY: hub.example.invalid\n    USERNAME_ENV: HUB_USERNAME\n    PASSWORD_ENV: HUB_PASSWORD\n    WEBHOOK_TOKEN_ENV: HUB_TOKEN\n    PROVIDERS: [{TYPE: harbor}]\n# .env: HUB_USERNAME=... and HUB_PASSWORD=...\n# Add equivalent references to private TARGETS entries.', 'yaml')}
-            <p>仅在需要管理或指标时，在 HTTP 中加入对应引用，并在 .env 设置独立密钥；显式引用但缺少密钥会拒绝启动。API_CLIENTS 可独立启用有限权限，关闭 admin 不影响已有客户端权限。反向代理仍只公开事件路径。</p>
-            ${snippet('sync-optional-http', '可选 HTTP 密钥配置', 'HTTP:\n  LISTEN: ":8080"\n  MAX_BODY_BYTES: 1048576\n  METRICS_TOKEN_ENV: METRICS_TOKEN\n  ADMIN_TOKEN_ENV: ADMIN_TOKEN\n# .env: set two distinct bearer tokens, each different from HUB_TOKEN.', 'yaml')}
+          <details class="legacy" id="sync-options"><summary>可选变量与功能启用方式</summary><p>配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。</p>
+            <p>REGISTRY_SYNC_IMAGE 必填，用于 Compose 的 image 插值；env_file 将 .env 传给容器。应用只固定读取 REGISTRY_SYNC_CONFIG（Compose 已指定挂载路径）与 REGISTRY_SYNC_HEALTH_URL（仅 healthcheck，默认 /health/ready）。YAML 不做文本插值，端口、并发、策略和通知展示选项直接改 YAML，没有对应的通用环境开关。</p>
+            <p>仅在 .env 添加密钥不会开启路由或登录。私有 Registry 要同时取消对应 USERNAME_ENV、PASSWORD_ENV 及 .env 两项的注释；必须成对填写。宿主机 docker login 不会传入 Sync 容器。</p>
+            <p>管理与指标需分别取消 HTTP.ADMIN_TOKEN_ENV、HTTP.METRICS_TOKEN_ENV 的注释并填写引用值。API_CLIENTS 需启用整个列表、独立 TOKEN_ENV 与 PERMISSIONS，可只授予 tasks:read 或 tasks:retry；权限覆盖全实例。关闭 admin 不影响独立客户端，所有启用的 HTTP、客户端与不同 source 令牌值必须互异。</p>
+            <p>HUB_TOKEN 是必填事件令牌。HARBOR_TOKEN、ZOT_TOKEN 仅在启用对应 provider 并配置其 WEBHOOK_TOKEN_ENV 覆盖时需要；省略覆盖继承 HUB_TOKEN，同一 source 的 provider 可以共用事件令牌。Zot 的 EVENT_SOURCE 须与 Hub 一致；不要在 Harbor 上加 EVENT_*。</p>
+            <p>通知需取消 CHANNELS、所选渠道字段及策略 NOTIFY 的注释，再填各自 WEBHOOK_ENV 引用的 HTTPS URL。飞书开启签名校验才需 SIGNING_SECRET_ENV；未开启时删除该字段。钉钉必须填写签名密钥。显式引用缺失或空值会使 check / 启动失败，不会自动降级；通知与登录不复用管理密钥。</p>
           </details>
           <p>Compose 只监听本机回环地址，用命名卷保存 SQLite 队列，单实例运行。不要让两个实例共用活动队列，也不要用删卷来处理启动失败。</p>
           ${snippet('sync-compose', '保存为 compose.yaml', compose, 'yaml')}
@@ -167,10 +248,15 @@ document.querySelector('#app').innerHTML = `
         </li>
         <li><div class="step-label">能访问 Registry 的终端 + Docker 主机</div><h3>推送测试标签，核对两端结果</h3><p>把下面三个主机名换成与你 config.yaml 一致的值。使用你已有且获准分发的本地镜像，先替换 <code>YOUR_LOCAL_IMAGE:TAG</code>；登录时交互输入凭据。</p>
           ${snippet('sync-push', '推送测试镜像', 'docker login hub.example.invalid &&\n  docker tag YOUR_LOCAL_IMAGE:TAG hub.example.invalid/public/smoke:v1 &&\n  docker push hub.example.invalid/public/smoke:v1')}
-          <p>在 Docker 主机查看 <code>webhook_received</code>、<code>sync_task_started</code> 与 <code>sync_task_finished</code>。然后在可访问三仓库的终端检查同一标签的 manifest digest：</p>
+          <p>在 Docker 主机查看 <code>webhook_received</code>、<code>sync_task_started</code> 与 <code>sync_task_finished</code>。分别运行下方验证块，每块只需要源 Hub 与当前目标的权限。</p>
           ${snippet('sync-logs', '检查 Sync 日志', 'docker compose logs --tail=100 xfer-sync')}
-          ${snippet('sync-verify', '检查源与两个目标 digest', 'docker login acr.example.invalid &&\n  docker login tcr.example.invalid &&\n  docker buildx imagetools inspect hub.example.invalid/public/smoke:v1 &&\n  docker buildx imagetools inspect acr.example.invalid/public/smoke:v1 &&\n  docker buildx imagetools inspect tcr.example.invalid/public/smoke:v1')}
-          <p class="result">完成标志：两个目标任务成功，且三处顶层 Digest 相同。<code>202 accepted</code> 只代表入队。本页示例未连接真实 ACR/TCR；网络、账号权限、Webhook 可达性和镜像类型需在你的授权测试环境逐项验证。</p>
+          <p>需要 Docker buildx 和 grep。每块独立设置完整源镜像:tag 与目标镜像:tag；按 config.yaml 的 PREFIX 替换主机、路径和标签，登录时交互输入各自凭据。源已获准匿名读取时可删去该块的 Hub 登录行；私有源必须保留。终端登录仅供本次检查，不替代 Sync 的 YAML 登录配置。</p>
+          <h3>验证 TCR</h3>
+          ${snippet('sync-verify-tcr', '验证 TCR', verifyRegistry('tcr'))}
+          <h3>验证 ACR</h3>
+          ${snippet('sync-verify-acr', '验证 ACR', verifyRegistry('acr'))}
+          <p class="result">每块打印 PASS 且退出 0，表示查询时两个标签指向完全相同的顶层 manifest / index 字节；还需在日志确认该目标任务成功。202 accepted 只代表入队。相同 digest 不证明所有平台可运行、镜像可信或复制由 Sync 完成；本页示例不是实际云验收证据。</p>
+          <p class="note">登录、读取或摘要格式错误会非零退出，FAIL 表示顶层摘要不一致：先查任务结果、标签变动和目标是否改写清单。多架构必须两边都比较完整 index，不能拿平台子 manifest 或 docker image inspect 的多条 RepoDigests 混比；单平台清单与 index 也不能混比。验证期间勿改标签，必要时用已记录 digest 复查；目标不支持多架构或发生格式转换时，本检查不判为一致。真实 ACR/TCR 权限、Webhook 和各平台拉取运行仍需另验。</p>
         </li>
       </ol>
     </section>
@@ -228,6 +314,19 @@ function updateThemeLabel() {
 }
 
 const localeText = {
+  "在同一个 xfer-sync-local 目录分别保存 .env、config.yaml、compose.yaml；每个复制按钮仅复制该文件的完整内容。最小启动只需替换 HUB_TOKEN，其余可选项默认注释。": "Save .env, config.yaml and compose.yaml separately in the same xfer-sync-local directory. Each copy button copies that complete file only. For minimal startup, replace HUB_TOKEN; optional settings stay commented out.",
+  "可选变量与功能启用方式": "Optional variables and how to enable features",
+  "REGISTRY_SYNC_IMAGE 必填，用于 Compose 的 image 插值；env_file 将 .env 传给容器。应用只固定读取 REGISTRY_SYNC_CONFIG（Compose 已指定挂载路径）与 REGISTRY_SYNC_HEALTH_URL（仅 healthcheck，默认 /health/ready）。YAML 不做文本插值，端口、并发、策略和通知展示选项直接改 YAML，没有对应的通用环境开关。": "REGISTRY_SYNC_IMAGE is required for Compose image interpolation; env_file passes .env into the container. The application reads only REGISTRY_SYNC_CONFIG (the mounted path set by Compose) and REGISTRY_SYNC_HEALTH_URL (healthcheck only, default /health/ready) by fixed names. YAML has no text interpolation: edit ports, workers, policies and notification presentation directly in YAML; there are no generic environment switches for these settings.",
+  "仅在 .env 添加密钥不会开启路由或登录。私有 Registry 要同时取消对应 USERNAME_ENV、PASSWORD_ENV 及 .env 两项的注释；必须成对填写。宿主机 docker login 不会传入 Sync 容器。": "Adding secrets to .env alone does not enable routes or registry login. For a private registry, uncomment its USERNAME_ENV and PASSWORD_ENV fields and both matching .env entries; the pair is required together. Host docker login credentials are not passed into the Sync container.",
+  "管理与指标需分别取消 HTTP.ADMIN_TOKEN_ENV、HTTP.METRICS_TOKEN_ENV 的注释并填写引用值。API_CLIENTS 需启用整个列表、独立 TOKEN_ENV 与 PERMISSIONS，可只授予 tasks:read 或 tasks:retry；权限覆盖全实例。关闭 admin 不影响独立客户端，所有启用的 HTTP、客户端与不同 source 令牌值必须互异。": "For administration or metrics, uncomment HTTP.ADMIN_TOKEN_ENV or HTTP.METRICS_TOKEN_ENV respectively and set the referenced secret. API_CLIENTS needs the complete list, its own TOKEN_ENV and PERMISSIONS; grant tasks:read or tasks:retry as needed. Permissions cover the whole instance. Disabling admin leaves independent clients active. Enabled HTTP, client and different-source tokens must have distinct values.",
+  "HUB_TOKEN 是必填事件令牌。HARBOR_TOKEN、ZOT_TOKEN 仅在启用对应 provider 并配置其 WEBHOOK_TOKEN_ENV 覆盖时需要；省略覆盖继承 HUB_TOKEN，同一 source 的 provider 可以共用事件令牌。Zot 的 EVENT_SOURCE 须与 Hub 一致；不要在 Harbor 上加 EVENT_*。": "HUB_TOKEN is the required event token. HARBOR_TOKEN and ZOT_TOKEN are needed only when their provider is enabled with a WEBHOOK_TOKEN_ENV override. Omitting the override inherits HUB_TOKEN; providers of the same source may share an event token. Zot EVENT_SOURCE must match Hub; do not add EVENT_* fields to Harbor.",
+  "通知需取消 CHANNELS、所选渠道字段及策略 NOTIFY 的注释，再填各自 WEBHOOK_ENV 引用的 HTTPS URL。飞书开启签名校验才需 SIGNING_SECRET_ENV；未开启时删除该字段。钉钉必须填写签名密钥。显式引用缺失或空值会使 check / 启动失败，不会自动降级；通知与登录不复用管理密钥。": "For notifications, uncomment CHANNELS, the selected channel fields and policy NOTIFY, then set each WEBHOOK_ENV reference to its HTTPS URL. Feishu needs SIGNING_SECRET_ENV only when signature verification is enabled; otherwise remove that field. DingTalk requires a signing secret. Missing or empty explicit references fail check / startup without fallback; do not reuse administration keys for notifications or registry login.",
+  "。分别运行下方验证块，每块只需要源 Hub 与当前目标的权限。": ". Run the verification blocks separately; each needs access only to source Hub and its own target.",
+  "需要 Docker buildx 和 grep。每块独立设置完整源镜像:tag 与目标镜像:tag；按 config.yaml 的 PREFIX 替换主机、路径和标签，登录时交互输入各自凭据。源已获准匿名读取时可删去该块的 Hub 登录行；私有源必须保留。终端登录仅供本次检查，不替代 Sync 的 YAML 登录配置。": "Requires Docker buildx and grep. Each block sets its own complete source image:tag and target image:tag. Replace hosts, paths and tags according to PREFIX in config.yaml; enter each registry's credentials interactively. Remove that block's Hub login line only if anonymous source reads are already authorized; keep it for private sources. Terminal login is for this check and does not replace Sync's YAML credential references.",
+  "验证 TCR": "Verify TCR",
+  "验证 ACR": "Verify ACR",
+  "每块打印 PASS 且退出 0，表示查询时两个标签指向完全相同的顶层 manifest / index 字节；还需在日志确认该目标任务成功。202 accepted 只代表入队。相同 digest 不证明所有平台可运行、镜像可信或复制由 Sync 完成；本页示例不是实际云验收证据。": "PASS with exit 0 means the two tags resolved to identical top-level manifest / index bytes at query time. Also confirm that target task succeeded in the logs. 202 accepted means queued only. Equal digests do not prove every platform runs, the image is trusted, or Sync performed the copy; these examples are not actual cloud acceptance evidence.",
+  "登录、读取或摘要格式错误会非零退出，FAIL 表示顶层摘要不一致：先查任务结果、标签变动和目标是否改写清单。多架构必须两边都比较完整 index，不能拿平台子 manifest 或 docker image inspect 的多条 RepoDigests 混比；单平台清单与 index 也不能混比。验证期间勿改标签，必要时用已记录 digest 复查；目标不支持多架构或发生格式转换时，本检查不判为一致。真实 ACR/TCR 权限、Webhook 和各平台拉取运行仍需另验。": "Login, read or digest format errors exit nonzero. FAIL means different top-level digests: check task results, tag changes and target manifest rewriting. For multi-arch images, compare the complete index on both sides, never a platform child manifest or multiple RepoDigests from docker image inspect; a single-platform manifest and an index are different levels too. Keep tags stable during verification and recheck recorded digests if needed. Unsupported multi-arch targets or format conversion do not pass this equality check. Real ACR/TCR permissions, webhooks and per-platform pull/run still need separate verification.",
   "拉取 Sync 镜像": "Pull the Sync image",
   "先将 REPLACE_WITH_PUBLISHED_VERSION 换成已发布版本；该占位标签不可直接拉取。": "Replace REPLACE_WITH_PUBLISHED_VERSION with a published version first; this placeholder tag cannot be pulled as written.",
   "公开镜像地址": "Public image address",

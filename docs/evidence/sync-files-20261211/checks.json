@@ -1,0 +1,39 @@
+[
+  {
+    "command": [
+      "node",
+      "--check",
+      "apps/web/src/main.js"
+    ],
+    "exit": 0
+  },
+  {
+    "command": [
+      "python3",
+      "-m",
+      "py_compile",
+      "apps/web/scripts/test-sync-guide.py",
+      "apps/web/scripts/test-sync-files.py",
+      "apps/web/scripts/test-sync-digests.py"
+    ],
+    "exit": 0
+  },
+  {
+    "command": [
+      "aistd",
+      "doctor",
+      "--dir",
+      "."
+    ],
+    "exit": 0
+  },
+  {
+    "command": [
+      "git",
+      "diff",
+      "--cached",
+      "--check"
+    ],
+    "exit": 0
+  }
+]

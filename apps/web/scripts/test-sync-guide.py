@@ -10,15 +10,18 @@ import uuid
 import re
 
 page = sys.argv[1]
-response = json.loads(subprocess.check_output([
-    os.environ.get('ORCA_CLI_COMMAND', 'orca'), 'eval', '--page', page,
-    '--expression', 'JSON.stringify(Object.fromEntries(["sync-build","sync-env","sync-config","sync-compose"].map(id=>[id,document.getElementById(id).textContent])))', '--json',
-]))
-assert response['ok'], response
-blocks = json.loads(response['result']['result'])
+if len(sys.argv) > 2:
+    blocks = json.loads(Path(sys.argv[2]).read_text())
+else:
+    response = json.loads(subprocess.check_output([
+        os.environ.get('ORCA_CLI_COMMAND', 'orca'), 'eval', '--page', page,
+        '--expression', 'JSON.stringify(Object.fromEntries(["sync-build","sync-env","sync-config","sync-compose"].map(id=>[id,document.getElementById(id).textContent])))', '--json',
+    ]))
+    assert response['ok'], response
+    blocks = json.loads(response['result']['result'])
 assert 'hub.example.invalid' in blocks['sync-config'] and 'CHANGE_ME_HUB_TOKEN' in blocks['sync-env']
-assert 'ADMIN_TOKEN=' not in blocks['sync-env'] and 'METRICS_TOKEN=' not in blocks['sync-env']
-assert 'ADMIN_TOKEN_ENV' not in blocks['sync-config'] and 'METRICS_TOKEN_ENV' not in blocks['sync-config']
+assert not re.search(r'^(ADMIN_TOKEN|METRICS_TOKEN)=', blocks['sync-env'], re.M)
+assert not re.search(r'^\s*(ADMIN_TOKEN_ENV|METRICS_TOKEN_ENV):', blocks['sync-config'], re.M)
 project = 'xfer-guide-' + uuid.uuid4().hex[:12]
 with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
     root = Path(directory)
@@ -35,6 +38,27 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
     base = ['docker', 'compose', '-p', project, '--env-file', '.env', '-f', 'compose.yaml', '-f', 'isolation.yaml']
     def compose(*args):
         return subprocess.check_output(base + list(args), cwd=root, text=True).strip()
+    def probe(path, token=None, expected=200):
+        args = ['docker', 'run', '--rm', '--pull', 'never', '--network', project + '_default', 'busybox:latest', 'wget', '-S', '-O', '-']
+        if token:
+            args += ['--header', 'Authorization: Bearer ' + token]
+        result = subprocess.run(args + ['http://xfer-sync:8080' + path], capture_output=True, text=True)
+        assert f' {expected} ' in result.stderr, (path, result.returncode, result.stderr)
+        print(f'PASS isolated HTTP {path}: {expected} (probe exit {result.returncode})', flush=True)
+    def enable(text, keys):
+        for key in keys:
+            text, count = re.subn(r'(?m)^(\s*)# (' + re.escape(key) + r':.*)$', r'\1\2', text)
+            assert count, key
+        return text
+    def check_case(name, config, values, field=None):
+        (root / 'config.yaml').write_text(config)
+        (root / '.env').write_text(blocks['sync-env'] + '\n' + '\n'.join(k + '=' + v for k, v in values.items()) + '\n')
+        result = subprocess.run(base + ['run', '--pull', 'never', '--rm', '--no-deps', 'xfer-sync', 'check'], cwd=root, capture_output=True, text=True)
+        if field:
+            assert result.returncode == 1 and 'invalid_configuration' in result.stdout and '"field":"' + field + '"' in result.stdout, (name, result)
+        else:
+            assert result.returncode == 0, (name, result)
+        print(f'PASS {name}: check exit {result.returncode}' + (f', field {field}' if field else ''), flush=True)
     try:
         compose('config', '--quiet')
         print('PASS page Compose/config/.env extracted; isolated Compose config valid', flush=True)
@@ -50,6 +74,66 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
         details = json.loads(subprocess.check_output(['docker', 'inspect', container]))[0]
         assert details['State']['Health']['Status'] == 'healthy'
         print('PASS running image ' + details['Config']['Image'], flush=True)
+        probe('/health/live')
+        probe('/health/ready')
+        probe('/metrics', expected=404)
+        probe('/v1/batches', expected=404)
+        # Environment injection by itself does not register HTTP routes.
+        tokens = {'ADMIN_TOKEN': 'fixture-admin', 'METRICS_TOKEN': 'fixture-metrics', 'NOVA_STACK_API_TOKEN': 'fixture-client'}
+        (root / '.env').write_text(blocks['sync-env'] + '\n' + '\n'.join(k + '=' + v for k, v in tokens.items()) + '\n')
+        compose('up', '--pull', 'never', '-d', '--force-recreate', '--wait', '--wait-timeout', '60')
+        probe('/metrics', expected=404)
+        probe('/v1/batches', expected=404)
+        print('PASS secrets in .env alone leave routes disabled', flush=True)
+        original = blocks['sync-config']
+        for key, variable in [('ADMIN_TOKEN_ENV', 'ADMIN_TOKEN'), ('METRICS_TOKEN_ENV', 'METRICS_TOKEN')]:
+            config = enable(original, [key])
+            check_case(key + ' enabled', config, {variable: tokens[variable]})
+            check_case(key + ' missing', config, {}, 'HTTP.' + key)
+            check_case(key + ' empty', config, {variable: ''}, 'HTTP.' + key)
+        enabled_http = enable(original, ['ADMIN_TOKEN_ENV', 'METRICS_TOKEN_ENV'])
+        check_case('duplicate admin/event token rejected', enabled_http, {'ADMIN_TOKEN': 'CHANGE_ME_HUB_TOKEN', 'METRICS_TOKEN': tokens['METRICS_TOKEN']}, 'SOURCES[0].PROVIDERS[0].WEBHOOK_TOKEN_ENV')
+        check_case('admin and metrics enabled with distinct secrets', enabled_http, tokens)
+        compose('up', '--pull', 'never', '-d', '--force-recreate', '--wait', '--wait-timeout', '60')
+        probe('/metrics', expected=401)
+        probe('/metrics', tokens['METRICS_TOKEN'])
+        probe('/v1/batches', expected=401)
+        probe('/v1/batches', tokens['ADMIN_TOKEN'])
+        probe('/v1/batches', tokens['METRICS_TOKEN'], expected=401)
+        # Uncomment exactly the four documented API list lines, retaining YAML indentation.
+        api = original.replace('  # API_CLIENTS:', '  API_CLIENTS:').replace('  #   - ID: nova-stack', '    - ID: nova-stack').replace('  #     TOKEN_ENV:', '      TOKEN_ENV:').replace('  #     PERMISSIONS:', '      PERMISSIONS:')
+        check_case('API client read-only without admin', api, {'NOVA_STACK_API_TOKEN': tokens['NOVA_STACK_API_TOKEN']})
+        check_case('API client missing', api, {}, 'HTTP.API_CLIENTS[0].TOKEN_ENV')
+        (root / 'config.yaml').write_text(api)
+        (root / '.env').write_text(blocks['sync-env'] + '\nNOVA_STACK_API_TOKEN=' + tokens['NOVA_STACK_API_TOKEN'] + '\n')
+        compose('up', '--pull', 'never', '-d', '--force-recreate', '--wait', '--wait-timeout', '60')
+        probe('/metrics', expected=404)
+        probe('/v1/batches', expected=401)
+        probe('/v1/batches', tokens['NOVA_STACK_API_TOKEN'])
+        probe('/v1/batches', tokens['ADMIN_TOKEN'], expected=401)
+        private = enable(original, ['USERNAME_ENV', 'PASSWORD_ENV'])
+        credentials = {prefix + suffix: 'fixture-' + prefix.lower() + suffix.lower() for prefix in ['HUB', 'ACR', 'TCR'] for suffix in ['_USERNAME', '_PASSWORD']}
+        check_case('all three private credential pairs', private, credentials)
+        for prefix, field in [('HUB', 'SOURCES[0]'), ('ACR', 'TARGETS[0]'), ('TCR', 'TARGETS[1]')]:
+            for suffix in ['USERNAME', 'PASSWORD']:
+                check_case(prefix + ' missing ' + suffix, private, {k: v for k, v in credentials.items() if k != prefix + '_' + suffix}, field + '.' + suffix + '_ENV')
+        harbor = enable(original, ['WEBHOOK_TOKEN_ENV'])
+        check_case('Harbor provider override', harbor, {'HARBOR_TOKEN': 'fixture-harbor', 'ZOT_TOKEN': 'fixture-zot'})
+        check_case('Harbor override missing', harbor, {}, 'SOURCES[0].PROVIDERS[0].WEBHOOK_TOKEN_ENV')
+        # Only activate the documented Zot list entry and its fields, not its explanatory comment.
+        zot = original.replace('      # - TYPE: zot', '      - TYPE: zot').replace('      #   ', '        ')
+        check_case('Zot provider and override', zot, {'ZOT_TOKEN': 'fixture-zot'})
+        check_case('Zot override missing', zot, {}, 'SOURCES[0].PROVIDERS[1].WEBHOOK_TOKEN_ENV')
+        start, end = original.index('# CHANNELS:'), original.index('POLICIES:')
+        notice = original[:start] + re.sub(r'(?m)^# ?', '', original[start:end]) + original[end:]
+        notice = enable(notice, ['NOTIFY'])
+        urls = {'FEISHU_WEBHOOK_URL': 'https://feishu.example.invalid/hook/fixture', 'FEISHU_SIGNING_SECRET': 'fixture-feishu-signing', 'DINGTALK_WEBHOOK_URL': 'https://dingtalk.example.invalid/hook/fixture', 'DINGTALK_SIGNING_SECRET': 'fixture-dingtalk-signing'}
+        check_case('both signed notification channels', notice, urls)
+        for variable, field in [('FEISHU_WEBHOOK_URL', 'CHANNELS[0].WEBHOOK_ENV'), ('FEISHU_SIGNING_SECRET', 'CHANNELS[0].SIGNING_SECRET_ENV'), ('DINGTALK_WEBHOOK_URL', 'CHANNELS[1].WEBHOOK_ENV'), ('DINGTALK_SIGNING_SECRET', 'CHANNELS[1].SIGNING_SECRET_ENV')]:
+            check_case(variable + ' missing', notice, {k: v for k, v in urls.items() if k != variable}, field)
+        unsigned = notice.replace('    SIGNING_SECRET_ENV: FEISHU_SIGNING_SECRET\n', '')
+        check_case('unsigned Feishu allowed when field omitted', unsigned, {k: v for k, v in urls.items() if k != 'FEISHU_SIGNING_SECRET'})
+        check_case('unsigned DingTalk rejected', notice.replace('    SIGNING_SECRET_ENV: DINGTALK_SIGNING_SECRET\n', ''), urls, 'CHANNELS[1].SIGNING_SECRET_ENV')
     finally:
         compose('down', '--volumes', '--remove-orphans')
         print('PASS removed only disposable project ' + project, flush=True)

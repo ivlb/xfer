@@ -1,0 +1,11 @@
+PASS HTTP 200 SHA256 releases/0.1.0-local.20261210.3/xfer-darwin-amd64.tar.gz 7e51e56fa8551e7b2947a801384db1f2a1fcf8409341bbd36d80d25dde4588a8
+PASS HTTP 200 SHA256 releases/0.1.0-local.20261210.3/xfer-linux-amd64.tar.gz 4ed6d1b51944d1313d42032a6c90e6943b85acb74b408f1015f49876bdaabb09
+PASS HTTP 200 SHA256 releases/0.1.0-local.20261210.3/xfer-darwin-amd64.tar.gz.sha256 f741b540297c8d2b62606c7bbac8ecdb712aa278c938e1dc19f31e48e2a270de
+PASS HTTP 200 SHA256 releases/0.1.0-local.20261210.3/xfer-darwin-arm64.tar.gz.sha256 a42d58f5a96b67868a26e5d92e92b0731366652bef7f673679f6da399d172a6b
+PASS HTTP 200 SHA256 releases/0.1.0-local.20261210.3/xfer-linux-arm64.tar.gz.sha256 ee3a12b95be9085248d49457e17ab4f1abe580079f42384dc78961dc90616a6d
+PASS HTTP 200 SHA256 releases/0.1.0-local.20261210.3/xfer-linux-arm64.tar.gz 26a9a1a72fc873f08d1801cc870abe5891424cfe88efa474c0d420741d2d8594
+PASS HTTP 200 SHA256 releases/0.1.0-local.20261210.3/xfer-linux-amd64.tar.gz.sha256 4bd0c776e86417721851ef5cf8b7582f7b116f242a5f5878ac58573b80bade5c
+PASS HTTP 200 SHA256 releases/0.1.0-local.20261210.3/xfer-darwin-arm64.tar.gz 4f8ec4fbf59a3cd748ce59c405180f54dd6dca85cef9c74fce31dc8ed2e94ce7
+PASS HTTP 200 SHA256 releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz.sha256 5b67ad87af26b7aa962ecae7f92c5fb9c441e8a6e34bb19d91f807813c7d9fbf
+PASS HTTP 200 SHA256 releases/xfer-sync/1.3.2-local.20261210.1/xfer-sync-linux-amd64.tar.gz b1561965666a4a4f9074f19828eaa26b4698aae98a221cc2132064dbf34c4453
+PASS HTTP 200 SHA256 install.sh 3a9fb013914edfcb5b66bb2adc33f1b3f1ec9242ef167e9f47bd7bbb5c1d1f30

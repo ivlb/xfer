@@ -1,0 +1,36 @@
+(
+  set -eu
+  source_image='127.0.0.1:32807/public/smoke:v1'
+  target_image='127.0.0.1:32808/public/smoke:v1'
+  docker login 127.0.0.1:32807
+  docker login 127.0.0.1:32808
+  source_digest=$(docker buildx imagetools inspect "$source_image" --format '{{.Manifest.Digest}}')
+  target_digest=$(docker buildx imagetools inspect "$target_image" --format '{{.Manifest.Digest}}')
+  printf '%s\n' "$source_digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
+  printf '%s\n' "$target_digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
+  printf 'Source: %s@%s\nTarget: %s@%s\n' "$source_image" "$source_digest" "$target_image" "$target_digest"
+  if [ "$source_digest" != "$target_digest" ]; then
+    printf 'FAIL: top-level digests differ\n' >&2
+    exit 1
+  fi
+  printf 'PASS: identical top-level manifest/index digest\n'
+)
+Authenticating with existing credentials... [Username: fixture-user]
+fixture-user
+
+ Info -> To login with a different account, run 'docker logout' followed by 'docker login'
+
+
+Login Succeeded
+Authenticating with existing credentials... [Username: fixture-user]
+
+ Info -> To login with a different account, run 'docker logout' followed by 'docker login'
+
+
+fixture-pass
+Login Succeeded
+Source: 127.0.0.1:32807/public/smoke:v1@sha256:f8c901804476dade9db49eb910ae472c5c595baa930316d8392f37793d8f3ff7
+Target: 127.0.0.1:32808/public/smoke:v1@sha256:241e44d8ef14afa08ebf04d098d1e466fdeb0ca8b7726729744e0755409c28f0
+FAIL: top-level digests differ
+
+[exit 1]

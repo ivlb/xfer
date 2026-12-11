@@ -1,0 +1,11 @@
+{
+  "id": "dd067d17-0e5a-4d96-8e5c-1a0cf3668bac",
+  "ok": true,
+  "result": {
+    "result": "{\"url\":\"http://127.0.0.1:4174/#sync\",\"lang\":\"zh-CN\",\"width\":1440,\"overflow\":false,\"files\":\"分别保存三个文件\"}",
+    "origin": "http://127.0.0.1:4174/#sync"
+  },
+  "_meta": {
+    "runtimeId": "a3572d6a-ad14-46f2-a6f4-763e6ac08622"
+  }
+}

@@ -1,0 +1,23 @@
+services:
+  xfer-sync:
+    image: ${REGISTRY_SYNC_IMAGE:?set REGISTRY_SYNC_IMAGE}
+    platform: linux/amd64
+    command: [serve]
+    env_file: .env
+    environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
+    volumes:
+      - ./config.yaml:/etc/registry-sync/config.yaml:ro
+      - queue:/var/lib/registry-sync
+    ports: ["127.0.0.1:18080:8080"]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=32m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, /registry-sync, healthcheck]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+volumes:
+  queue:
