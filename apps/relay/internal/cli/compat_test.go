@@ -74,6 +74,21 @@ func TestWorkflowCleanup(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("Bash compatibility backend required")
 	}
+	binary := filepath.Join(t.TempDir(), "xfer")
+	if output, err := exec.Command("go", "build", "-o", binary, "../..").CombinedOutput(); err != nil {
+		t.Fatalf("build workflow executable: %v: %s", err, output)
+	}
+	runCLI := func(args []string, out, stderr *bytes.Buffer) int {
+		cmd := exec.Command(binary, args...)
+		cmd.Stdout, cmd.Stderr = out, stderr
+		if err := cmd.Run(); err != nil {
+			if exit, ok := err.(*exec.ExitError); ok {
+				return exit.ExitCode()
+			}
+			return 1
+		}
+		return 0
+	}
 	for _, tc := range []struct {
 		mode         string
 		code         int
@@ -112,6 +127,7 @@ case "$1 $2" in
 esac
 `)
 			write("qshell", `#!/usr/bin/env bash
+if [ "$1" = --local ]; then shift; fi
 case "$1" in
   qdownload2)
     for arg in "$@"; do
@@ -119,16 +135,14 @@ case "$1" in
         --prefix=mirror/images/docker/nginx/) echo download-ok >> "$TRACE" ;;
       esac
     done ;;
-  qupload2)
+  fput|rput)
     echo upload >> "$TRACE"
     if [ "$TEST_MODE" = failed ]; then exit 1; fi
     if [ "$TEST_MODE" = retagged ]; then touch "$TRACE.newtag"; fi
-    for arg in "$@"; do
-      case "$arg" in
-        --key-prefix=mirror/images/) echo prefix-ok >> "$TRACE" ;;
-        --failure-list=*) if [ "$TEST_MODE" = partial ]; then echo object > "${arg#*=}"; fi ;;
-      esac
-    done ;;
+    case "$3" in mirror/images/*) echo prefix-ok >> "$TRACE" ;; esac
+    if [ "$TEST_MODE" = partial ]; then exit 0; fi
+    echo 'File FlowInfo'
+    echo 'Hash: fixture-etag' ;;
 esac
 exit 0
 `)
@@ -148,7 +162,7 @@ exit 0
 				t.Fatal(err)
 			}
 			stderr.Reset()
-			if code := Run(context.Background(), []string{"upload", "nginx:alpine"}, &out, &stderr); code != tc.code {
+			if code := runCLI([]string{"upload", "nginx:alpine"}, &out, &stderr); code != tc.code {
 				t.Fatalf("upload %d, want %d: %s\n%s", code, tc.code, out.String(), stderr.String())
 			}
 			trace, err := os.ReadFile(filepath.Join(home, "trace"))
@@ -160,7 +174,7 @@ exit 0
 			}
 			if tc.mode == "cached" {
 				for _, args := range [][]string{{"download", "prefix", "mirror/images/docker/nginx/", filepath.Join(home, "download here")}, {"harbor", "nginx:alpine"}} {
-					if code := Run(context.Background(), args, &out, &stderr); code != 0 {
+					if code := runCLI(args, &out, &stderr); code != 0 {
 						t.Fatalf("%v: exit %d: %s", args, code, stderr.String())
 					}
 				}

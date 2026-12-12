@@ -34,54 +34,15 @@ write_sha256_file() {
 upload_dir_to_qiniu() {
   local src_dir="$1"
   local key_prefix="$2"
-  local ts
-  ts="$(date '+%Y%m%d-%H%M%S')-$$-${RANDOM}"
-  local failure_list="$WORKDIR/logs/failure-${ts}.txt"
-
   [ -d "$src_dir" ] || die "目录不存在: $src_dir"
-
-  local overwrite_args=()
-  if [ "${OVERWRITE:-0}" = "1" ]; then
-    overwrite_args+=(--overwrite)
-  fi
-
-  log "上传目录: $src_dir"
-  log "七牛路径: ${QINIU_BUCKET}/${key_prefix%/}/"
-
-  if ! qshell qupload2 \
-    --src-dir="$src_dir" \
-    --bucket="$QINIU_BUCKET" \
-    --key-prefix="${key_prefix%/}/" \
-    --thread-count="${THREAD_COUNT:-4}" \
-    --rescan-local \
-    --success-list="$WORKDIR/logs/success-${ts}.txt" \
-    --failure-list="$failure_list" \
-    ${overwrite_args[@]+"${overwrite_args[@]}"}; then
-    return 1
-  fi
-  if [ -s "$failure_list" ]; then
-    log "存在上传失败的对象，保留本地产物: $failure_list" >&2
-    return 1
-  fi
+  "${XFER_EXECUTABLE:?}" __qiniu-upload dir "$src_dir" "$key_prefix"
 }
 
 upload_file_to_qiniu() {
   local file="$1"
   local key_prefix="${2:-$QINIU_PREFIX/files}"
-  local tmp_dir
-
   [ -f "$file" ] || die "文件不存在: $file"
-
-  tmp_dir="$WORKDIR/tmp/file-$(date '+%Y%m%d-%H%M%S')-$$"
-  mkdir -p "$tmp_dir"
-
-  cp -a "$file" "$tmp_dir/"
-
-  upload_dir_to_qiniu "$tmp_dir" "$key_prefix"
-
-  if [ "${DELETE_LOCAL_AFTER_UPLOAD:-1}" = "1" ]; then
-    rm -rf "$tmp_dir"
-  fi
+  "${XFER_EXECUTABLE:?}" __qiniu-upload file "$file" "$key_prefix"
 }
 
 upload_plain_dir_to_qiniu() {
@@ -164,7 +125,7 @@ upload_image_to_qiniu() {
   rm -f "$raw_tar"
 
   log "上传镜像包到七牛"
-  upload_dir_to_qiniu "$tmp_dir" "$QINIU_PREFIX/images"
+  XFER_UPLOAD_IMAGE_SOURCE="$source_ref" upload_dir_to_qiniu "$tmp_dir" "$QINIU_PREFIX/images"
 
   echo
   echo "七牛上传完成:"
@@ -236,8 +197,6 @@ delete_prefix() {
 auto_upload() {
   local input="$1"
   local key_prefix="${2:-}"
-
-  qiniu_login
 
   if [[ "$input" == @* ]]; then
     upload_images_from_file "${input#@}"

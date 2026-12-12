@@ -50,6 +50,9 @@ type check struct {
 }
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "__qiniu-upload" {
+		return workflow(ctx, args[0], args[1:], os.Stdin, stdout, stderr)
+	}
 	jsonOutput := false
 	for _, arg := range args {
 		if arg == "--json" {

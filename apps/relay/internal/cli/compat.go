@@ -101,6 +101,33 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 			return fail(err, false, out, stderr, "")
 		}
 	}
+	if name == "__qiniu-upload" {
+		if err := uploadWorkflowFiles(ctx, qshell, cfg, paths.Data, args, out, stderr); err != nil {
+			if ctx.Err() != nil {
+				return 130
+			}
+			return fail(domain.E(domain.Internal, err.Error()), false, out, stderr, "")
+		}
+		return 0
+	}
+	if name == "upload" && len(args) > 0 && !strings.HasPrefix(args[0], "@") && args[0] != "init" && args[0] != "login" && args[0] != "delete-prefix" {
+		if info, statErr := os.Stat(args[0]); statErr == nil && (info.IsDir() || info.Mode().IsRegular()) {
+			kind, prefix := "file", cfg.Prefix+"/files"
+			if info.IsDir() {
+				kind = "dir"
+			}
+			if len(args) > 1 && args[1] != "" {
+				prefix = args[1]
+			}
+			if err := uploadWorkflowFiles(ctx, qshell, cfg, paths.Data, []string{kind, args[0], prefix}, out, stderr); err != nil {
+				if ctx.Err() != nil {
+					return 130
+				}
+				return fail(domain.E(domain.Internal, err.Error()), false, out, stderr, "")
+			}
+			return 0
+		}
+	}
 	if name == "download" && len(args) == 1 && (filepath.IsAbs(args[0]) || strings.HasPrefix(args[0], "./") || strings.HasPrefix(args[0], "../")) {
 		if err := downloadWorkflowFiles(ctx, qshell, cfg, args[0], out, stderr); err != nil {
 			if ctx.Err() != nil {
@@ -115,7 +142,16 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		return fail(domain.E(domain.Internal, "缺少工作流脚本"), false, out, stderr, "")
 	}
 	cmd := exec.CommandContext(ctx, "bash", append([]string{"-c", string(script), "xfer " + name}, args...)...)
+	if name == "upload" {
+		cancelWorkflowTree(cmd)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return fail(err, false, out, stderr, "")
+	}
 	cmd.Env = append(os.Environ(),
+		"XFER_EXECUTABLE="+executable,
+		"XFER_UPLOAD_CHILD=1",
 		"XFER_QSHELL="+qshell,
 		"WORKDIR="+filepath.Join(paths.Data, "workflow"),
 		"QINIU_AK="+cfg.AccessKey, "QINIU_SK="+cfg.SecretKey,
