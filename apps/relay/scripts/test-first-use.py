@@ -258,7 +258,9 @@ def main():
                 receiver_dir.mkdir()
                 (sender_dir / 'hello.txt').write_bytes(payload.read_bytes())
                 sent = json.loads(run([str(binary), 'upload', 'hello.txt', '--json'], env, cwd=sender_dir).stdout)
-                got = json.loads(run([str(binary), 'download', 'hello.txt', '--json'], receiver_env, cwd=receiver_dir).stdout)
+                received = run([str(binary), 'download', 'hello.txt', '--json'], receiver_env, cwd=receiver_dir)
+                got = json.loads(received.stdout)
+                assert '远端文件将保留' in received.stderr.decode() and '[y/N]' not in received.stderr.decode()
                 assert sent['digest'] == got['digest'] == expected
                 assert (receiver_dir / 'hello.txt').read_bytes() == payload.read_bytes()
                 server_file = Path(cfg['root']) / 'hello.txt'
