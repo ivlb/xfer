@@ -14,10 +14,12 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/qiniu-kit/xfer/apps/relay/internal/lock"
 	"github.com/qiniu/go-sdk/v7/storage"
+	"golang.org/x/sync/errgroup"
 )
 
 type uploadFile struct {
@@ -41,7 +43,14 @@ func snapshotUpload(ctx context.Context, source, dest string, single bool) ([]up
 		if strings.ContainsAny(rel, "\t\r\n") {
 			return errors.New("upload file names cannot contain tab or newline")
 		}
-		in, err := os.Open(path)
+		beforeOpen, err := os.Stat(path)
+		if err != nil {
+			return err
+		}
+		if !beforeOpen.Mode().IsRegular() {
+			return errors.New("upload source must contain only regular files")
+		}
+		in, err := openUploadSource(path)
 		if err != nil {
 			return err
 		}
@@ -90,6 +99,9 @@ func snapshotUpload(ctx context.Context, source, dest string, single bool) ([]up
 		if err != nil {
 			return err
 		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if entry.IsDir() {
 			return nil
 		}
@@ -124,8 +136,27 @@ func uploadWorkflowFiles(ctx context.Context, tool string, cfg workflowConfig, d
 	}
 	// Keep the requested basename even when a single file is a symlink.
 	origin := source
-	prefix := strings.TrimSuffix(args[2], "/") + "/"
 	root := filepath.Join(data, "workflow", "uploads")
+	if args[0] == "dir" {
+		source, err = filepath.EvalSymlinks(source)
+		if err != nil {
+			return err
+		}
+		for _, statePath := range []string{data, root} {
+			resolvedState, err := resolveUploadPath(statePath)
+			if err != nil {
+				return err
+			}
+			if rel, err := filepath.Rel(source, resolvedState); err == nil && (rel == "." || filepath.IsLocal(rel)) {
+				return errors.New("upload source directory must not contain the Xfer data or upload-state directory")
+			}
+		}
+	}
+	fileWorkers, err := strconv.Atoi(envOr("THREAD_COUNT", "4"))
+	if err != nil || fileWorkers < 1 {
+		return errors.New("THREAD_COUNT must be a positive integer")
+	}
+	prefix := strings.TrimSuffix(args[2], "/") + "/"
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return err
 	}
@@ -194,17 +225,33 @@ func uploadWorkflowFiles(ctx context.Context, tool string, cfg workflowConfig, d
 	}
 	started := time.Now()
 	fmt.Fprintln(out, "上传已开始；等待分片确认。")
+	var outputMutex sync.Mutex
+	out, stderr = uploadWriter{&outputMutex, out}, uploadWriter{&outputMutex, stderr}
+	var uploads errgroup.Group
+	uploads.SetLimit(min(fileWorkers, len(files)))
 	for _, file := range files {
-		receipt := filepath.Join(state, uploadID(file.Path)+".done")
-		if b, err := os.ReadFile(receipt); err == nil && string(b) == file.SHA256 {
-			continue
+		if ctx.Err() != nil {
+			break
 		}
-		if err := uploadSnapshotFile(ctx, tool, cfg, state, prefix, file, started, out, stderr); err != nil {
-			return err
-		}
-		if err := os.WriteFile(receipt, []byte(file.SHA256), 0600); err != nil {
-			return err
-		}
+		uploads.Go(func() error {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			receipt := filepath.Join(state, uploadID(file.Path)+".done")
+			if b, err := os.ReadFile(receipt); err == nil && string(b) == file.SHA256 {
+				return nil
+			}
+			if err := uploadSnapshotFile(ctx, tool, cfg, state, prefix, file, started, out, stderr); err != nil {
+				return err
+			}
+			return os.WriteFile(receipt, []byte(file.SHA256), 0600)
+		})
+	}
+	if err := uploads.Wait(); err != nil {
+		return err
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	fmt.Fprintln(out, "上传完成；七牛已确认成功。")
 	if os.Getenv("DELETE_LOCAL_AFTER_UPLOAD") != "0" {
@@ -227,7 +274,7 @@ func uploadSnapshotFile(ctx context.Context, tool string, cfg workflowConfig, st
 		cmdArgs := []string{"--local", operation, cfg.Bucket, prefix + file.Path,
 			filepath.Join(state, "payload", filepath.FromSlash(file.Path)), "--silence"}
 		if operation == "rput" {
-			cmdArgs = append(cmdArgs, "--resumable-api-v2", "--worker="+envOr("THREAD_COUNT", "4"))
+			cmdArgs = append(cmdArgs, "--resumable-api-v2")
 		}
 		if os.Getenv("OVERWRITE") == "1" {
 			cmdArgs = append(cmdArgs, "--overwrite")
@@ -297,6 +344,34 @@ func uploadSnapshotFile(ctx context.Context, tool string, cfg workflowConfig, st
 		}
 	}
 	return errors.New("upload failed")
+}
+
+type uploadWriter struct {
+	mu  *sync.Mutex
+	out io.Writer
+}
+
+func (w uploadWriter) Write(b []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.out.Write(b)
+}
+
+// Resolve existing ancestors before appending missing components, without creating state beneath the source.
+func resolveUploadPath(path string) (string, error) {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err == nil || !os.IsNotExist(err) {
+		return resolved, err
+	}
+	parent, err := resolveUploadPath(filepath.Dir(path))
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(parent, filepath.Base(path)), nil
 }
 
 func readUploadCheckpoint(state string, cfg workflowConfig, prefix string, file uploadFile) (string, []byte, int64) {

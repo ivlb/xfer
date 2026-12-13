@@ -4,7 +4,9 @@
 
 七牛上传会先把本次输入复制为私有快照，再上传快照。状态位于 Xfer 数据目录的 `workflow/uploads/`，身份包含源的绝对路径（镜像使用源引用）、完整内容 SHA256 清单、配置指纹和目标前缀。同名但不同来源、凭据或目标不会共用断点；内容改变即使大小和 mtime 相同也不会复用旧状态。准备与恢复校验需要读取完整输入，失败状态还会占用一份输入大小的磁盘空间；重启准备快照时暂时需要额外一份空间。
 
-普通文件低于 8 MiB 使用 qshell `fput`，其余使用 `rput` 的 resume v2。目录逐文件确认并保存完成收据，大文件的分片 worker 数使用 `THREAD_COUNT`（默认 4）。这是相对旧 `qupload2` 文件并行方式的取舍：逐文件上传便于可靠保留成功收据，不再依赖 batch 路径中缺失的 SDK recorder。相同目标 key 在当前 Xfer 数据目录内使用进程锁，取消或退出会自动释放；不同目标可以同时上传。
+普通文件低于 8 MiB 使用 qshell `fput`，其余使用 `rput` 的 resume v2。`THREAD_COUNT` 保持同时上传文件数的含义（默认 4，必须为正整数），每个文件独立确认并保存完成收据；大文件的分片并发保持所选工具默认值。相同目标 key 在当前 Xfer 数据目录内使用进程锁，取消或退出会自动释放；不同目标可以同时上传。
+
+准备阶段只接受普通文件及目标为普通文件的符号链接，拒绝 FIFO、设备、socket 等条目；Unix 打开时使用非阻塞标志并在打开后再次校验类型。目录上传在创建快照前解析源、数据根和上传状态根的实际路径，拒绝源目录包含 Xfer 数据目录或上传状态根的布局，避免上传本次产生的内部状态；普通路径和符号链接路径遵循相同边界。
 
 不再向终端转发 qshell 的文件计数百分比。每 5 秒输出耗时；若能验证当前 SDK recorder 的文件身份、时间、分片范围和确认记录，则显示已确认的字节，否则显示等待分片确认。所有字节已确认也仍需等待七牛确认对象完成，只有 qshell 正常退出且返回明确成功结果后才显示上传完成。
 
@@ -20,6 +22,7 @@
 go build -o ./dist/xfer-upload-candidate ./apps/relay
 python3 apps/relay/scripts/test-upload-resume.py identity ./dist/upload-identity-proof
 python3 apps/relay/scripts/test-upload-resume.py suite ./dist/xfer-upload-candidate ./dist/upload-resume-proof
+python3 apps/relay/scripts/test-upload-boundaries.py ./dist/xfer-upload-candidate ./dist/upload-boundary-proof
 ```
 
 fixture 生成唯一 300 MiB 随机文件，验证已确认分片不重发、重启后完整下载 SHA256、源改变、有限重试、永久失败、主动取消、并发锁、目录收据和覆盖保护。实际云服务、计费、云端上传会话过期和非本机平台需要各自的独立验收，不能由 fixture 结果推导。

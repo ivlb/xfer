@@ -230,7 +230,7 @@ def suite(binary, root):
     env.pop("OVERWRITE", None)
     env.pop("XFER_UPLOAD_IMAGE_SOURCE", None)
     env.pop("DELETE_LOCAL_AFTER_UPLOAD", None)
-    report = {"kind": "local HTTP fixture, real normal Xfer CLI and actual modified PATH qshell",
+    report = {"kind": "local HTTP fixture, real normal Xfer CLI and selected actual qshell",
               "source_size": source.stat().st_size, "source_sha256": digest, "runs": []}
 
     def start(label, src=source, prefix=None):
