@@ -159,16 +159,17 @@ def main():
     (home / 'workflow.json').chmod(0o600)
     # Isolate actual qshell state, including login and downloader records, from user HOME.
     env = dict(os.environ, HOME=str(home), XFER_HOME=str(home), XFER_QSHELL=str(wrapper), DELETE_REMOTE_AFTER_DOWNLOAD='1')
-    for name in ('OVERWRITE', 'XFER_UPLOAD_IMAGE_SOURCE', 'DELETE_LOCAL_AFTER_UPLOAD'):
+    for name in ('OVERWRITE', 'XFER_UPLOAD_IMAGE_SOURCE', 'DELETE_LOCAL_AFTER_UPLOAD', 'CI', 'CONTINUOUS_INTEGRATION', 'GITHUB_ACTIONS'):
         env.pop(name, None)
     binary = str(args.binary.resolve())
     runs = []
 
-    def run(label, argv, answer=None, cwd=receiver, pipe=None, cancel=False, tty=False, hold_pipe=False):
+    def run(label, argv, answer=None, cwd=receiver, pipe=None, cancel=False, tty=False, hold_pipe=False, extra=None):
         start = len(srv.events)
         command = [binary, *argv]
+        process_env = {**env, **(extra or {})}
         if answer is None and not tty:
-            proc = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            proc = subprocess.Popen(command, cwd=cwd, env=process_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             if hold_pipe:
                 proc.wait(timeout=35)
                 output = proc.stdout.read()
@@ -177,7 +178,7 @@ def main():
                 output = proc.communicate(input=pipe, timeout=35)[0]
         else:
             master, slave = pty.openpty()
-            proc = subprocess.Popen(command, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=slave)
+            proc = subprocess.Popen(command, cwd=cwd, env=process_env, stdin=slave, stdout=slave, stderr=slave)
             os.close(slave)
             output, sent, canceled = b'', False, False
             deadline = time.monotonic() + 45
@@ -271,6 +272,11 @@ def main():
     record = run('tty-non-interactive', ['download', name, str(receiver / 'tty-non-interactive'), '--non-interactive'], tty=True)
     assert record['exit'] == 0 and not deletes(record)
     record = run('open-pipe', ['download', name, str(receiver / 'open-pipe')], hold_pipe=True)
+    assert record['exit'] == 0 and not deletes(record)
+    for signal_name in ('CI', 'CONTINUOUS_INTEGRATION', 'GITHUB_ACTIONS'):
+        record = run('tty-' + signal_name.lower(), ['download', name, str(receiver / signal_name)], tty=True, extra={signal_name: 'true'})
+        assert record['exit'] == 0 and not deletes(record) and (receiver / signal_name / name).read_bytes() == content
+    record = run('tty-ci-false', ['download', name, str(receiver / 'ci-false')], answer='n', extra={'CI': 'false', 'CONTINUOUS_INTEGRATION': '0', 'GITHUB_ACTIONS': 'false'})
     assert record['exit'] == 0 and not deletes(record)
     for label, attribute in [('download-failure', 'download_fail'), ('bad-hash', 'corrupt_download'), ('permission', 'fail_list')]:
         setattr(srv, attribute, True)

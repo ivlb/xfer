@@ -100,6 +100,13 @@ func safeDownloadKey(key string) bool {
 }
 
 func confirmDownloadDelete(ctx context.Context, in io.Reader, stderr io.Writer) (bool, error) {
+	for _, name := range []string{"CI", "CONTINUOUS_INTEGRATION", "GITHUB_ACTIONS"} {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv(name))) {
+		case "", "0", "false":
+		default:
+			return false, nil
+		}
+	}
 	f, ok := in.(*os.File)
 	if !ok || !term.IsTerminal(int(f.Fd())) {
 		return false, nil
