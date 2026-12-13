@@ -190,14 +190,40 @@ def main():
             assert not (nested_home / "workflow").exists() and len(srv.events) == boundary
             report[label] = {"created_snapshot": False, "uploaded_objects": 0}
 
+        alias = root / "NESTED"
+        if alias.exists() and alias.samefile(nested):
+            report["case_alias_identity"] = {
+                "samefile": True,
+                "source_dev_inode": [nested.stat().st_dev, nested.stat().st_ino],
+                "alias_dev_inode": [alias.stat().st_dev, alias.stat().st_ino],
+            }
+            for label, src, data in [("nested-case-source", alias, nested_home),
+                                     ("nested-case-state", nested, alias / "state"),
+                                     ("nested-case-both", alias, alias / "state")]:
+                finish(start(src, label, dict(env, XFER_HOME=str(data))), label, 1)
+                assert not (nested_home / "workflow").exists() and len(srv.events) == boundary
+                report[label] = {"created_snapshot": False, "uploaded_objects": 0}
+        else:
+            report["case_alias_identity"] = {"samefile": False, "reason": "no case alias on this filesystem"}
+
+        config(nested)
+        for label, src in [("nested-equal", nested), ("nested-case-equal", alias if alias.exists() else nested)]:
+            finish(start(src, label, dict(env, XFER_HOME=str(nested))), label, 1)
+            assert not (nested / "workflow").exists() and len(srv.events) == boundary
+            report[label] = {"created_snapshot": False, "uploaded_objects": 0}
+
         workflow = nested_home / "workflow"
         workflow.mkdir()
         finish(start(workflow, "nested-upload-root", dict(env, XFER_HOME=str(nested_home))), "nested-upload-root", 1)
         assert not (workflow / "uploads").exists() and len(srv.events) == boundary
         report["nested-upload-root"] = {"created_snapshot": False, "uploaded_objects": 0}
+        if report["case_alias_identity"]["samefile"]:
+            finish(start(alias / "state/workflow", "nested-case-upload-root", dict(env, XFER_HOME=str(nested_home))), "nested-case-upload-root", 1)
+            assert not (workflow / "uploads").exists() and len(srv.events) == boundary
+            report["nested-case-upload-root"] = {"created_snapshot": False, "uploaded_objects": 0}
 
         # A sibling whose name merely starts with the source name is not a contained data root.
-        adjacent = root / "safe-source-state"
+        adjacent = root / "SAFE-SOURCE-state"
         config(adjacent)
         safe = root / "safe-source"
         safe.mkdir()
@@ -209,7 +235,11 @@ def main():
         keys = sorted(key for key in srv.objects if key.startswith("safe-input/"))
         assert keys == ["safe-input/a.bin", "safe-input/linked.bin"]
         assert all(fixture.sha(srv.objects[key]) == fixture.sha(safe / "a.bin") for key in keys)
-        report["safe_input_set"] = {"exact_keys": keys, "sha256_matches": 2}
+        assert not adjacent.samefile(safe)
+        report["safe_input_set"] = {"exact_keys": keys, "sha256_matches": 2,
+                                    "source_dev_inode": [safe.stat().st_dev, safe.stat().st_ino],
+                                    "state_dev_inode": [adjacent.stat().st_dev, adjacent.stat().st_ino],
+                                    "samefile": False}
         report["passed"] = True
         print(json.dumps(report))
     finally:

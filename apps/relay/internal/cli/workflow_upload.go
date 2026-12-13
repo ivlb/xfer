@@ -142,12 +142,16 @@ func uploadWorkflowFiles(ctx context.Context, tool string, cfg workflowConfig, d
 		if err != nil {
 			return err
 		}
+		sourceInfo, err := os.Stat(source)
+		if err != nil {
+			return err
+		}
 		for _, statePath := range []string{data, root} {
-			resolvedState, err := resolveUploadPath(statePath)
+			contained, err := uploadSourceContains(sourceInfo, statePath)
 			if err != nil {
 				return err
 			}
-			if rel, err := filepath.Rel(source, resolvedState); err == nil && (rel == "." || filepath.IsLocal(rel)) {
+			if contained {
 				return errors.New("upload source directory must not contain the Xfer data or upload-state directory")
 			}
 		}
@@ -355,6 +359,28 @@ func (w uploadWriter) Write(b []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.out.Write(b)
+}
+
+func uploadSourceContains(source os.FileInfo, statePath string) (bool, error) {
+	path, err := resolveUploadPath(statePath)
+	if err != nil {
+		return false, err
+	}
+	// SameFile respects the volume's case rules; missing tails cannot conceal an existing source ancestor.
+	for {
+		info, err := os.Stat(path)
+		if err == nil && os.SameFile(source, info) {
+			return true, nil
+		}
+		if err != nil && !os.IsNotExist(err) {
+			return false, err
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return false, nil
+		}
+		path = parent
+	}
 }
 
 // Resolve existing ancestors before appending missing components, without creating state beneath the source.

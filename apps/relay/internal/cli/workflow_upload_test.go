@@ -53,3 +53,50 @@ func TestUploadSnapshotChangesDespiteSameSizeAndMtime(t *testing.T) {
 		t.Fatalf("cancelled snapshot: %v", err)
 	}
 }
+
+func TestUploadSourceContainsFilesystemIdentity(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	data := filepath.Join(source, "state")
+	if err := os.MkdirAll(data, 0700); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{source, data, filepath.Join(data, "missing", "uploads")} {
+		if contained, err := uploadSourceContains(info, state); err != nil || !contained {
+			t.Fatalf("contained state %s: %v, %v", state, contained, err)
+		}
+	}
+	alias := filepath.Join(root, "SOURCE")
+	aliasInfo, err := os.Stat(alias)
+	if err == nil && os.SameFile(info, aliasInfo) {
+		for _, state := range []string{alias, filepath.Join(alias, "state", "not-created", "uploads")} {
+			if contained, err := uploadSourceContains(info, state); err != nil || !contained {
+				t.Fatalf("same-file case alias %s: %v, %v", state, contained, err)
+			}
+		}
+	} else {
+		// On a case-sensitive volume, similarly spelled but distinct directories must stay distinct.
+		if err := os.MkdirAll(alias, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if contained, err := uploadSourceContains(info, filepath.Join(alias, "state")); err != nil || contained {
+			t.Fatalf("distinct case-sensitive directory: %v, %v", contained, err)
+		}
+	}
+	for _, state := range []string{root, filepath.Join(root, "SOURCE-state", "missing")} {
+		if contained, err := uploadSourceContains(info, state); err != nil || contained {
+			t.Fatalf("non-contained state %s: %v, %v", state, contained, err)
+		}
+	}
+	link := filepath.Join(root, "state-link")
+	if err := os.Symlink(data, link); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if contained, err := uploadSourceContains(info, filepath.Join(link, "missing")); err != nil || !contained {
+		t.Fatalf("missing state under symlink ancestor: %v, %v", contained, err)
+	}
+}
