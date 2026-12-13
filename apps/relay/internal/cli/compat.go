@@ -132,7 +132,7 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		filtered := make([]string, 0, len(args))
 		for _, arg := range args {
 			if arg == "--non-interactive" {
-				in = nil
+				continue
 			} else {
 				filtered = append(filtered, arg)
 			}
@@ -141,7 +141,7 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		if len(args) == 0 {
 			return fail(domain.E(domain.InvalidConfig, workflowUsage[name]), false, out, stderr, "")
 		}
-		if err := downloadWorkflow(ctx, qshell, cfg, paths.Data, args, in, out, stderr); err != nil {
+		if err := downloadWorkflow(ctx, qshell, cfg, paths.Data, args, out, stderr); err != nil {
 			if ctx.Err() != nil {
 				return 130
 			}
@@ -187,6 +187,6 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 var workflowUsage = map[string]string{
 	"init":     "用法: xfer init\n",
 	"upload":   "SSH: xfer upload <文件>\n七牛: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
-	"download": "SSH: xfer download <文件名>  (保存到当前目录，远端保留)\n七牛: xfer download <文件名|镜像|@镜像列表文件> [下载目录]\n      xfer download ./<本地目的目录>  (接收配置前缀/files/，拒绝覆盖)\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n交互终端在传输前询问下载成功后是否删除远端文件，默认否；管道和 CI 保留远端。\n",
+	"download": "SSH: xfer download <文件名>  (保存到当前目录，远端保留)\n七牛: xfer download <文件名|镜像|@镜像列表文件> [下载目录]\n      xfer download ./<本地目的目录>  (接收配置前缀/files/，拒绝覆盖)\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n下载不询问删除确认；完整校验并保存后保留远端对象，终端、管道和 CI 行为一致。\n",
 	"harbor":   "用法: xfer harbor <镜像|本地镜像包|@镜像列表文件>\n      xfer harbor pull <镜像>\n      xfer harbor login\n",
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Normal CLI + real qshell against loopback only; synthetic files, PTY consent and exact deletion."""
+"""Normal CLI + real qshell against loopback only; integrity, PTY/CI and remote retention."""
 import argparse
 import base64
 import hashlib
@@ -113,13 +113,7 @@ class Handler(uploads.Handler):
                 if op.startswith('/delete/'):
                     key = decoded(op[len('/delete/'):]).split(':', 1)[1]
                     self.event('DELETE', key)
-                    if key == getattr(self.server, 'fail_delete', None):
-                        result.append(dict(code=403, data={'error': 'fixture delete forbidden'}))
-                    elif key not in self.server.objects:
-                        result.append(dict(code=612, data={'error': 'no such file'}))
-                    else:
-                        del self.server.objects[key]
-                        result.append(dict(code=200, data={}))
+                    result.append(dict(code=403, data={'error': 'unexpected delete in retention test'}))
                     continue
                 key = decoded(op.split('/stat/')[-1]).split(':', 1)[1]
                 result.append(dict(code=200, data=self.info(key)) if key in self.server.objects else dict(code=612, data={'error': 'no such file'}))
@@ -128,12 +122,7 @@ class Handler(uploads.Handler):
             self.read_body()
             key = decoded(path[len('/delete/'):]).split(':', 1)[1]
             self.event('DELETE', key)
-            if key == getattr(self.server, 'fail_delete', None):
-                return self.answer(403, {'error': 'fixture delete forbidden'})
-            if key not in self.server.objects:
-                return self.answer(612, {'error': 'no such file'})
-            del self.server.objects[key]
-            return self.answer(200, {})
+            return self.answer(403, {'error': 'unexpected delete in retention test'})
         return super().do_POST()
 
     def do_CONNECT(self):
@@ -166,6 +155,7 @@ def main():
 
     def run(label, argv, answer=None, cwd=receiver, pipe=None, cancel=False, tty=False, hold_pipe=False, extra=None):
         start = len(srv.events)
+        remote_before = {k: uploads.sha(v) for k, v in srv.objects.items()}
         command = [binary, *argv]
         process_env = {**env, **(extra or {})}
         if answer is None and not tty:
@@ -181,6 +171,9 @@ def main():
             proc = subprocess.Popen(command, cwd=cwd, env=process_env, stdin=slave, stdout=slave, stderr=slave)
             os.close(slave)
             output, sent, canceled = b'', False, False
+            if answer is not None:
+                os.write(master, (answer + '\n').encode())
+                sent = True
             deadline = time.monotonic() + 45
             while proc.poll() is None:
                 assert time.monotonic() < deadline, ('timeout', output)
@@ -189,11 +182,6 @@ def main():
                         output += os.read(master, 65536)
                     except OSError:
                         pass
-                if answer is not None and not sent and '[y/N]'.encode() in output:
-                    # No provider request may precede consent.
-                    assert len(srv.events) == start
-                    os.write(master, (answer + '\n').encode())
-                    sent = True
                 if cancel and sent and not canceled and any(e['method'] == 'GET' and e['path'].endswith('.dmg') for e in srv.events[start:]):
                     proc.send_signal(signal.SIGINT)
                     canceled = True
@@ -206,13 +194,16 @@ def main():
                 except OSError:
                     break
             os.close(master)
-            if answer is not None:
-                assert sent, output
-            else:
-                assert b'[y/N]' not in output
+            assert b'[y/N]' not in output, output
         text = output.decode(errors='replace')
         (root / (label + '.txt')).write_text('$ ' + shlex.join(['xfer', *argv]) + '\nexit=' + str(proc.returncode) + '\n' + text)
         record = dict(label=label, argv=argv, exit=proc.returncode, events=srv.events[start:])
+        if argv[0] == 'download' and not args.before:
+            record.update(remote_before=remote_before, remote_after={k: uploads.sha(v) for k, v in srv.objects.items()})
+            assert not [e for e in record['events'] if e['method'] == 'DELETE'], record
+            if not getattr(srv, 'change_after_download', False):
+                assert record['remote_before'] == record['remote_after'], record
+            assert '[y/N]' not in text and '删除远端文件？' not in text, text
         runs.append(record)
         print(label, proc.returncode, text[-600:], flush=True)
         return record
@@ -263,7 +254,7 @@ def main():
         dest = receiver / label
         record = run(label, ['download', name, str(dest)], answer=answer)
         assert record['exit'] == 0 and (dest / name).read_bytes() == content
-        assert deletes(record) == ([key] if label == 'yes' else [])
+        assert not deletes(record) and srv.objects[key].read_bytes() == content
     put(key, content)
     record = run('pipe-no', ['download', name, str(receiver / 'pipe')], pipe=b'y\n')
     assert record['exit'] == 0 and not deletes(record)
@@ -287,15 +278,10 @@ def main():
     record = run('cancel', ['download', name, str(receiver / 'cancel')], answer='y', cancel=True)
     assert record['exit'] == 130 and not deletes(record)
     srv.hold_download = False
-    # Deletion failure keeps a complete verified local file.
-    srv.fail_delete = key
-    record = run('delete-failure', ['download', name, str(receiver / 'delete-failure')], answer='y')
-    assert record['exit'] != 0 and (receiver / 'delete-failure' / name).read_bytes() == content and key in srv.objects
-    assert 'fixture delete forbidden' not in (root / 'delete-failure.txt').read_text()
-    srv.fail_delete = None
     srv.change_after_download = True
-    record = run('remote-changed', ['download', name, str(receiver / 'remote-changed')], answer='y')
-    assert record['exit'] != 0 and not deletes(record) and (receiver / 'remote-changed' / name).read_bytes() == content
+    record = run('remote-changed-retained', ['download', name, str(receiver / 'remote-changed')], answer='y')
+    assert record['exit'] == 0 and not deletes(record) and (receiver / 'remote-changed' / name).read_bytes() == content
+    assert srv.objects[key].read_bytes() == b'changed after completed download'
     srv.change_after_download = False
     put(key, content)
     # Real zstd + synthetic tar; no Docker daemon or real image used.
@@ -330,7 +316,7 @@ def main():
     assert record['exit'] == 0 and not deletes(record)
     assert (receiver / 'image-no' / image).read_bytes() == compressed
     record = run('image-yes', ['download', 'docker.io/library/nginx:alpine', str(receiver / 'image-yes')], answer='y')
-    assert record['exit'] == 0 and deletes(record) == [image, image + '.ref', image + '.sha256']
+    assert record['exit'] == 0 and not deletes(record) and (receiver / 'image-yes' / image).read_bytes() == compressed
     image_objects(True)
     record = run('image-bad-sha', ['download', 'nginx:alpine', str(receiver / 'image-bad')], answer='y')
     assert record['exit'] != 0 and not deletes(record)
@@ -340,31 +326,25 @@ def main():
         record = run(label, ['download', 'nginx:alpine', str(receiver / label)], answer='y')
         assert record['exit'] != 0 and not deletes(record)
     image_objects()
-    srv.fail_delete = image + '.ref'
-    record = run('image-partial-delete', ['download', 'nginx:alpine', str(receiver / 'image-partial')], answer='y')
-    assert record['exit'] != 0 and deletes(record) == [image, image + '.ref'] and image not in srv.objects and image + '.sha256' in srv.objects
-    assert (receiver / 'image-partial' / image).read_bytes() == compressed
-    srv.fail_delete = None
-    record = run('partial-repeat', ['download', 'nginx:alpine', str(receiver / 'repeat')], answer='y')
-    assert record['exit'] != 0 and not deletes(record) and image + '.sha256' in srv.objects
-    image_objects()
+    record = run('image-existing-destination', ['download', 'nginx:alpine', str(receiver / 'image-yes')], answer='y')
+    assert record['exit'] != 0 and not deletes(record)
     listing = root / 'images.txt'
     listing.write_text('# existing image list syntax\nnginx:alpine\n')
     record = run('old-image-list', ['download', '@' + str(listing), str(receiver / 'list')])
     assert record['exit'] == 0 and not deletes(record)
     record = run('prefix-image-yes', ['download', 'prefix', image, str(receiver / 'prefix-image')], answer='y')
-    assert record['exit'] == 0 and deletes(record) == [image, image + '.ref', image + '.sha256']
+    assert record['exit'] == 0 and not deletes(record)
     image_objects(True)
     record = run('prefix-image-bad-sha', ['download', 'prefix', image, str(receiver / 'prefix-image-bad')], answer='y')
     assert record['exit'] != 0 and not deletes(record)
     image_objects()
     record = run('prefix-sidecar-yes', ['download', 'prefix', image + '.sha256', str(receiver / 'prefix-sidecar')], answer='y')
-    assert record['exit'] != 0 and not deletes(record) and image in srv.objects
+    assert record['exit'] == 0 and not deletes(record) and image in srv.objects
     # Old bulk files and explicit-prefix syntax keep layout and boundaries.
     run('old-files-directory', ['download', './bulk'])
     record = run('old-prefix', ['download', 'prefix', cfg['prefix'] + '/files/', str(receiver / 'legacy')])
     assert record['exit'] == 0 and (receiver / 'legacy' / key).read_bytes() == content
-    (root / 'report.json').write_text(json.dumps(dict(source_sha256=hashlib.sha256(content).hexdigest(), received_sha256=hashlib.sha256((receiver / name).read_bytes()).hexdigest(), runs=runs, boundary='loopback HTTP, actual CLI and qshell, synthetic DMG/tar; no cloud operations'), indent=2))
+    (root / 'report.json').write_text(json.dumps(dict(source_sha256=hashlib.sha256(content).hexdigest(), received_sha256=hashlib.sha256((receiver / name).read_bytes()).hexdigest(), image_sha256=hashlib.sha256(compressed).hexdigest(), image_received_sha256=uploads.sha(receiver / 'image-yes' / image), runs=runs, boundary='loopback HTTP, actual CLI and qshell, synthetic DMG/tar; all download paths retain remote objects'), indent=2))
     srv.shutdown()
 
 
