@@ -95,6 +95,11 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	cmd := positionals[0]
 	args = positionals[1:]
+	switch cmd {
+	case "help", "version", "test", "doctor", "config", "task", "put", "get", "upload", "download":
+	default:
+		return fail(domain.E(domain.InvalidConfig, fmt.Sprintf("unknown command %q\nTry: xfer upload --help\n     xfer download --help\n     xfer init\n     xfer config show\n     xfer test\n     xfer version\n     xfer help", cmd)), jsonOutput, stdout, stderr, "")
+	}
 	base := result{SchemaVersion: 1, Status: "succeeded", Digest: "", ErrorCode: ""}
 	if cmd == "help" {
 		if len(args) > 0 {
@@ -288,6 +293,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			}
 			cmd = "put"
 		} else {
+			fmt.Fprintln(stderr, "SSH 不支持下载后删除；远端文件将保留。")
 			if filepath.Base(args[0]) != args[0] || domain.ValidKey(args[0]) != nil {
 				return fail(domain.E(domain.InvalidPath, "download requires a filename without a remote path"), jsonOutput, stdout, stderr, "")
 			}
@@ -418,7 +424,7 @@ const usage = `xfer: local resource transfer
 Commands:
   xfer init
   xfer upload <path|image|@list> [prefix]
-  xfer download <image|@list> [directory]
+  xfer download <filename|image|@list> [directory]
   xfer harbor <image|archive|@list>
   xfer help
   xfer version [--json]

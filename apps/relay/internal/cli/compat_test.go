@@ -53,7 +53,7 @@ func TestWorkflowDirectoryPreparesQshell(t *testing.T) {
 	t.Setenv("XFER_QSHELL", "")
 	t.Setenv("PATH", home)
 	qshell := filepath.Join(home, "managed-qshell")
-	if err := os.WriteFile(qshell, []byte("#!/bin/sh\nif [ \"$1\" = listbucket2 ]; then while [ $# -gt 0 ]; do if [ \"$1\" = -o ]; then shift; : > \"$1\"; break; fi; shift; done; fi\n"), 0700); err != nil {
+	if err := os.WriteFile(qshell, []byte("#!/bin/sh\nif [ \"$1\" = --local ]; then shift; fi\nif [ \"$1\" = listbucket2 ]; then while [ $# -gt 0 ]; do if [ \"$1\" = -o ]; then shift; : > \"$1\"; break; fi; shift; done; fi\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	oldEnsure := ensureQshell
@@ -129,10 +129,19 @@ esac
 			write("qshell", `#!/usr/bin/env bash
 if [ "$1" = --local ]; then shift; fi
 case "$1" in
+  listbucket2)
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --prefix) shift; [ "$1" = mirror/images/docker/nginx/ ] && echo download-ok >> "$TRACE" ;;
+        -o) shift; printf 'mirror/images/docker/nginx/a.bin\tFto5o-5ea0sNMlW_75VgGJCv2AcJ\t0\n' > "$1" ;;
+      esac
+      shift
+    done ;;
   qdownload2)
     for arg in "$@"; do
       case "$arg" in
         --prefix=mirror/images/docker/nginx/) echo download-ok >> "$TRACE" ;;
+        --dest-dir=*) dest="${arg#*=}"; mkdir -p "$dest/mirror/images/docker/nginx"; touch "$dest/mirror/images/docker/nginx/a.bin" ;;
       esac
     done ;;
   fput|rput)

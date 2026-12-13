@@ -21,13 +21,14 @@ with tempfile.TemporaryDirectory(prefix='xfer-kodo-receive-') as directory:
         p.mkdir()
     (home / 'workflow.json').write_text(json.dumps(dict(provider='qiniu', accessKey='isolated-ak', secretKey='isolated-sk', bucket='isolated-bucket', prefix='team/transfer')))
     (home / 'workflow.json').chmod(0o600)
-    # This substitute implements only account, qupload2, listbucket2 and qdownload2.
+    # This substitute implements account, file uploads, listbucket2 and qdownload2.
     # It preserves key paths like qshell 2.22.1 and records every provider operation.
     stub = tools / 'qshell'
     stub.write_text('''#!/usr/bin/env python3
-import json, os, shutil, sys
+import base64, hashlib, json, os, shutil, sys
 from pathlib import Path
 args = sys.argv[1:]
+if args[0] == '--local': args.pop(0)
 command = args.pop(0)
 if command == 'account':
     sys.exit(0)
@@ -39,8 +40,19 @@ def opt(name):
         if value == name: return args[i + 1]
     return ''
 store = Path(os.environ['OBJECTS'])
-assert (args[0] if command == 'listbucket2' else opt('--bucket')) == 'isolated-bucket'
-if command == 'qupload2':
+assert (args[0] if command in ('listbucket2', 'fput', 'rput') else opt('--bucket')) == 'isolated-bucket'
+def etag(data):
+    blocks = [hashlib.sha1(data[i:i+(4<<20)]).digest() for i in range(0,len(data),4<<20)] or [hashlib.sha1(b'').digest()]
+    return base64.urlsafe_b64encode(b'\\x16'+blocks[0] if len(blocks)==1 else b'\\x96'+hashlib.sha1(b''.join(blocks)).digest()).decode()
+if command in ('fput', 'rput'):
+    target = store / args[1]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        print('file exists')
+        sys.exit(1)
+    shutil.copyfile(args[2], target)
+    print('File FlowInfo\\nHash: ' + etag(target.read_bytes()))
+elif command == 'qupload2':
     for source in Path(opt('--src-dir')).rglob('*'):
         if source.is_file():
             key = opt('--key-prefix') + str(source.relative_to(opt('--src-dir')))
@@ -50,7 +62,9 @@ if command == 'qupload2':
 elif command == 'listbucket2':
     keys = [str(p.relative_to(store)) for p in store.rglob('*') if p.is_file() and str(p.relative_to(store)).startswith(opt('--prefix'))]
     if os.environ.get('BAD_KEY'): keys.append(os.environ['BAD_KEY'])
-    Path(opt('-o')).write_text('\\n'.join(sorted(keys)) + '\\n')
+    if opt('--limit'): keys = sorted(keys)[:int(opt('--limit'))]
+    lines = [key + '\\t' + etag((store / key).read_bytes()) + '\\t' + str((store / key).stat().st_size) if (store / key).exists() else key for key in sorted(keys)]
+    Path(opt('-o')).write_text('\\n'.join(lines) + '\\n')
 elif command == 'qdownload2':
     keys = Path(opt('--key-file')).read_text().splitlines() if opt('--key-file') else [str(p.relative_to(store)) for p in store.rglob('*') if p.is_file() and str(p.relative_to(store)).startswith(opt('--prefix'))]
     if os.environ.get('PARTIAL'):
@@ -98,7 +112,7 @@ else:
     assert received.read_text() == 'keep existing destination'
     # A second upload must not overwrite the stored object.
     (sender / 'hello.txt').write_text('changed source')
-    run('upload ./hello.txt', sender)
+    run('upload ./hello.txt', sender, success=False)
     assert key.read_bytes() == contents
     run('download ./unsafe', success=False, extra={'BAD_KEY': 'other/files/escape.txt'})
     run('download ./unsafe', success=False, extra={'BAD_KEY': 'team/transfer/files/../escape.txt'})
@@ -123,7 +137,7 @@ else:
     assert (receiver / 'legacy/legacy/manual/hello.txt').read_text() == 'changed source'
     records = [json.loads(line) for line in (root / 'audit.jsonl').read_text().splitlines()]
     first_download = next(r for r in records if r[0] == 'qdownload2')
-    assert '--prefix=team/transfer/files/' in first_download
+    assert '--key-file=' in ' '.join(first_download)
     assert '--check-hash' in first_download and '--check-size' in first_download
     assert any(r[:2] == ['listbucket2', 'isolated-bucket'] and r[r.index('--prefix') + 1] == 'team/transfer/files/' for r in records)
     print('PASS bucket/prefix boundaries, existing local/remote files, traversal, symlink, partial failures, nested files, explicit-prefix compatibility; no Docker or zstd used')
