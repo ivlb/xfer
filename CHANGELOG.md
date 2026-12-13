@@ -1,5 +1,10 @@
 # Changelog
 
+## Relay 0.3.0 - 2026-12-14
+
+- Breaking change: replace `xfer harbor` with `xfer hub`. Update scripts and aliases before upgrading.
+- Select the Hub project with `-p` or `--project` before or after the image, archive or list. The flag takes precedence over an explicit `workflow.json` `harborProject`, then defaults to `public`. The `HARBOR_PROJECT` environment variable does not override this order.
+
 ## Relay 0.2.2 - 2026-12-13
 
 - Resolve ordinary file downloads before image fallback, including exact file keys that resemble image names.

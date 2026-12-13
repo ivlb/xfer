@@ -4,7 +4,7 @@
 
 ## 第一步：安装
 
-Relay `0.2.2` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[官网入门页](https://xfer.vlb.cn/#install)选择平台下载，或在两台设备各自运行自动选包安装：
+Relay `0.3.0` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[官网入门页](https://xfer.vlb.cn/#install)选择平台下载，或在两台设备各自运行自动选包安装：
 
 ```bash
 curl -fsSL https://xfer.vlb.cn/install.sh | sh
@@ -130,7 +130,7 @@ xfer download prefix ovlb/mirror/images/docker/nginx/
 
 ## 推送到 Harbor
 
-镜像相关命令需要 Docker 和 zstd。推送前，在 `xfer init` 中填好 Harbor 地址，并用 `docker login <你的 Harbor 地址>` 登录。
+升级到 Relay 0.3.0 时，请把脚本和别名中的 `xfer harbor` 改为 `xfer hub`。镜像相关命令需要 Docker 和 zstd。推送前，在 `xfer init` 中填好 Harbor 地址，并用 `docker login <你的 Harbor 地址>` 登录。
 
 ```bash
 xfer hub nginx:alpine
@@ -139,6 +139,8 @@ xfer hub ./data/download/xxx.tar.zst --project public
 ```
 
 镜像名按本地 Docker、七牛镜像包、公网拉取的顺序查找。默认目标形如 `<Harbor 地址>/public/docker/nginx:alpine`。`-p` 和 `--project` 可放在镜像、归档或列表前后，只覆盖本次目标项目。项目优先级依次为本次参数、`workflow.json` 的 `harborProject`、`public`。项目名限 1–255 个字符，以小写字母或数字起止，分隔符 `.`、`_`、`-` 必须位于字母或数字之间。推送镜像使用 tag，digest 引用会被拒绝。运行 `xfer hub --help` 查看用法。
+
+环境变量 `HARBOR_PROJECT` 不覆盖上述项目优先级。
 
 ## 开发与验收
 

@@ -5,7 +5,7 @@ const syncVersion = '1.3.2'
 const syncImage = `xfer-sync:${syncVersion}`
 const syncArchive = `xfer-sync-linux-amd64.tar.gz`
 const syncArchiveURL = new URL(`/releases/xfer-sync/${syncVersion}/${syncArchive}`, location.origin).href
-const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.2.2'
+const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.3.0'
 const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
 const installerURL = new URL('/install.sh', location.origin).href
 const install = `curl -fsSL ${installerURL} | sh`
@@ -167,11 +167,14 @@ document.querySelector('#app').innerHTML = `
       <div class="guide-heading"><p class="eyebrow">01 / Xfer Relay</p><h2>从中转机出发，<br><span>在本机拿到文件。</span></h2><p>两台设备都能访问七牛 Kodo 或你的 SSH 服务器，就能开始。</p></div>
       <ol class="flow" aria-label="Relay 入门三步"><li><a href="#install"><strong>下载</strong><span>两端只需安装 xfer</span></a></li><li><a href="#configure"><strong>配置中转</strong><span>七牛 Kodo 或自有 SSH 服务器</span></a></li><li><a href="#transfer"><strong>收发文件</strong><span>上传端发送 · 接收端取回</span></a></li></ol>
       <ol class="steps">
-        <li id="install"><div class="step-label">两台设备 · 终端</div><h3>下载 xfer</h3><p>选择平台下载 Relay 0.2.2，或用下方 HTTPS 命令自动选包并校验安装。无需 Go 或 sudo。</p>
-          <div class="inline-links downloads">${[['darwin-amd64', 'macOS Intel'], ['darwin-arm64', 'macOS Apple Silicon'], ['linux-amd64', 'Linux amd64'], ['linux-arm64', 'Linux arm64']].map(([platform, label]) => `<a download href="${escapeHTML(releaseBase)}/${escapeHTML(releaseVersion)}/xfer-${platform}.tar.gz">${label} ↓</a>`).join('')}</div>
+        <li id="install"><div class="step-label">两台设备 · 终端</div><h3>下载 xfer</h3><p>选择平台下载 Relay，或用下方 HTTPS 命令自动选包并校验安装。无需 Go 或 sudo。</p>
+          <div class="inline-links downloads">${[['darwin-amd64', 'macOS Intel'], ['darwin-arm64', 'macOS Apple Silicon'], ['linux-amd64', 'Linux amd64'], ['linux-arm64', 'Linux arm64']].map(([platform, label]) => {
+            const url = `${escapeHTML(releaseBase)}/${escapeHTML(releaseVersion)}/xfer-${platform}.tar.gz`
+            return `<span><a download href="${url}">${label} ↓</a> <a download href="${url}.sha256" aria-label="${label} SHA256">SHA256</a></span>`
+          }).join('')}</div>
           <p class="note">默认安装到 <code>~/.local/bin</code>。已有 PATH 可直接运行；缺少时安装器为默认 Bash/Zsh 保存配置，打开新终端后生效。当前终端可使用安装器打印的完整路径；其他 Shell 按提示自行配置。</p>
           ${snippet('source-install', '自动安装', install)}
-          <p class="note"><span>候选版本：</span><code>${escapeHTML(releaseVersion)}</code></p>
+          <p class="note"><span>发布版本：</span><code>${escapeHTML(releaseVersion)}</code></p>
         </li>
         <li id="configure"><div class="step-label">两台设备 · 终端</div><h3>配置中转</h3><p>两端运行向导，选择相同的中转方式。</p>
           ${snippet('relay-init', '配置向导', 'xfer init')}
@@ -192,6 +195,11 @@ document.querySelector('#app').innerHTML = `
             <p class="note">先在上传端准备 hello.txt。两端沿用已配置的 Bucket 与前缀；./received 是接收方的本地目的目录，文件保存为 ./received/hello.txt，同名文件拒绝覆盖。普通文件无需 Docker。</p>
           </details>
           <p class="note">旧版 put/get 参数和旧对象仍可读取。服务器须支持 SFTP 硬链接；不支持时原文件保持不变，安装或上传失败请按错误提示处理，不要删除 objects 元数据目录。</p>
+        </li>
+        <li id="hub"><div class="step-label">镜像 · 终端</div><h3>推送镜像到 Hub</h3>
+          <p>先安装 Docker 和 zstd，在配置向导中填写 Harbor 地址，并用 Docker 登录该地址。升级到 Relay 0.3.0 时，请将脚本和别名改为使用 xfer hub。</p>
+          ${snippet('relay-hub', 'Hub 推送示例', 'xfer hub nginx:1.27\nxfer hub --project team @images.txt\nxfer hub ./image.tar.zst -p team')}
+          <p>项目优先级依次为本次 -p 或 --project、workflow.json 中显式配置的 harborProject、public。参数可放在镜像、归档或列表前后。HARBOR_PROJECT 环境变量不覆盖此顺序。</p>
         </li>
       </ol>
       <a class="next-guide" href="#sync">需要自动分发镜像？继续看 Sync 指南 <span aria-hidden="true">↗</span></a>
@@ -383,10 +391,15 @@ const localeText = {
   "收发文件": "Send and receive files",
   "上传端发送 · 接收端取回": "Send on one device · receive on the other",
   "下载 xfer": "Download xfer",
-  "选择平台下载 Relay 0.2.2，或用下方 HTTPS 命令自动选包并校验安装。无需 Go 或 sudo。": "Download Relay 0.2.2 for your platform, or let the HTTPS command below select and verify the package. No Go or sudo required.",
+  "选择平台下载 Relay，或用下方 HTTPS 命令自动选包并校验安装。无需 Go 或 sudo。": "Download Relay for your platform, or let the HTTPS command below select and verify the package. No Go or sudo required.",
   "解压后把 xfer 放到 PATH 中，或使用自动安装命令。默认安装到 ": "Extract xfer into your PATH, or use the automatic installer. The default directory is ",
   "自动安装": "Automatic install",
-  "候选版本：": "Candidate version: ",
+  "发布版本：": "Release version: ",
+  "镜像 · 终端": "Images \u00b7 Terminal",
+  "推送镜像到 Hub": "Push images to Hub",
+  "先安装 Docker 和 zstd，在配置向导中填写 Harbor 地址，并用 Docker 登录该地址。升级到 Relay 0.3.0 时，请将脚本和别名改为使用 xfer hub。": "Install Docker and zstd, enter the Harbor address in the setup wizard, and sign in to that address with Docker. When upgrading to Relay 0.3.0, update scripts and aliases to use xfer hub.",
+  "Hub 推送示例": "Hub push examples",
+  "项目优先级依次为本次 -p 或 --project、workflow.json 中显式配置的 harborProject、public。参数可放在镜像、归档或列表前后。HARBOR_PROJECT 环境变量不覆盖此顺序。": "Project selection uses -p or --project first, then an explicit harborProject in workflow.json, then public. The flag can appear before or after the image, archive or list. The HARBOR_PROJECT environment variable does not override this order.",
   "两端运行向导，选择相同的中转方式。": "Run the wizard on both devices and choose the same relay type.",
   "配置向导": "Configuration wizard",
   "七牛 Kodo：": "Qiniu Kodo: ",
