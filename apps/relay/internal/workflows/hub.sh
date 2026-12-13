@@ -7,14 +7,14 @@ die() {
   exit 1
 }
 
-harbor_login() {
+hub_login() {
   need_cmd docker
 
   [ -n "${HARBOR_REGISTRY:-}" ] || die "缺少 HARBOR_REGISTRY"
   [ -n "${HARBOR_PROJECT:-}" ] || die "缺少 HARBOR_PROJECT"
 
   if [ -n "${HARBOR_USERNAME:-}" ] && [ -n "${HARBOR_PASSWORD:-}" ]; then
-    log "登录 Harbor: $HARBOR_REGISTRY"
+    log "登录 Hub: $HARBOR_REGISTRY"
     echo "$HARBOR_PASSWORD" | docker login "$HARBOR_REGISTRY" \
       -u "$HARBOR_USERNAME" \
       --password-stdin
@@ -23,26 +23,36 @@ harbor_login() {
   fi
 }
 
-image_to_harbor_ref() {
-  local image="$1"
-  local mirror_ref
-
-  mirror_ref="$(mirror_image_ref "$image")"
-
-  if [[ "$mirror_ref" == *@* ]]; then
-    die "暂不支持 digest 镜像推 Harbor，请使用 tag，例如 nginx:alpine"
-  fi
-
-  echo "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${mirror_ref}"
+image_to_hub_ref() {
+  printf '%s/%s/%s\n' "$HARBOR_REGISTRY" "$HARBOR_PROJECT" "$(mirror_image_ref "$1")"
 }
 
-push_loaded_image_to_harbor() {
+validate_hub_image() {
+  local image="$1"
+  local repo="$image"
+  local LC_ALL=C
+  local component='[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*'
+  local host_part='[a-zA-Z0-9]+(-+[a-zA-Z0-9]+)*'
+  local registry="($host_part(\.$host_part)*|\[[0-9a-fA-F:]+\])(:[0-9]+)?"
+  local path="^$component(/$component)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})?$"
+
+  if [[ "$image" == *@* ]]; then
+    die "暂不支持 digest 镜像推 Hub，请使用 tag，例如 nginx:alpine"
+  fi
+  if [[ "$image" == */* ]] && is_explicit_registry "${image%%/*}"; then
+    [[ "${image%%/*}" =~ ^$registry$ ]] || die "无效的源镜像 Registry"
+    repo="${image#*/}"
+  fi
+  [[ "$repo" =~ $path ]] || die "无效的镜像引用"
+}
+
+hub_loaded_image_to_hub() {
   local image="$1"
   local source_ref
   local target
 
   source_ref="$(source_image_ref "$image")"
-  target="$(image_to_harbor_ref "$image")"
+  target="$(image_to_hub_ref "$image")"
 
   log "源镜像: $source_ref"
   log "目标镜像: $target"
@@ -59,23 +69,23 @@ push_loaded_image_to_harbor() {
   log "打 tag"
   docker tag "$source_ref" "$target"
 
-  log "推送 Harbor"
+  log "推送 Hub"
   docker push "$target"
 
   echo
-  echo "Harbor 推送完成:"
+  echo "Hub 推送完成:"
   echo "  $target"
 }
 
-pull_and_push_to_harbor() {
+pull_and_push_to_hub() {
   local image="$1"
   local source_ref
   local target
 
-  harbor_login
+  hub_login
 
   source_ref="$(source_image_ref "$image")"
-  target="$(image_to_harbor_ref "$image")"
+  target="$(image_to_hub_ref "$image")"
 
   log "源镜像: $source_ref"
   log "目标镜像: $target"
@@ -94,52 +104,57 @@ pull_and_push_to_harbor() {
   log "打 tag"
   docker tag "$source_ref" "$target"
 
-  log "推送 Harbor"
+  log "推送 Hub"
   docker push "$target"
 
   echo
-  echo "Harbor 推送完成:"
+  echo "Hub 推送完成:"
   echo "  $target"
 }
 
-load_archive_and_push_to_harbor() {
+load_archive_and_push_to_hub() {
   local archive="$1"
   local ref_file="${archive}.ref"
   local sha_file="${archive}.sha256"
   local image_ref=""
   local load_output=""
 
-  harbor_login
-
   [ -f "$archive" ] || die "镜像包不存在: $archive"
+  case "$archive" in
+    *.tar|*.tar.zst|*.zst) ;;
+    *) die "只支持 .tar 或 .tar.zst 镜像包" ;;
+  esac
 
+  if [ -f "$ref_file" ]; then
+    image_ref="$(head -n1 "$ref_file")"
+    validate_hub_image "$image_ref"
+  fi
   verify_sha256_file "$archive" "$sha_file"
 
   if [[ "$archive" == *.tar.zst || "$archive" == *.zst ]]; then
     need_cmd zstd
     log "校验 zstd 文件"
     zstd -t "$archive"
+  fi
 
+  hub_login
+  if [[ "$archive" == *.tar.zst || "$archive" == *.zst ]]; then
     log "解压并导入 Docker: $archive"
     load_output="$(zstd -dc "$archive" | docker load)"
-  elif [[ "$archive" == *.tar ]]; then
+  else
     log "导入 Docker: $archive"
     load_output="$(docker load -i "$archive")"
-  else
-    die "只支持 .tar 或 .tar.zst 镜像包"
   fi
 
   echo "$load_output"
 
-  if [ -f "$ref_file" ]; then
-    image_ref="$(head -n1 "$ref_file")"
-  else
+  if [ -z "$image_ref" ]; then
     image_ref="$(echo "$load_output" | sed -n 's/^Loaded image: //p' | head -n1)"
+    [ -n "$image_ref" ] || die "无法识别导入后的镜像名，建议保留同名 .ref 文件: ${archive}.ref"
+    validate_hub_image "$image_ref"
   fi
 
-  [ -n "$image_ref" ] || die "无法识别导入后的镜像名，建议保留同名 .ref 文件: ${archive}.ref"
-
-  push_loaded_image_to_harbor "$image_ref"
+  hub_loaded_image_to_hub "$image_ref"
 }
 
 download_image_from_qiniu() {
@@ -190,7 +205,7 @@ download_image_from_qiniu() {
   echo "$archive"
 }
 
-qiniu_image_to_harbor() {
+qiniu_image_to_hub() {
   local image="$1"
   local source_ref
   local mirror_ref
@@ -206,7 +221,7 @@ qiniu_image_to_harbor() {
   # 1. 优先使用本地规范化源镜像名
   if docker image inspect "$source_ref" >/dev/null 2>&1; then
     log "本地已存在镜像: $source_ref"
-    push_loaded_image_to_harbor "$image"
+    hub_loaded_image_to_hub "$image"
     return 0
   fi
 
@@ -217,110 +232,86 @@ qiniu_image_to_harbor() {
     log "补充 tag: $image -> $source_ref"
     docker tag "$image" "$source_ref"
 
-    push_loaded_image_to_harbor "$image"
+    hub_loaded_image_to_hub "$image"
     return 0
   fi
 
   # 3. 本地没有，再尝试七牛下载
   if archive="$(download_image_from_qiniu "$image")"; then
     log "七牛镜像包下载成功: $archive"
-    load_archive_and_push_to_harbor "$archive"
+    load_archive_and_push_to_hub "$archive"
     return 0
   fi
 
   # 4. 七牛也没有，最后 fallback 到 docker pull
   echo
-  log "本地和七牛都没有可用镜像，最后尝试 docker pull 后推送 Harbor"
-  pull_and_push_to_harbor "$image"
+  log "本地和七牛都没有可用镜像，最后尝试 docker pull 后推送 Hub"
+  pull_and_push_to_hub "$image"
 }
 
-qiniu_images_to_harbor_from_file() {
+qiniu_images_to_hub_from_file() {
   local list_file="$1"
+  local image
+  local -a images=()
 
   [ -f "$list_file" ] || die "镜像列表不存在: $list_file"
 
-  grep -vE '^\s*$|^\s*#' "$list_file" | while read -r image; do
-    qiniu_image_to_harbor "$image"
+  # Validate the whole list before pushing any of its images.
+  while read -r image || [ -n "$image" ]; do
+    image="${image%$'\r'}"
+    case "$image" in
+      ''|\#*) continue ;;
+    esac
+    validate_hub_image "$image"
+    images+=("$image")
+  done < "$list_file"
+  [ "${#images[@]}" -gt 0 ] || die "镜像列表为空"
+
+  for image in "${images[@]}"; do
+    qiniu_image_to_hub "$image"
   done
 }
 
-auto_harbor() {
+auto_hub() {
   local input="$1"
 
   if [[ "$input" == @* ]]; then
-    qiniu_images_to_harbor_from_file "${input#@}"
+    qiniu_images_to_hub_from_file "${input#@}"
     return 0
   fi
 
   if [ -f "$input" ]; then
-    load_archive_and_push_to_harbor "$input"
+    load_archive_and_push_to_hub "$input"
     return 0
   fi
 
   if [ -d "$input" ]; then
-    die "xfer harbor 不支持目录，请传镜像名、镜像列表或镜像包"
+    die "xfer hub 不支持目录，请传镜像名、镜像列表或镜像包"
   fi
 
   if is_local_path_like "$input"; then
     die "本地镜像包不存在: $input"
   fi
 
-  qiniu_image_to_harbor "$input"
-}
-
-show_usage() {
-  cat <<EOF
-用法:
-  xfer harbor <镜像>
-  xfer harbor @<镜像列表文件>
-  xfer harbor <镜像tar包|镜像tar.zst包>
-
-  xfer harbor pull <镜像>
-  xfer harbor login
-
-说明:
-  xfer harbor <镜像>
-    1. 优先从七牛下载镜像包
-    2. 下载成功后校验 sha256 / zstd / docker load
-    3. 推送到 Harbor
-    4. 七牛没有时 fallback 到 docker pull
-
-示例:
-  xfer harbor node:20-bookworm
-  xfer harbor gitea/runner:1.0.8
-  xfer harbor rancher/mirrored-coredns-coredns:1.14.3
-  xfer harbor registry.k8s.io/pause:3.9
-
-  xfer harbor @/root/images.txt
-  xfer harbor /root/node.tar.zst
-
-  xfer harbor pull nginx:alpine
-EOF
+  validate_hub_image "$input"
+  qiniu_image_to_hub "$input"
 }
 
 main() {
-  local arg="${1:-}"
-
-  case "$arg" in
-    "")
-      show_usage
-      ;;
+  case "$1" in
     login)
       qiniu_login
-      harbor_login
+      hub_login
       ;;
     pull)
-      pull_and_push_to_harbor "${2:?缺少镜像名}"
+      validate_hub_image "$2"
+      pull_and_push_to_hub "$2"
       ;;
-    harbor|push|push-harbor)
-      shift
-      auto_harbor "${1:?缺少镜像名、镜像列表或镜像包}"
-      ;;
-    help|-h|--help)
-      show_usage
+    push)
+      auto_hub "$2"
       ;;
     *)
-      auto_harbor "$arg"
+      auto_hub "$1"
       ;;
   esac
 }

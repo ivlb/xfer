@@ -100,7 +100,7 @@ menu:
 		{"存储空间 (Bucket): ", &cfg.Bucket, false},
 		{"对象前缀 [xfer]: ", &cfg.Prefix, false},
 		{"Harbor 地址（可选，如 harbor.example.com:443，回车跳过）: ", &cfg.HarborRegistry, false},
-		{"Harbor 项目: ", &cfg.HarborProject, false},
+		{"Harbor 项目 [public]: ", &cfg.HarborProject, false},
 	} {
 		if field.dst == &cfg.HarborProject && cfg.HarborRegistry == "" {
 			break
@@ -120,7 +120,7 @@ menu:
 	if cfg.Prefix == "" {
 		cfg.Prefix = "xfer"
 	}
-	if !cfg.valid() {
+	if !cfg.valid() || (cfg.HarborProject != "" && !validHubProject(cfg.HarborProject)) {
 		return domain.E(domain.InvalidConfig, "请检查 AK、SK、Bucket、对象前缀及 Harbor 地址和项目")
 	}
 	old, err := readWorkflowConfig(path)
@@ -282,5 +282,5 @@ func (cfg workflowConfig) valid() bool {
 	}
 	return (cfg.HarborRegistry == "" && cfg.HarborProject == "") ||
 		(key(cfg.HarborRegistry) && !strings.ContainsAny(cfg.HarborRegistry, "/\\@?#") &&
-			key(cfg.HarborProject) && !strings.ContainsRune(cfg.HarborProject, '/') && domain.ValidKey(cfg.HarborProject) == nil)
+			(cfg.HarborProject == "" || (key(cfg.HarborProject) && !strings.ContainsRune(cfg.HarborProject, '/') && domain.ValidKey(cfg.HarborProject) == nil)))
 }

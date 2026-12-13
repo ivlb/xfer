@@ -40,6 +40,13 @@ func TestWorkflowInit(t *testing.T) {
 	if got, err := readWorkflowConfig(path); err != nil || got != cfg {
 		t.Fatal("cancel changed the existing configuration", err)
 	}
+	path = filepath.Join(home, "hub", "workflow.json")
+	if err := run("\rfake-access\rfake-secret\rmy-bucket\r\rhub.invalid\r\r"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := readWorkflowConfig(path); err != nil || got.HarborRegistry != "hub.invalid" || got.HarborProject != "" {
+		t.Fatalf("blank project must remain unset in workflow config: %v", err)
+	}
 }
 
 func statError(path string) error {
@@ -67,6 +74,69 @@ func TestWorkflowDirectoryPreparesQshell(t *testing.T) {
 	code := Run(context.Background(), []string{"download", filepath.Join(home, "received")}, &out, &stderr)
 	if !prepared || code != 1 || !strings.Contains(stderr.String(), "NOT_FOUND") {
 		t.Fatalf("managed qshell not used for directory receive: prepared=%v code=%d stderr=%s", prepared, code, stderr.String())
+	}
+}
+
+func TestHubProject(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("Bash compatibility backend required")
+	}
+	home := t.TempDir()
+	t.Setenv("XFER_HOME", home)
+	t.Setenv("XFER_QSHELL", filepath.Join(home, "unused-qshell"))
+	t.Setenv("PATH", home+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TRACE", filepath.Join(home, "trace"))
+	t.Setenv("HARBOR_PROJECT", "ambient-project")
+	t.Setenv("HARBOR_USERNAME", "fixture-user")
+	t.Setenv("HARBOR_PASSWORD", "fixture-only")
+	if err := os.WriteFile(filepath.Join(home, "docker"), []byte(`#!/bin/sh
+printf '%s\n' "$*" >> "$TRACE"
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, configured, project string
+		args                      []string
+		code                      int
+	}{
+		{"default", "", "public", []string{"hub", "org/team/image:v1"}, 0},
+		{"configured mirror", "mirror", "mirror", []string{"hub", "org/team/image:v1"}, 0},
+		{"one-time override", "mirror", "team.dev_1-prod", []string{"hub", "org/team/image:v1", "-p", "team.dev_1-prod"}, 0},
+		{"invalid configured", "bad..project", "", []string{"hub", "org/team/image:v1"}, 2},
+		{"unsafe override", "mirror", "", []string{"hub", "--project", "../public", "org/team/image:v1"}, 2},
+		{"duplicate", "mirror", "", []string{"hub", "-p", "mirror", "org/team/image:v1", "--project", "public"}, 2},
+		{"removed alias", "mirror", "", []string{"harbor", "org/team/image:v1"}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(home, "workflow.json")
+			cfg := workflowConfig{Provider: "qiniu", AccessKey: "fixture-ak", SecretKey: "fixture-sk", Bucket: "fixture", Prefix: "xfer", HarborRegistry: "hub.invalid", HarborProject: tc.configured}
+			if err := writeWorkflowConfig(path, cfg); err != nil {
+				t.Fatal(err)
+			}
+			tracePath := filepath.Join(home, "trace")
+			if err := os.WriteFile(tracePath, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			var out, stderr bytes.Buffer
+			if code := Run(context.Background(), tc.args, &out, &stderr); code != tc.code {
+				t.Fatalf("exit %d, want %d: %s%s", code, tc.code, out.String(), stderr.String())
+			}
+			trace, err := os.ReadFile(tracePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.code == 0 {
+				want := "push hub.invalid/" + tc.project + "/docker/org/team/image:v1\n"
+				if !strings.HasSuffix(string(trace), want) {
+					t.Fatalf("want push %q, got %s", want, trace)
+				}
+			} else if len(trace) != 0 {
+				t.Fatalf("rejected invocation called Docker: %s", trace)
+			}
+			if got, err := readWorkflowConfig(path); err != nil || got != cfg {
+				t.Fatal("invocation changed workflow config", err)
+			}
+		})
 	}
 }
 
@@ -182,7 +252,7 @@ exit 0
 				t.Fatalf("old key prefix not used: %s", trace)
 			}
 			if tc.mode == "cached" {
-				for _, args := range [][]string{{"download", "prefix", "mirror/images/docker/nginx/", filepath.Join(home, "download here")}, {"harbor", "nginx:alpine"}} {
+				for _, args := range [][]string{{"download", "prefix", "mirror/images/docker/nginx/", filepath.Join(home, "download here")}, {"hub", "nginx:alpine"}} {
 					if code := runCLI(args, &out, &stderr); code != 0 {
 						t.Fatalf("%v: exit %d: %s", args, code, stderr.String())
 					}

@@ -83,6 +83,10 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	// Reject the removed command before option parsing or configuration/tool setup.
+	if len(args) > 0 && args[0] == "harbor" {
+		return fail(domain.E(domain.InvalidConfig, "unknown command \"harbor\"\nTry: xfer hub --help"), jsonOutput, stdout, stderr, "")
+	}
 	opts, positionals, err := parse(args)
 	if err != nil {
 		return fail(err, jsonOutput, stdout, stderr, "")
@@ -98,7 +102,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch cmd {
 	case "help", "version", "test", "doctor", "config", "task", "put", "get", "upload", "download":
 	default:
-		return fail(domain.E(domain.InvalidConfig, fmt.Sprintf("unknown command %q\nTry: xfer upload --help\n     xfer download --help\n     xfer init\n     xfer config show\n     xfer test\n     xfer version\n     xfer help", cmd)), jsonOutput, stdout, stderr, "")
+		return fail(domain.E(domain.InvalidConfig, fmt.Sprintf("unknown command %q\nTry: xfer upload --help\n     xfer download --help\n     xfer hub --help\n     xfer init\n     xfer config show\n     xfer test\n     xfer version\n     xfer help", cmd)), jsonOutput, stdout, stderr, "")
 	}
 	base := result{SchemaVersion: 1, Status: "succeeded", Digest: "", ErrorCode: ""}
 	if cmd == "help" {
@@ -425,7 +429,7 @@ Commands:
   xfer init
   xfer upload <path|image|@list> [prefix]
   xfer download <filename|image|@list> [directory]
-  xfer harbor <image|archive|@list>
+  xfer hub [-p|--project <project>] <image|archive|@list>
   xfer help
   xfer version [--json]
   xfer test [--profile <name>] [--json]

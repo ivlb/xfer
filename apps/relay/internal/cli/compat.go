@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -70,6 +71,14 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		fmt.Fprint(out, workflowUsage[name])
 		return 0
 	}
+	projectOverride := ""
+	if name == "hub" {
+		var err error
+		projectOverride, args, err = parseHubArgs(args)
+		if err != nil {
+			return fail(err, false, out, stderr, "")
+		}
+	}
 	paths, err := config.ResolvePaths()
 	if err != nil {
 		return fail(err, false, out, stderr, "")
@@ -88,8 +97,19 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 	if err != nil {
 		return fail(domain.E(domain.InvalidConfig, "全局配置缺失、无效或权限过宽；请运行 xfer init"), false, out, stderr, "")
 	}
-	if name == "harbor" && cfg.HarborRegistry == "" {
-		return fail(domain.E(domain.InvalidConfig, "请先运行 xfer init 配置 Harbor"), false, out, stderr, "")
+	targetProject := cfg.HarborProject
+	if name == "hub" {
+		if cfg.HarborRegistry == "" || strings.HasPrefix(cfg.HarborRegistry, "-") {
+			return fail(domain.E(domain.InvalidConfig, "请运行 xfer init 配置有效的 Hub 地址"), false, out, stderr, "")
+		}
+		if projectOverride != "" {
+			targetProject = projectOverride
+		} else if targetProject == "" {
+			targetProject = defaultHubProject
+		}
+		if !validHubProject(targetProject) {
+			return fail(domain.E(domain.InvalidConfig, "配置中的 harborProject 不是有效的 Hub 项目"), false, out, stderr, "")
+		}
 	}
 	qshell := os.Getenv("XFER_QSHELL")
 	if qshell == "" {
@@ -169,7 +189,7 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		"QINIU_AK="+cfg.AccessKey, "QINIU_SK="+cfg.SecretKey,
 		"QINIU_BUCKET="+cfg.Bucket, "QINIU_PREFIX="+cfg.Prefix,
 		"QINIU_ACCOUNT=xfer-"+cfg.Bucket,
-		"HARBOR_REGISTRY="+cfg.HarborRegistry, "HARBOR_PROJECT="+cfg.HarborProject)
+		"HARBOR_REGISTRY="+cfg.HarborRegistry, "HARBOR_PROJECT="+targetProject)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, stderr
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
@@ -188,5 +208,52 @@ var workflowUsage = map[string]string{
 	"init":     "用法: xfer init\n",
 	"upload":   "SSH: xfer upload <文件>\n七牛: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
 	"download": "SSH: xfer download <文件名>  (保存到当前目录，远端保留)\n七牛: xfer download <文件名|镜像|@镜像列表文件> [下载目录]\n      xfer download ./<本地目的目录>  (接收配置前缀/files/，拒绝覆盖)\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n下载不询问删除确认；完整校验并保存后保留远端对象，终端、管道和 CI 行为一致。\n",
-	"harbor":   "用法: xfer harbor <镜像|本地镜像包|@镜像列表文件>\n      xfer harbor pull <镜像>\n      xfer harbor login\n",
+	"hub": `用法: xfer hub [-p|--project <项目>] <镜像|本地镜像包|@镜像列表文件>
+      xfer hub <镜像|本地镜像包|@镜像列表文件> [-p|--project <项目>]
+      xfer hub pull <镜像>
+      xfer hub login
+目标项目优先级：本次参数 > 已配置项目 > public。
+`,
+}
+
+const defaultHubProject = "public"
+
+var hubProjectPattern = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
+
+func validHubProject(project string) bool {
+	return len(project) <= 255 && hubProjectPattern.MatchString(project)
+}
+
+func parseHubArgs(args []string) (string, []string, error) {
+	var project string
+	var operands []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch arg {
+		case "--project", "-p":
+			if project != "" {
+				return "", nil, domain.E(domain.InvalidConfig, "Hub 项目参数只能指定一次")
+			}
+			if i+1 >= len(args) || !validHubProject(args[i+1]) {
+				return "", nil, domain.E(domain.InvalidConfig, "-p / --project 需要有效的 Hub 项目名（1 至 255 个字符，小写字母、数字及间隔符 . _ -）")
+			}
+			i++
+			project = args[i]
+		default:
+			if arg == "" || strings.HasPrefix(arg, "-") || arg == "help" {
+				return "", nil, domain.E(domain.InvalidConfig, workflowUsage["hub"])
+			}
+			operands = append(operands, arg)
+		}
+	}
+	if len(operands) != 0 {
+		want := 1
+		if operands[0] == "pull" || operands[0] == "push" {
+			want = 2
+		}
+		if len(operands) == want && (operands[0] != "login" || project == "") {
+			return project, operands, nil
+		}
+	}
+	return "", nil, domain.E(domain.InvalidConfig, workflowUsage["hub"])
 }

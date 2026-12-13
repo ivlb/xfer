@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-//go:embed common.sh upload.sh download.sh harbor.sh
+//go:embed common.sh upload.sh download.sh hub.sh
 var Scripts embed.FS
 
 func Script(name string) ([]byte, error) {
