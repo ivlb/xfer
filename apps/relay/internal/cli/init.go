@@ -100,7 +100,7 @@ menu:
 		{"存储空间 (Bucket): ", &cfg.Bucket, false},
 		{"对象前缀 [xfer]: ", &cfg.Prefix, false},
 		{"Harbor 地址（可选，如 harbor.example.com:443，回车跳过）: ", &cfg.HarborRegistry, false},
-		{"Harbor 项目 [public]: ", &cfg.HarborProject, false},
+		{"Harbor 项目 [" + defaultHubProject + "]: ", &cfg.HarborProject, false},
 	} {
 		if field.dst == &cfg.HarborProject && cfg.HarborRegistry == "" {
 			break

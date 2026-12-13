@@ -99,13 +99,16 @@ printf '%s\n' "$*" >> "$TRACE"
 		args                      []string
 		code                      int
 	}{
-		{"default", "", "public", []string{"hub", "org/team/image:v1"}, 0},
-		{"configured mirror", "mirror", "mirror", []string{"hub", "org/team/image:v1"}, 0},
-		{"one-time override", "mirror", "team.dev_1-prod", []string{"hub", "org/team/image:v1", "-p", "team.dev_1-prod"}, 0},
+		{"default", "", "mirror", []string{"hub", "org/team/image:v1"}, 0},
+		{"configured public", "public", "public", []string{"hub", "org/team/image:v1"}, 0},
+		{"configured custom", "team.dev_1-prod", "team.dev_1-prod", []string{"hub", "org/team/image:v1"}, 0},
+		{"override before", "mirror", "public", []string{"hub", "--project", "public", "org/team/image:v1"}, 0},
+		{"override after", "team.dev_1-prod", "public", []string{"hub", "org/team/image:v1", "--project", "public"}, 0},
 		{"invalid configured", "bad..project", "", []string{"hub", "org/team/image:v1"}, 2},
 		{"unsafe override", "mirror", "", []string{"hub", "--project", "../public", "org/team/image:v1"}, 2},
 		{"duplicate", "mirror", "", []string{"hub", "-p", "mirror", "org/team/image:v1", "--project", "public"}, 2},
-		{"removed alias", "mirror", "", []string{"harbor", "org/team/image:v1"}, 2},
+		{"legacy command", "mirror", "mirror", []string{"harbor", "org/team/image:v1"}, 0},
+		{"legacy push-harbor", "mirror", "mirror", []string{"harbor", "push-harbor", "org/team/image:v1"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(home, "workflow.json")

@@ -60,9 +60,13 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if len(args) != 0 {
-		if _, ok := workflowUsage[args[0]]; ok {
+		name := args[0]
+		if name == "harbor" {
+			name = "hub"
+		}
+		if _, ok := workflowUsage[name]; ok {
 			if len(args) == 2 && (args[1] == "--help" || args[1] == "-h" || args[1] == "help") {
-				fmt.Fprint(stdout, workflowUsage[args[0]])
+				fmt.Fprint(stdout, workflowUsage[name])
 				return 0
 			}
 			// SSH uses the native transfer pipeline; Kodo retains its existing workflow.
@@ -79,13 +83,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 				native = cfg.Storages[profile.Storage].Type == "sftp"
 			}
 			if !native {
-				return workflow(ctx, args[0], args[1:], os.Stdin, stdout, stderr)
+				return workflow(ctx, name, args[1:], os.Stdin, stdout, stderr)
 			}
 		}
-	}
-	// Reject the removed command before option parsing or configuration/tool setup.
-	if len(args) > 0 && args[0] == "harbor" {
-		return fail(domain.E(domain.InvalidConfig, "unknown command \"harbor\"\nTry: xfer hub --help"), jsonOutput, stdout, stderr, "")
 	}
 	opts, positionals, err := parse(args)
 	if err != nil {
@@ -430,6 +430,7 @@ Commands:
   xfer upload <path|image|@list> [prefix]
   xfer download <filename|image|@list> [directory]
   xfer hub [-p|--project <project>] <image|archive|@list>
+  xfer harbor <image|archive|@list>  (alias for hub)
   xfer help
   xfer version [--json]
   xfer test [--profile <name>] [--json]

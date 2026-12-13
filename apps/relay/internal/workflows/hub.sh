@@ -307,7 +307,7 @@ main() {
       validate_hub_image "$2"
       pull_and_push_to_hub "$2"
       ;;
-    push)
+    harbor|push|push-harbor)
       auto_hub "$2"
       ;;
     *)

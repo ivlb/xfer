@@ -130,15 +130,15 @@ xfer download prefix ovlb/mirror/images/docker/nginx/
 
 ## 推送到 Harbor
 
-镜像相关命令需要 Docker 和 zstd。推送前，在 `xfer init` 中填好 Harbor 地址，并用 `docker login <你的 Harbor 地址>` 登录。项目留空时使用 `public`。
+镜像相关命令需要 Docker 和 zstd。推送前，在 `xfer init` 中填好 Harbor 地址，并用 `docker login <你的 Harbor 地址>` 登录。
 
 ```bash
 xfer hub nginx:alpine
-xfer hub -p mirror @/root/images.txt
-xfer hub ./data/download/xxx.tar.zst --project mirror
+xfer hub --project public @/root/images.txt
+xfer hub ./data/download/xxx.tar.zst --project public
 ```
 
-镜像名按本地 Docker、七牛镜像包、公网拉取的顺序查找。默认目标形如 `<Harbor 地址>/public/docker/nginx:alpine`。`-p` 和 `--project` 可放在镜像、归档或列表前后，只覆盖本次目标项目。项目优先级为本次参数、已配置的项目、`public`。原 `workflow.json` 的 `harborRegistry`、`harborProject` 字段及其显式值保持不变（包括 `mirror`）；环境变量 `HARBOR_PROJECT` 不覆盖该配置。项目名限 1–255 个小写字母、数字及单个分隔符 `.`、`_`、`-`，须以字母或数字起止，不允许相邻分隔符。与原工作流一致，digest 镜像暂不支持推送，请使用 tag。运行 `xfer hub --help` 查看用法。
+镜像名按本地 Docker、七牛镜像包、公网拉取的顺序查找。默认目标形如 `<Harbor 地址>/mirror/docker/nginx:alpine`。`-p` 和 `--project` 可放在镜像、归档或列表前后，只覆盖本次目标项目。项目优先级依次为本次参数、`workflow.json` 的 `harborProject`、`mirror`。`xfer harbor` 是兼容别名。项目名限 1–255 个字符，以小写字母或数字起止，分隔符 `.`、`_`、`-` 必须位于字母或数字之间。推送镜像使用 tag，digest 引用会被拒绝。运行 `xfer hub --help` 查看用法。
 
 ## 开发与验收
 
