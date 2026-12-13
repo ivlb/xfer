@@ -4,7 +4,7 @@
 
 ## 第一步：安装
 
-Relay `0.2.0` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[官网入门页](https://xfer.vlb.cn/#install)选择平台下载，或在两台设备各自运行自动选包安装：
+Relay `0.2.1` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[官网入门页](https://xfer.vlb.cn/#install)选择平台下载，或在两台设备各自运行自动选包安装：
 
 ```bash
 curl -fsSL https://xfer.vlb.cn/install.sh | sh
@@ -12,6 +12,8 @@ xfer version
 ```
 
 安装器固定本次可下载版本、自动选平台并校验 SHA256，默认安装到 `~/.local/bin`，无需 Go 或 sudo。已有 PATH 时直接运行；缺少时仅为默认 Bash/Zsh 保存配置，打开新的交互 Shell 后生效，当前终端使用安装器打印的完整路径。未知 Shell、自定义目录、ZDOTDIR 和符号链接配置文件由用户自行配置，安装器不擅自修改。子 Shell 不能改变父终端 PATH。
+
+七牛上传现在保留有效分片断点和成功文件收据，失败或取消后以相同输入和目标重试可恢复；进度仅报告已确认字节，详情见[上传恢复说明](docs/relay-qiniu-upload-recovery.md)。
 
 开发者源码安装、公开旧包和发布验证边界见[开发指南](docs/development.md)。
 
@@ -49,7 +51,7 @@ cat hello.txt
 
 旧 `xfer put <path> --key <key>` 与 `xfer get <key> -o <path>` 参数及旧对象继续可读；带路径的旧 key 保留旧存储布局。新文件名不能是隐藏名称或保留名称 objects。服务器须支持 SFTP hardlink 扩展且目录位于同一文件系统；数据先写入私有暂存目录、校验后发布对象，再以不覆盖硬链接原子发布服务器文件。硬链接不支持、目标冲突或断连时不修改既有文件；可能保留完整旧布局对象，管理员确认后可读取恢复，或用旧 put 命令在恢复硬链接能力后重试。不要自动回滚删除服务器数据。
 
-恢复发布会重新检查保留 payload 的路径、普通文件类型、实际大小和 SHA256；异常时返回失败，保留对象且不发布服务器文件。管理员从可信副本修复后可重试 `put --key`；`upload` 仍拒绝已存在的同名对象。Relay 0.2.0 包含恢复发布完整性检查。
+恢复发布会重新检查保留 payload 的路径、普通文件类型、实际大小和 SHA256；异常时返回失败，保留对象且不发布服务器文件。管理员从可信副本修复后可重试 `put --key`；`upload` 仍拒绝已存在的同名对象。Relay 0.2.1 包含恢复发布完整性检查。
 
 SFTP 不提供远端覆盖、删除或 task resume；握手/传输最多容忍 30 秒无进展，SIGINT 退出 130。发布前的暂存目录不作为对象可见；断连残留的 0700 `.part-*` 仅由管理员在确认无活动上传后清理。
 

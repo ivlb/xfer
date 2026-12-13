@@ -1,5 +1,12 @@
 # Changelog
 
+## Relay 0.2.1 - 2026-12-13
+
+- Retain valid Qiniu multipart checkpoints, private snapshots and successful-file receipts across failures and cancellation.
+- Report confirmed upload bytes, bound transient retries and stop child processes on cancellation.
+- Preserve file concurrency while rejecting special files and upload sources that contain private state through paths, links or filesystem aliases.
+- Keep Sync 1.3.2 and previously published fixed archives unchanged.
+
 ## Relay 0.2.0 - 2026-12-11
 
 - Add interactive Qiniu Kodo and SSH/SFTP setup with verified qshell preparation.
