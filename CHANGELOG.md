@@ -1,5 +1,11 @@
 # Changelog
 
+## Relay 0.2.2 - 2026-12-13
+
+- Resolve ordinary file downloads before image fallback, including exact file keys that resemble image names.
+- Verify downloaded files and image archives before reporting success, and retain all remote objects without prompting for deletion.
+- Keep Sync 1.3.2 and previously published fixed archives unchanged; advance Relay latest aliases to 0.2.2.
+
 ## Relay 0.2.1 - 2026-12-13
 
 - Retain valid Qiniu multipart checkpoints, private snapshots and successful-file receipts across failures and cancellation.

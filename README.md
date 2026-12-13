@@ -4,7 +4,7 @@
 
 ## 第一步：安装
 
-Relay `0.2.1` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[官网入门页](https://xfer.vlb.cn/#install)选择平台下载，或在两台设备各自运行自动选包安装：
+Relay `0.2.2` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[官网入门页](https://xfer.vlb.cn/#install)选择平台下载，或在两台设备各自运行自动选包安装：
 
 ```bash
 curl -fsSL https://xfer.vlb.cn/install.sh | sh
@@ -51,7 +51,7 @@ cat hello.txt
 
 旧 `xfer put <path> --key <key>` 与 `xfer get <key> -o <path>` 参数及旧对象继续可读；带路径的旧 key 保留旧存储布局。新文件名不能是隐藏名称或保留名称 objects。服务器须支持 SFTP hardlink 扩展且目录位于同一文件系统；数据先写入私有暂存目录、校验后发布对象，再以不覆盖硬链接原子发布服务器文件。硬链接不支持、目标冲突或断连时不修改既有文件；可能保留完整旧布局对象，管理员确认后可读取恢复，或用旧 put 命令在恢复硬链接能力后重试。不要自动回滚删除服务器数据。
 
-恢复发布会重新检查保留 payload 的路径、普通文件类型、实际大小和 SHA256；异常时返回失败，保留对象且不发布服务器文件。管理员从可信副本修复后可重试 `put --key`；`upload` 仍拒绝已存在的同名对象。Relay 0.2.1 包含恢复发布完整性检查。
+恢复发布会重新检查保留 payload 的路径、普通文件类型、实际大小和 SHA256；异常时返回失败，保留对象且不发布服务器文件。管理员从可信副本修复后可重试 `put --key`；`upload` 仍拒绝已存在的同名对象。Relay 0.2.2 包含下载类型识别和恢复发布完整性检查。
 
 SFTP 不提供远端覆盖、删除或 task resume；握手/传输最多容忍 30 秒无进展，SIGINT 退出 130。发布前的暂存目录不作为对象可见；断连残留的 0700 `.part-*` 仅由管理员在确认无活动上传后清理。
 
@@ -116,7 +116,7 @@ xfer upload nginx:alpine
 xfer upload @/root/images.txt
 ```
 
-文件和目录可额外指定七牛前缀；不指定时默认使用 `$QINIU_PREFIX/files/`；接收端运行 `xfer download ./received`，将这个配置范围内的普通文件保存到本地 `./received`（例如 `./received/hello.txt`），拒绝覆盖已有文件，不需要 Docker。旧日期目录对象仍可用 `download prefix` 读取；镜像与列表语法保持不变。上传镜像时，先使用本地镜像，缺失才拉取；只有上传全部成功后，才清理本次自动拉取的镜像及临时包。已有镜像、失败的产物和用户传入的源文件不会删除。设置 `DELETE_LOCAL_AFTER_UPLOAD=0` 可以保留本次产物。
+文件和目录可额外指定七牛前缀；不指定时默认使用 `$QINIU_PREFIX/files/`；接收端运行 `xfer download ./received`，将这个配置范围内的普通文件保存到本地 `./received`（例如 `./received/hello.txt`），拒绝覆盖已有文件，不需要 Docker。带文件名的下载会先查询 `$QINIU_PREFIX/files/` 下的精确对象，即使文件名类似镜像引用也不会误请求 `images/`；只有精确普通文件不存在时才按镜像归档查找。旧日期目录对象仍可用 `download prefix` 读取；镜像与列表语法保持不变。上传镜像时，先使用本地镜像，缺失才拉取；只有上传全部成功后，才清理本次自动拉取的镜像及临时包。已有镜像、失败的产物和用户传入的源文件不会删除。设置 `DELETE_LOCAL_AFTER_UPLOAD=0` 可以保留本次产物。
 
 ## 下载
 
@@ -126,7 +126,7 @@ xfer download @/root/images.txt ./data/download
 xfer download prefix ovlb/mirror/images/docker/nginx/
 ```
 
-已有七牛对象路径及 `.tar.zst`、`.ref`、`.sha256` 格式不变，无需迁移。
+已有七牛对象路径及 `.tar.zst`、`.ref`、`.sha256` 格式不变，无需迁移。下载会校验对象大小与内容摘要；镜像归档还会校验 SHA256、zstd 和 tar 完整性。下载成功后保留远端对象，不询问或执行删除；需要清理时由用户在七牛控制台确认范围后处理。
 
 ## 推送到 Harbor
 

@@ -16,7 +16,7 @@ dev:
 	npm run dev
 
 build:
-	VITE_XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-/releases}" VITE_XFER_VERSION="$${XFER_VERSION:-0.2.1}" npm run build -- --emptyOutDir false
+	VITE_XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-/releases}" VITE_XFER_VERSION="$${XFER_VERSION:-0.2.2}" npm run build -- --emptyOutDir false
 	XFER_RELEASE_BASE_URL="$${XFER_RELEASE_BASE_URL:-https://xfer.vlb.cn/releases}" sh scripts/render-install.sh
 	@if [ -d ../../dist/releases/latest ]; then cp -R ../../dist/releases dist/; fi
 

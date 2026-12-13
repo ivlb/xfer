@@ -36,7 +36,7 @@ expect_failure() {
 
 pack 1.0.0 1.0.0
 pack latest 1.1.0
-pack 0.2.1 0.2.1
+pack 0.2.2 0.2.2
 XFER_VERSION=1.0.0 sh "$installer"
 XFER_VERSION=latest sh "$installer" | grep '^updated '
 "$destination" version | grep '^xfer 1\.1\.0 '
@@ -96,15 +96,15 @@ grep -Fqx 'export PATH="$HOME/.local/bin:$PATH" # xfer installer' "$path_home/.b
 env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" sh "$installer" > /dev/null
 test "$(wc -l < "$path_home/.bashrc" | tr -d ' ')" = 2
 test "$(wc -l < "$path_home/.bash_profile" | tr -d ' ')" = 2
-env HOME="$path_home" bash --noprofile --rcfile "$path_home/.bashrc" -ic 'command -v xfer; xfer version' | grep 'xfer 0.2.1 '
-env HOME="$path_home" bash -lic 'command -v xfer; xfer version' | grep 'xfer 0.2.1 '
+env HOME="$path_home" bash --noprofile --rcfile "$path_home/.bashrc" -ic 'command -v xfer; xfer version' | grep 'xfer 0.2.2 '
+env HOME="$path_home" bash -lic 'command -v xfer; xfer version' | grep 'xfer 0.2.2 '
 legacy_home="$tmp/legacy-login"
 mkdir -p "$legacy_home"
 printf '# existing login profile\n' > "$legacy_home/.profile"
 env HOME="$legacy_home" SHELL=/bin/bash XFER_INSTALL_DIR="$legacy_home/.local/bin" sh "$installer" > "$tmp/legacy-login.log"
 test ! -e "$legacy_home/.bash_profile"
 grep -qx '# existing login profile' "$legacy_home/.profile"
-env HOME="$legacy_home" bash -lic 'xfer version' | grep 'xfer 0.2.1 '
+env HOME="$legacy_home" bash -lic 'xfer version' | grep 'xfer 0.2.2 '
 cp "$path_home/.bashrc" "$tmp/known-profile"
 env HOME="$path_home" SHELL=/bin/bash XFER_INSTALL_DIR="$path_home/.local/bin" PATH="$path_home/.local/bin:$PATH" sh "$installer" > "$tmp/path-existing"
 grep 'Run: xfer init' "$tmp/path-existing"
