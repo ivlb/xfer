@@ -62,7 +62,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) != 0 {
 		name := args[0]
 		if name == "harbor" {
-			name = "hub"
+			return fail(domain.E(domain.InvalidConfig, "unknown command \"harbor\"\nTry: xfer hub --help"), jsonOutput, stdout, stderr, "")
 		}
 		if _, ok := workflowUsage[name]; ok {
 			if len(args) == 2 && (args[1] == "--help" || args[1] == "-h" || args[1] == "help") {
@@ -430,7 +430,6 @@ Commands:
   xfer upload <path|image|@list> [prefix]
   xfer download <filename|image|@list> [directory]
   xfer hub [-p|--project <project>] <image|archive|@list>
-  xfer harbor <image|archive|@list>  (alias for hub)
   xfer help
   xfer version [--json]
   xfer test [--profile <name>] [--json]

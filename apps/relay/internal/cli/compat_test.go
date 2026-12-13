@@ -83,32 +83,36 @@ func TestHubProject(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("XFER_HOME", home)
-	t.Setenv("XFER_QSHELL", filepath.Join(home, "unused-qshell"))
+	t.Setenv("XFER_QSHELL", filepath.Join(home, "qshell"))
 	t.Setenv("PATH", home+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("TRACE", filepath.Join(home, "trace"))
 	t.Setenv("HARBOR_PROJECT", "ambient-project")
 	t.Setenv("HARBOR_USERNAME", "fixture-user")
 	t.Setenv("HARBOR_PASSWORD", "fixture-only")
-	if err := os.WriteFile(filepath.Join(home, "docker"), []byte(`#!/bin/sh
+	for _, tool := range []string{"docker", "qshell"} {
+		if err := os.WriteFile(filepath.Join(home, tool), []byte(`#!/bin/sh
 printf '%s\n' "$*" >> "$TRACE"
 `), 0700); err != nil {
-		t.Fatal(err)
+			t.Fatal(err)
+		}
 	}
 	for _, tc := range []struct {
 		name, configured, project string
 		args                      []string
 		code                      int
 	}{
-		{"default", "", "mirror", []string{"hub", "org/team/image:v1"}, 0},
+		{"default", "", "public", []string{"hub", "org/team/image:v1"}, 0},
 		{"configured public", "public", "public", []string{"hub", "org/team/image:v1"}, 0},
+		{"configured mirror", "mirror", "mirror", []string{"hub", "org/team/image:v1"}, 0},
 		{"configured custom", "team.dev_1-prod", "team.dev_1-prod", []string{"hub", "org/team/image:v1"}, 0},
-		{"override before", "mirror", "public", []string{"hub", "--project", "public", "org/team/image:v1"}, 0},
+		{"override before", "public", "team-override", []string{"hub", "--project", "team-override", "org/team/image:v1"}, 0},
 		{"override after", "team.dev_1-prod", "public", []string{"hub", "org/team/image:v1", "--project", "public"}, 0},
 		{"invalid configured", "bad..project", "", []string{"hub", "org/team/image:v1"}, 2},
 		{"unsafe override", "mirror", "", []string{"hub", "--project", "../public", "org/team/image:v1"}, 2},
 		{"duplicate", "mirror", "", []string{"hub", "-p", "mirror", "org/team/image:v1", "--project", "public"}, 2},
-		{"legacy command", "mirror", "mirror", []string{"harbor", "org/team/image:v1"}, 0},
-		{"legacy push-harbor", "mirror", "mirror", []string{"harbor", "push-harbor", "org/team/image:v1"}, 0},
+		{"rejected legacy command", "mirror", "", []string{"harbor", "org/team/image:v1"}, 2},
+		{"rejected legacy login", "mirror", "", []string{"harbor", "login"}, 2},
+		{"rejected legacy help", "mirror", "", []string{"harbor", "--help"}, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(home, "workflow.json")
@@ -134,7 +138,7 @@ printf '%s\n' "$*" >> "$TRACE"
 					t.Fatalf("want push %q, got %s", want, trace)
 				}
 			} else if len(trace) != 0 {
-				t.Fatalf("rejected invocation called Docker: %s", trace)
+				t.Fatalf("rejected invocation called an external tool: %s", trace)
 			}
 			if got, err := readWorkflowConfig(path); err != nil || got != cfg {
 				t.Fatal("invocation changed workflow config", err)

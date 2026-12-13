@@ -14,7 +14,7 @@
 
 - 构建入口：根目录 `Makefile`；安装入口：根目录 `install.sh`。
 - Go 应用：`apps/xfer/`，使用根 `go.mod` 的单模块布局；兼容工作流脚本位于 `apps/xfer/internal/workflows/` 并通过 `go:embed` 嵌入。
-- 当前兼容命令：`xfer upload`、`xfer download`、`xfer hub`（别名 `xfer harbor`）；当前 Go Provider 命令：`xfer put`、`xfer get`、`xfer doctor`、`xfer task`、`xfer config`。
+- 当前兼容命令：`xfer upload`、`xfer download`、`xfer hub`；当前 Go Provider 命令：`xfer put`、`xfer get`、`xfer doctor`、`xfer task`、`xfer config`。
 - 兼容工作流登记 `workflow.json` 并读取可信 `.env`；Go Provider 读取 `XFER_HOME/config.yaml`。两套配置和验收路径保持独立。
 
 

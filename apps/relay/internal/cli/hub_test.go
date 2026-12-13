@@ -77,3 +77,21 @@ func TestHubProjectNames(t *testing.T) {
 		}
 	}
 }
+
+func TestHarborCommandRejectedBeforeConfig(t *testing.T) {
+	t.Setenv("XFER_HOME", "invalid-relative-home")
+	for _, args := range [][]string{{"harbor"}, {"harbor", "org/tool:v2"}, {"harbor", "--help"}, {"harbor", "--bogus"}} {
+		var out, stderr bytes.Buffer
+		if code := Run(context.Background(), args, &out, &stderr); code != 2 ||
+			!strings.Contains(stderr.String(), `unknown command "harbor"`) {
+			t.Fatalf("%q: exit %d: %s%s", args, code, out.String(), stderr.String())
+		}
+	}
+	for _, args := range [][]string{{"help"}, {"hub", "--help"}} {
+		var out, stderr bytes.Buffer
+		if code := Run(context.Background(), args, &out, &stderr); code != 0 ||
+			strings.Contains(out.String(), "xfer harbor") {
+			t.Fatalf("%q: exit %d: %s%s", args, code, out.String(), stderr.String())
+		}
+	}
+}

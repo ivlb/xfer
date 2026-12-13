@@ -212,12 +212,11 @@ var workflowUsage = map[string]string{
       xfer hub <镜像|本地镜像包|@镜像列表文件> [-p|--project <项目>]
       xfer hub pull <镜像>
       xfer hub login
-目标项目优先级：本次参数 > 已配置项目 > mirror。
-兼容命令：xfer harbor。
+目标项目优先级：本次参数 > 已配置项目 > public。
 `,
 }
 
-const defaultHubProject = "mirror"
+const defaultHubProject = "public"
 
 var hubProjectPattern = regexp.MustCompile(`^[a-z0-9]+([._-][a-z0-9]+)*$`)
 
@@ -250,7 +249,7 @@ func parseHubArgs(args []string) (string, []string, error) {
 	if len(operands) != 0 {
 		want := 1
 		switch operands[0] {
-		case "pull", "harbor", "push", "push-harbor":
+		case "pull", "push":
 			want = 2
 		}
 		if len(operands) == want && (operands[0] != "login" || project == "") {

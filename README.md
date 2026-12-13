@@ -138,7 +138,7 @@ xfer hub --project public @/root/images.txt
 xfer hub ./data/download/xxx.tar.zst --project public
 ```
 
-镜像名按本地 Docker、七牛镜像包、公网拉取的顺序查找。默认目标形如 `<Harbor 地址>/mirror/docker/nginx:alpine`。`-p` 和 `--project` 可放在镜像、归档或列表前后，只覆盖本次目标项目。项目优先级依次为本次参数、`workflow.json` 的 `harborProject`、`mirror`。`xfer harbor` 是兼容别名。项目名限 1–255 个字符，以小写字母或数字起止，分隔符 `.`、`_`、`-` 必须位于字母或数字之间。推送镜像使用 tag，digest 引用会被拒绝。运行 `xfer hub --help` 查看用法。
+镜像名按本地 Docker、七牛镜像包、公网拉取的顺序查找。默认目标形如 `<Harbor 地址>/public/docker/nginx:alpine`。`-p` 和 `--project` 可放在镜像、归档或列表前后，只覆盖本次目标项目。项目优先级依次为本次参数、`workflow.json` 的 `harborProject`、`public`。项目名限 1–255 个字符，以小写字母或数字起止，分隔符 `.`、`_`、`-` 必须位于字母或数字之间。推送镜像使用 tag，digest 引用会被拒绝。运行 `xfer hub --help` 查看用法。
 
 ## 开发与验收
 
