@@ -130,7 +130,11 @@ xfer download prefix ovlb/mirror/images/docker/nginx/
 
 ## 推送到 Harbor
 
-升级到 Relay 0.3.0 时，请把脚本和别名中的 `xfer harbor` 改为 `xfer hub`。镜像相关命令需要 Docker 和 zstd。推送前，在 `xfer init` 中填好 Harbor 地址，并用 `docker login <你的 Harbor 地址>` 登录。
+升级到 Relay 0.3.0 时，请把脚本和别名中的 `xfer harbor` 改为 `xfer hub`。镜像相关命令需要 Docker 和 zstd。
+
+1. 在两端运行 `xfer init`，选择 **七牛 Kodo**。填写 AK、SK、Bucket、对象前缀和 Harbor 地址。对象前缀可按回车使用默认值 `xfer`。该分支生成 Hub 所需的 `workflow.json`。
+2. SSH/SFTP 分支只配置文件传输并写入 `config.yaml`。已完成 SSH/SFTP 配置的用户也需要再运行一次 `xfer init`，选择 **七牛 Kodo**，完成上述配置。
+3. 推送前在运行 Hub 命令的设备上执行 `docker login <你的 Harbor 地址>` 登录。
 
 ```bash
 xfer hub nginx:alpine

@@ -197,7 +197,9 @@ document.querySelector('#app').innerHTML = `
           <p class="note">旧版 put/get 参数和旧对象仍可读取。服务器须支持 SFTP 硬链接；不支持时原文件保持不变，安装或上传失败请按错误提示处理，不要删除 objects 元数据目录。</p>
         </li>
         <li id="hub"><div class="step-label">镜像 · 终端</div><h3>推送镜像到 Hub</h3>
-          <p>先安装 Docker 和 zstd，在配置向导中填写 Harbor 地址，并用 Docker 登录该地址。升级到 Relay 0.3.0 时，请将脚本和别名改为使用 xfer hub。</p>
+          <p>先安装 Docker 和 zstd。在两端运行 xfer init，选择七牛 Kodo，填写 AK、SK、Bucket、对象前缀和 Harbor 地址。对象前缀可按回车使用默认值 xfer。该分支生成 Hub 所需的 workflow.json。</p>
+          <p>SSH/SFTP 分支只配置文件传输并写入 config.yaml。已配置 SSH/SFTP 的用户也要再运行 xfer init，选择七牛 Kodo，完成上述配置。</p>
+          <p>推送前，在运行 Hub 命令的设备上用 docker login 登录所配置的 Harbor 地址。升级到 Relay 0.3.0 时，请将脚本和别名改为使用 xfer hub。</p>
           ${snippet('relay-hub', 'Hub 推送示例', 'xfer hub nginx:1.27\nxfer hub --project team @images.txt\nxfer hub ./image.tar.zst -p team')}
           <p>项目优先级依次为本次 -p 或 --project、workflow.json 中显式配置的 harborProject、public。参数可放在镜像、归档或列表前后。HARBOR_PROJECT 环境变量不覆盖此顺序。</p>
         </li>
@@ -397,7 +399,9 @@ const localeText = {
   "发布版本：": "Release version: ",
   "镜像 · 终端": "Images \u00b7 Terminal",
   "推送镜像到 Hub": "Push images to Hub",
-  "先安装 Docker 和 zstd，在配置向导中填写 Harbor 地址，并用 Docker 登录该地址。升级到 Relay 0.3.0 时，请将脚本和别名改为使用 xfer hub。": "Install Docker and zstd, enter the Harbor address in the setup wizard, and sign in to that address with Docker. When upgrading to Relay 0.3.0, update scripts and aliases to use xfer hub.",
+  "先安装 Docker 和 zstd。在两端运行 xfer init，选择七牛 Kodo，填写 AK、SK、Bucket、对象前缀和 Harbor 地址。对象前缀可按回车使用默认值 xfer。该分支生成 Hub 所需的 workflow.json。": "Install Docker and zstd. Run xfer init on both devices and select Qiniu Kodo. Enter the AK, SK, bucket, object prefix and Harbor address. Press Enter to use xfer as the default object prefix. This branch creates the workflow.json that Hub requires.",
+  "SSH/SFTP 分支只配置文件传输并写入 config.yaml。已配置 SSH/SFTP 的用户也要再运行 xfer init，选择七牛 Kodo，完成上述配置。": "The SSH/SFTP branch configures file transfers only and writes config.yaml. If you already set up SSH/SFTP, run xfer init again, select Qiniu Kodo and complete the setup above.",
+  "推送前，在运行 Hub 命令的设备上用 docker login 登录所配置的 Harbor 地址。升级到 Relay 0.3.0 时，请将脚本和别名改为使用 xfer hub。": "Before pushing, use docker login with the configured Harbor address on the device running the Hub command. When upgrading to Relay 0.3.0, update scripts and aliases to use xfer hub.",
   "Hub 推送示例": "Hub push examples",
   "项目优先级依次为本次 -p 或 --project、workflow.json 中显式配置的 harborProject、public。参数可放在镜像、归档或列表前后。HARBOR_PROJECT 环境变量不覆盖此顺序。": "Project selection uses -p or --project first, then an explicit harborProject in workflow.json, then public. The flag can appear before or after the image, archive or list. The HARBOR_PROJECT environment variable does not override this order.",
   "两端运行向导，选择相同的中转方式。": "Run the wizard on both devices and choose the same relay type.",
