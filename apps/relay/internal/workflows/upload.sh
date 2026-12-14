@@ -52,51 +52,18 @@ upload_plain_dir_to_qiniu() {
   upload_dir_to_qiniu "$dir" "$key_prefix"
 }
 
-upload_image_to_qiniu() {
-  need_cmd docker
-  need_cmd zstd
-  need_cmd tar
-
+pack_image() {
   local image="$1"
-  local source_ref
-  local mirror_ref
-  local image_path
-  local tmp_dir
-  local archive
-  local raw_tar
-  local ref_file
-  local sha_file
-  local pulled_id=""
-
-  source_ref="$(source_image_ref "$image")"
-  mirror_ref="$(mirror_image_ref "$image")"
-  image_path="$(image_to_path "$mirror_ref")"
-
-  tmp_dir="$WORKDIR/tmp/image-$(date '+%Y%m%d-%H%M%S')-$$"
-  mkdir -p "$tmp_dir/$(dirname "$image_path")"
-
-  archive="$tmp_dir/${image_path}.tar.zst"
-  raw_tar="${archive%.zst}"
-  ref_file="${archive}.ref"
-  sha_file="${archive}.sha256"
-
-  log "源镜像: $source_ref"
-  log "镜像目标: $mirror_ref"
-
-  if docker image inspect "$source_ref" >/dev/null 2>&1; then
-    log "本地已存在镜像: $source_ref"
-  elif docker image inspect "$image" >/dev/null 2>&1; then
-    log "本地已存在镜像: $image"
-    log "补充 tag: $image -> $source_ref"
-    docker tag "$image" "$source_ref"
-  else
-    log "本地不存在，开始拉取镜像: $source_ref"
-    docker pull "$source_ref"
-    pulled_id="$(docker image inspect --format '{{.Id}}' "$source_ref" 2>/dev/null || true)"
-  fi
+  local source_ref="$2"
+  local archive="$3"
+  shift 3
+  local platform=("$@")
+  local raw_tar="${archive%.zst}"
+  local ref_file="${archive}.ref"
+  local sha_file="${archive}.sha256"
 
   log "导出镜像 tar: $raw_tar"
-  docker save -o "$raw_tar" "$source_ref"
+  docker save ${platform[@]+"${platform[@]}"} -o "$raw_tar" "$source_ref"
 
   log "检查 tar 文件大小"
   ls -lh "$raw_tar"
@@ -123,6 +90,70 @@ upload_image_to_qiniu() {
   ls -lh "$archive" "$ref_file" "$sha_file"
 
   rm -f "$raw_tar"
+
+}
+
+prepare_relay_image() {
+  need_cmd docker
+  need_cmd zstd
+  need_cmd tar
+
+  local image="$1"
+  local stage="$2"
+  local source_ref mirror_ref image_path archive
+  local platform=()
+  if [ -n "${DOCKER_DEFAULT_PLATFORM:-}" ]; then
+    platform=(--platform "$DOCKER_DEFAULT_PLATFORM")
+  fi
+  source_ref="$(source_image_ref "$image")"
+  mirror_ref="$(mirror_image_ref "$image")"
+  image_path="$(image_to_path "$mirror_ref")"
+  archive="$stage/$image_path.tar.zst"
+  mkdir -p "$(dirname "$archive")"
+  log "从 Registry 拉取: $source_ref"
+  docker pull ${platform[@]+"${platform[@]}"} "$source_ref"
+  docker image inspect ${platform[@]+"${platform[@]}"} --format 'image={{.Id}} platform={{.Os}}/{{.Architecture}}{{if .Variant}}/{{.Variant}}{{end}} digests={{json .RepoDigests}}' "$source_ref"
+  pack_image "$image" "$source_ref" "$archive" ${platform[@]+"${platform[@]}"}
+}
+
+upload_image_to_qiniu() {
+  need_cmd docker
+  need_cmd zstd
+  need_cmd tar
+
+  local image="$1"
+  local source_ref
+  local mirror_ref
+  local image_path
+  local tmp_dir
+  local archive
+  local pulled_id=""
+
+  source_ref="$(source_image_ref "$image")"
+  mirror_ref="$(mirror_image_ref "$image")"
+  image_path="$(image_to_path "$mirror_ref")"
+
+  tmp_dir="$WORKDIR/tmp/image-$(date '+%Y%m%d-%H%M%S')-$$"
+  mkdir -p "$tmp_dir/$(dirname "$image_path")"
+
+  archive="$tmp_dir/${image_path}.tar.zst"
+
+  log "源镜像: $source_ref"
+  log "镜像目标: $mirror_ref"
+
+  if docker image inspect "$source_ref" >/dev/null 2>&1; then
+    log "本地已存在镜像: $source_ref"
+  elif docker image inspect "$image" >/dev/null 2>&1; then
+    log "本地已存在镜像: $image"
+    log "补充 tag: $image -> $source_ref"
+    docker tag "$image" "$source_ref"
+  else
+    log "本地不存在，开始拉取镜像: $source_ref"
+    docker pull "$source_ref"
+    pulled_id="$(docker image inspect --format '{{.Id}}' "$source_ref" 2>/dev/null || true)"
+  fi
+
+  pack_image "$image" "$source_ref" "$archive"
 
   log "上传镜像包到七牛"
   XFER_UPLOAD_IMAGE_SOURCE="$source_ref" upload_dir_to_qiniu "$tmp_dir" "$QINIU_PREFIX/images"
@@ -274,5 +305,3 @@ main() {
       ;;
   esac
 }
-
-main "$@"

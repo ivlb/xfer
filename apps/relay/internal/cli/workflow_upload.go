@@ -127,6 +127,15 @@ func (r *uploadReader) Read(b []byte) (int, error) {
 }
 
 func uploadWorkflowFiles(ctx context.Context, tool string, cfg workflowConfig, data string, args []string, out, stderr io.Writer) error {
+	return uploadWorkflow(ctx, tool, cfg, data, args, out, stderr, nil)
+}
+
+type imageUpload struct {
+	archive      string
+	beforeCommit func() error
+}
+
+func uploadWorkflow(ctx context.Context, tool string, cfg workflowConfig, data string, args []string, out, stderr io.Writer, image *imageUpload) error {
 	if len(args) != 3 || (args[0] != "file" && args[0] != "dir") {
 		return errors.New("invalid upload invocation")
 	}
@@ -178,8 +187,18 @@ func uploadWorkflowFiles(ctx context.Context, tool string, cfg workflowConfig, d
 	}
 	manifest, _ := json.Marshal(files)
 	configID := uploadID(cfg.AccessKey, cfg.SecretKey, cfg.Bucket, prefix)
-	if image := os.Getenv("XFER_UPLOAD_IMAGE_SOURCE"); image != "" {
-		origin = "image:" + image
+	if image != nil {
+		origin = "auto-image:" + image.archive
+		if len(files) != len(imageSuffixes) {
+			return errors.New("prepared image does not contain the expected archive and sidecars")
+		}
+		for i, suffix := range imageSuffixes {
+			if files[i].Path != image.archive+suffix {
+				return errors.New("prepared image does not match the requested Kodo keys")
+			}
+		}
+	} else if sourceImage := os.Getenv("XFER_UPLOAD_IMAGE_SOURCE"); sourceImage != "" {
+		origin = "image:" + sourceImage
 	}
 	id := uploadID(configID, origin, string(manifest))
 	// Lock each destination independently, including overlapping directory/single-file invocations.
@@ -196,6 +215,12 @@ func uploadWorkflowFiles(ctx context.Context, tool string, cfg workflowConfig, d
 			return fmt.Errorf("upload destination is busy or cannot be locked: %w", err)
 		}
 		locks = append(locks, handle)
+	}
+	if image != nil {
+		if err := image.beforeCommit(); err != nil {
+			return err
+		}
+		fileWorkers = 1 // An archive conflict must stop before any sidecar is written.
 	}
 	state := filepath.Join(root, id)
 	if _, err := os.Stat(state); os.IsNotExist(err) {
@@ -234,22 +259,31 @@ func uploadWorkflowFiles(ctx context.Context, tool string, cfg workflowConfig, d
 	var uploads errgroup.Group
 	uploads.SetLimit(min(fileWorkers, len(files)))
 	for _, file := range files {
-		if ctx.Err() != nil {
-			break
-		}
-		uploads.Go(func() error {
+		put := func() error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			receipt := filepath.Join(state, uploadID(file.Path)+".done")
-			if b, err := os.ReadFile(receipt); err == nil && string(b) == file.SHA256 {
-				return nil
+			if image == nil {
+				if b, err := os.ReadFile(receipt); err == nil && string(b) == file.SHA256 {
+					return nil
+				}
 			}
-			if err := uploadSnapshotFile(ctx, tool, cfg, state, prefix, file, started, out, stderr); err != nil {
+			if err := uploadSnapshotFile(ctx, tool, cfg, state, prefix, file, started, out, stderr, image); err != nil {
+				if image != nil && file.Path != image.archive && errors.Is(err, errUploadObjectExists) {
+					return fmt.Errorf("Kodo sidecar %q already exists; current object set preserved", prefix+file.Path)
+				}
 				return err
 			}
 			return os.WriteFile(receipt, []byte(file.SHA256), 0600)
-		})
+		}
+		if image != nil {
+			if err := put(); err != nil {
+				return err
+			}
+		} else if ctx.Err() == nil {
+			uploads.Go(put)
+		}
 	}
 	if err := uploads.Wait(); err != nil {
 		return err
@@ -266,7 +300,7 @@ func uploadWorkflowFiles(ctx context.Context, tool string, cfg workflowConfig, d
 	return nil
 }
 
-func uploadSnapshotFile(ctx context.Context, tool string, cfg workflowConfig, state, prefix string, file uploadFile, started time.Time, out, stderr io.Writer) error {
+func uploadSnapshotFile(ctx context.Context, tool string, cfg workflowConfig, state, prefix string, file uploadFile, started time.Time, out, stderr io.Writer, image *imageUpload) error {
 	for attempt := 1; attempt <= 3; attempt++ {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -280,7 +314,7 @@ func uploadSnapshotFile(ctx context.Context, tool string, cfg workflowConfig, st
 		if operation == "rput" {
 			cmdArgs = append(cmdArgs, "--resumable-api-v2")
 		}
-		if os.Getenv("OVERWRITE") == "1" {
+		if image == nil && os.Getenv("OVERWRITE") == "1" {
 			cmdArgs = append(cmdArgs, "--overwrite")
 		}
 		cmd := exec.CommandContext(ctx, tool, cmdArgs...)
@@ -333,6 +367,9 @@ func uploadSnapshotFile(ctx context.Context, tool string, cfg workflowConfig, st
 		}
 		if err == nil && uploadConfirmed(text) {
 			return nil
+		}
+		if image != nil && attempt == 1 && uploadObjectExists.MatchString(text) {
+			return errUploadObjectExists
 		}
 		if attempt == 3 || !retryableUpload(text) {
 			return fmt.Errorf("Kodo upload failed (attempt %d/3); private diagnostics and checkpoints: %s", attempt, state)
@@ -460,6 +497,8 @@ func envOr(key, fallback string) string {
 }
 
 var uploadSuccessHash = regexp.MustCompile(`(?m)Hash:\s*\S+`)
+var uploadObjectExists = regexp.MustCompile(`(?i)(?:status(?: code)?|code|http)[" :=]+614\b`)
+var errUploadObjectExists = errors.New("Kodo archive already exists")
 
 func uploadConfirmed(text string) bool {
 	return strings.Contains(text, "File FlowInfo") && uploadSuccessHash.MatchString(text)

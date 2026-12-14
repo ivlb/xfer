@@ -26,6 +26,11 @@
       "name": "xfer-sync-dot-flatten-lww",
       "created_at": "2026-12-14T17:34:10.745043",
       "status": "proposed"
+    },
+    {
+      "name": "xfer-download-auto-relay",
+      "created_at": "2026-12-14T23:23:29.292366",
+      "status": "proposed"
     }
   ],
   "archived": []

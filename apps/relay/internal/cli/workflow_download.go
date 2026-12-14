@@ -47,6 +47,9 @@ func (d workflowDownload) list(prefix string, exact bool) ([]downloadObject, err
 		return nil, domain.E(domain.InvalidPath, "unsafe Kodo object prefix")
 	}
 	name := filepath.Join(d.stage, "metadata.txt")
+	if err := os.Remove(name); err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
 	args := []string{"listbucket2", d.cfg.Bucket, "--show-fields", "Key,Hash,FileSize", "--prefix", prefix, "--max-retry", "0", "-o", name}
 	// The exact key sorts before any longer neighbour. Never scan its namespace.
 	if exact {
@@ -72,20 +75,30 @@ func (d workflowDownload) list(prefix string, exact bool) ([]downloadObject, err
 			return nil, domain.E(domain.InvalidPath, "Kodo returned an unsafe or out-of-prefix object key")
 		}
 		seen[key] = true
-		if exact && key != prefix {
-			continue
-		}
 		if len(fields) != 3 {
 			return nil, domain.E(domain.CorruptState, "Kodo object missing content hash or size")
 		}
 		size, err := strconv.ParseInt(fields[2], 10, 64)
-		hash, hashErr := base64.URLEncoding.DecodeString(fields[1])
-		if err != nil || size < 0 || hashErr != nil || len(hash) != 21 || (hash[0] != 0x16 && hash[0] != 0x96) {
+		if err != nil {
 			return nil, domain.E(domain.CorruptState, "invalid Kodo object hash or size")
 		}
-		objects = append(objects, downloadObject{key, fields[1], size})
+		object, err := downloadMetadata(key, fields[1], size)
+		if err != nil {
+			return nil, err
+		}
+		if !exact || key == prefix {
+			objects = append(objects, object)
+		}
 	}
 	return objects, nil
+}
+
+func downloadMetadata(key, etag string, size int64) (downloadObject, error) {
+	hash, err := base64.URLEncoding.DecodeString(etag)
+	if err != nil || size < 0 || len(hash) != 21 || (hash[0] != 0x16 && hash[0] != 0x96) {
+		return downloadObject{}, domain.E(domain.CorruptState, "invalid Kodo object hash or size")
+	}
+	return downloadObject{key, etag, size}, nil
 }
 
 func safeDownloadKey(key string) bool {
@@ -141,7 +154,10 @@ func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, da
 		if len(args) == 2 {
 			dest = args[1]
 		}
-		if strings.HasPrefix(arg, "@") {
+		batch := strings.HasPrefix(arg, "@")
+		var inputs []string
+		fileKey := ""
+		if batch {
 			b, e := os.ReadFile(arg[1:])
 			if e != nil {
 				return e
@@ -149,31 +165,44 @@ func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, da
 			for _, line := range strings.Split(string(b), "\n") {
 				line = strings.TrimSpace(line)
 				if line != "" && !strings.HasPrefix(line, "#") {
-					images = append(images, downloadImageKey(cfg.Prefix, line))
+					inputs = append(inputs, line)
 				}
 			}
 		} else {
-			objects, err = d.list(strip+arg, true)
+			if strings.Contains(arg, "://") {
+				return domain.E(domain.NotFound, "Kodo download has no automatic source for a URL")
+			}
+			fileKey = strip + arg
+			objects, err = d.exactObjects(fileKey)
 			if err == nil && len(objects) == 0 {
-				images = append(images, downloadImageKey(cfg.Prefix, arg))
+				inputs = append(inputs, arg)
 			}
 		}
-		if err == nil && len(images) > 0 {
-			strip = ""
+		if err == nil && len(inputs) > 0 {
 			if len(args) == 1 {
 				dest = filepath.Join(data, "workflow", "download", filepath.Base(stage))
 			}
-			for _, image := range images {
-				for _, suffix := range []string{"", ".ref", ".sha256"} {
-					item, e := d.list(image+suffix, true)
-					if e != nil {
-						return e
-					}
-					if len(item) != 1 {
-						return domain.E(domain.NotFound, "image archive or verification sidecar not found")
-					}
-					objects = append(objects, item[0])
+			seen := make(map[string]bool)
+			for _, input := range inputs {
+				image := downloadImageKey(cfg.Prefix, input)
+				if seen[image] {
+					continue
 				}
+				item, e := d.resolveImage(data, input, image, fileKey, batch, out)
+				if e != nil {
+					if batch {
+						return domain.E(domain.Code(e), fmt.Sprintf("image %q: %v", input, e))
+					}
+					return e
+				}
+				if len(item) == 1 {
+					objects = item // A file appeared while preparing the single-reference download.
+					break
+				}
+				seen[image] = true
+				objects = append(objects, item...)
+				images = append(images, image)
+				strip = ""
 			}
 		}
 	}

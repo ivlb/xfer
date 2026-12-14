@@ -205,9 +205,17 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 }
 
 var workflowUsage = map[string]string{
-	"init":     "用法: xfer init\n",
-	"upload":   "SSH: xfer upload <文件>\n七牛: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
-	"download": "SSH: xfer download <文件名>  (保存到当前目录，远端保留)\n七牛: xfer download <文件名|镜像|@镜像列表文件> [下载目录]\n      xfer download ./<本地目的目录>  (接收配置前缀/files/，拒绝覆盖)\n      xfer download prefix <七牛对象前缀> [下载目录]\n      xfer download login\n下载不询问删除确认；完整校验并保存后保留远端对象，终端、管道和 CI 行为一致。\n",
+	"init":   "用法: xfer init\n",
+	"upload": "SSH: xfer upload <文件>\n七牛: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
+	"download": `SSH: xfer download <文件名>  (保存到当前目录，远端保留)
+七牛: xfer download <文件名|镜像|@镜像列表文件> [下载目录]
+      xfer download ./<本地目的目录>  (接收配置前缀/files/，拒绝覆盖)
+      xfer download prefix <七牛对象前缀> [下载目录]
+      xfer download login
+七牛先查精确文件和已有镜像。镜像的归档及两个校验文件均缺失时，有明确来源的镜像会在本机拉取、上传中转，再校验下载。
+首次获取需要 Docker、zstd、Registry 网络和七牛写权限。可用 DOCKER_DEFAULT_PLATFORM=linux/amd64 指定平台。
+半套镜像会报错并保留远端。缺失普通文件和显式前缀无法推断来源。下载完成后保留远端对象。
+`,
 	"hub": `用法: xfer hub [-p|--project <项目>] <镜像|本地镜像包|@镜像列表文件>
       xfer hub <镜像|本地镜像包|@镜像列表文件> [-p|--project <项目>]
       xfer hub pull <镜像>

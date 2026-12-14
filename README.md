@@ -128,6 +128,20 @@ xfer download prefix ovlb/mirror/images/docker/nginx/
 
 已有七牛对象路径及 `.tar.zst`、`.ref`、`.sha256` 格式不变，无需迁移。下载会校验对象大小与内容摘要；镜像归档还会校验 SHA256、zstd 和 tar 完整性。下载成功后保留远端对象，不询问或执行删除；需要清理时由用户在七牛控制台确认范围后处理。
 
+使用支持自动回源的 Relay 候选时，精确普通文件优先，其次查找已有镜像归档。归档和两个配套文件均确认缺失后，带 tag、SHA256 digest 或明确 Registry 的镜像引用会在执行 `xfer download` 的机器上拉取、打包并写入已配置的七牛中转，再走同一套校验下载流程。普通文件名没有可推断的来源，`download prefix` 只读指定前缀。归档只到达一部分时会报告缺失对象并保留已有内容。
+
+```bash
+DOCKER_DEFAULT_PLATFORM=linux/amd64 xfer download bugsink/bugsink:2.7.3 ./received
+```
+
+首次回源的机器需要访问镜像 Registry 和 Kodo，拥有 Kodo 写权限，并提供 Docker、Bash、tar、zstd 和 SHA256 工具。指定 `DOCKER_DEFAULT_PLATFORM` 时，Docker 须支持按平台拉取、检查和导出（Docker API 1.49 或更新）。已有镜像归档的校验下载只需访问 Kodo，使用 zstd 验证归档即可，无需 Docker。若 Linux 无法连 Docker Hub，在能连通的机器执行首次回源，两端使用相同 Bucket 和前缀，随后 Linux 使用同一个镜像引用接收。平台沿用旧对象键，已有归档不会因指定另一平台而被替换。
+
+### Downloading images from Kodo
+
+With an auto-fetch-capable Relay build, `xfer download` checks for an exact file first, then for an existing image archive with its `.ref` and `.sha256` files. If all three image objects are confirmed missing, a tagged, SHA256-digest, or explicitly registry-qualified reference can be pulled on the machine running the command. Relay packages and uploads it to the configured Kodo bucket and downloads it through the normal verification path. Missing plain filenames have no inferred source. Explicit prefix mode only reads the supplied prefix.
+
+The first fetch needs registry access, Kodo write access, Docker, Bash, tar, zstd and a SHA256 tool. Set `DOCKER_DEFAULT_PLATFORM=linux/amd64` to choose the platform with a Docker engine that supports platform-specific inspection and export (API 1.49 or later). Existing archive downloads need Kodo access and zstd, and can run without Docker. If Linux cannot reach the registry, run the initial fetch on a machine that can. Linux can then download using the same reference, bucket and prefix. The legacy object key carries no platform. A different platform selection cannot replace an existing archive. An incomplete object set is reported and preserved.
+
 ## 推送到 Harbor
 
 升级到 Relay 0.3.0 时，请把脚本和别名中的 `xfer harbor` 改为 `xfer hub`。镜像相关命令需要 Docker 和 zstd。

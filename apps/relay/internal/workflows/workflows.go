@@ -13,9 +13,16 @@ func Script(name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	var entry string
+	switch name {
+	case "upload":
+		entry = "\nmain \"$@\"\n"
+	case "prepare-image":
+		name, entry = "upload", "\nprepare_relay_image \"$@\"\n"
+	}
 	body, err := Scripts.ReadFile(fmt.Sprintf("%s.sh", name))
 	if err != nil {
 		return nil, err
 	}
-	return append(append([]byte{}, common...), body...), nil
+	return append(append(common, body...), entry...), nil
 }
