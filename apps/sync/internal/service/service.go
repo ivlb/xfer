@@ -40,7 +40,10 @@ var eventProviderSchema string
 //go:embed 005.sql
 var destinationOwnershipSchema string
 
-var migrations = []string{initialSchema, channelFailureSchema, notificationTimingSchema, eventProviderSchema, destinationOwnershipSchema}
+//go:embed 006.sql
+var repositoryProtectionSchema string
+
+var migrations = []string{initialSchema, channelFailureSchema, notificationTimingSchema, eventProviderSchema, destinationOwnershipSchema, repositoryProtectionSchema}
 
 var (
 	errNotReady = errors.New("scheduler_unavailable")

@@ -194,6 +194,48 @@ func mayMapRepository(d Destination, mapped string) bool {
 	return ok && rest != "" && (d.PathMode != PathDotFlatten || !strings.Contains(rest, "/"))
 }
 
+// MayMapLastWriteWinsRepository bounds the output of enabled LWW routes.
+// Tag filters cannot constrain a registry's implicit Referrers writes.
+func MayMapLastWriteWinsRepository(c *Config, target, mapped string) bool {
+	for _, policy := range c.Policies {
+		if !policy.Enabled {
+			continue
+		}
+		for _, d := range policy.Destinations {
+			if d.Target != target || d.CollisionPolicy != CollisionLastWriteWins || !mayMapRepository(d, mapped) {
+				continue
+			}
+			rest := strings.TrimPrefix(mapped, d.Prefix)
+			for _, repo := range policy.Repositories {
+				if !strings.ContainsAny(repo, "*?") {
+					if output, ok := mappedRepository(d, repo, false); ok && output == mapped {
+						return true
+					}
+					continue
+				}
+				if d.PathMode != PathDotFlatten {
+					input := d.StripPrefix + rest
+					if ValidRepository(input) && matchRepository(repo, input) {
+						return true
+					}
+					continue
+				}
+				// Flattening is not invertible. Use the fixed part of the
+				// glob where it can be separated from STRIP_PREFIX.
+				pattern, ok := strings.CutPrefix(repo, d.StripPrefix)
+				if !ok {
+					return true
+				}
+				fixed := strings.TrimSuffix(pattern[:strings.IndexAny(pattern, "*?")], "/")
+				if strings.HasPrefix(rest, strings.ReplaceAll(fixed, "/", ".")) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func destinationSpacesOverlap(a, b Destination) bool {
 	if a.Prefix == b.Prefix {
 		return true

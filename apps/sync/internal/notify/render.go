@@ -53,7 +53,7 @@ var noticeErrors = map[string]localized{
 	"source_missing":                   {"源镜像已不存在", "Source image no longer exists"},
 	"invalid_registry_data":            {"仓库返回的镜像数据无效或不受支持", "Registry returned invalid or unsupported image data"},
 	"unsupported_external_layer":       {"镜像包含不支持的外部层", "Image contains an unsupported external layer"},
-	"unsupported_manifest_subject":     {"镜像包含 LWW 不支持的 OCI subject", "LWW does not support OCI manifest subjects"},
+	"unsupported_manifest_subject":     {"受保护仓库不支持 OCI subject", "Protected repositories do not support OCI manifest subjects"},
 	"unsupported_manifest_publication": {"Registry 需要不支持的 manifest 写入方式", "Registry manifest publication form is unsupported"},
 	"digest_mismatch":                  {"镜像摘要校验不一致", "Image digest verification failed"},
 	"storage_unavailable":              {"本地任务数据库暂不可用", "Local task database is unavailable"},

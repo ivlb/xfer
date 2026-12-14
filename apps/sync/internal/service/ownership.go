@@ -45,6 +45,25 @@ type rowQuerier interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
+// Registry-side Referrers fallback can write a different tag from the task.
+// Protection therefore covers the repository, independently of task ownership.
+func (s *Service) strictRepository(ctx context.Context, key tagKey, lww bool) (bool, error) {
+	if lww {
+		return true, nil
+	}
+	physical := s.physicalKey(key)
+	for id, target := range s.targets {
+		if target.host == physical.registry && config.MayMapLastWriteWinsRepository(s.cfg, id, key.repository) {
+			return true, nil
+		}
+	}
+	var protected bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM protected_repositories
+		WHERE repository=?2 AND endpoint IN (?1,'')) OR EXISTS(SELECT 1 FROM publish_intents
+		WHERE endpoint=?1 AND repository=?2)`, physical.registry, physical.repository).Scan(&protected)
+	return protected, err
+}
+
 func (s *Service) publishBlocked(ctx context.Context, db rowQuerier, key tagKey, lww bool) (bool, error) {
 	physical := s.physicalKey(key)
 	var blocked bool
@@ -83,6 +102,10 @@ func (s *Service) reserveDestinations(ctx context.Context, tx *sql.Tx, key tagKe
 		}
 		if !m.LastWriteWins {
 			continue
+		}
+		if err := execute(ctx, tx, `INSERT OR IGNORE INTO protected_repositories(repository,endpoint) VALUES(?,?)`,
+			m.Repository, s.physicalKey(dest).registry); err != nil {
+			return err
 		}
 		if err := execute(ctx, tx, `INSERT INTO destinations
 			(target,repository,tag,source,source_repository,digest,generation,revision,owner_event_id)

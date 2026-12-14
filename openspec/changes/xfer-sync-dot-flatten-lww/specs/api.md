@@ -7,3 +7,5 @@
 - LWW 镜像图含 OCI subject 时，目标任务失败并报告 `unsupported_manifest_subject`。严格写入只支持对指定 manifest 路径直接 PUT。
 - Webhook 同一请求的资源共享二十秒受理期限，耗尽时返回可重放的 `503 storage_unavailable`，已处理的事件冲突优先返回 409。
 - 终态 `superseded` 批次含仍归原来源的可重试失败目标时，可以创建子批次。已被替代的任务保留历史，不进入子批次。
+
+- 同一物理仓库有在用或持久记录的 LWW 保护时，所有任务只可直接 PUT 自身 manifest。即使声明的 tag 互不相交，含 OCI subject 的镜像图也返回 `unsupported_manifest_subject`。旧记录缺少端点时，以仓库名为保护范围。默认专用仓库保留 Registry Referrers 兼容行为。

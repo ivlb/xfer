@@ -501,6 +501,10 @@ func (s *Service) runTask(ctx, job context.Context, t task) (out outcome) {
 		}
 		return outcome{state: "canceled", err: policyInvalid}
 	}
+	strict, err := s.strictRepository(job, t.destination, t.eventID != 0)
+	if err != nil {
+		return outcome{err: storage}
+	}
 	sr, err := src.reference(t.source.repository, t.source.tag)
 	if err != nil {
 		return outcome{err: err}
@@ -517,13 +521,13 @@ func (s *Service) runTask(ctx, job context.Context, t task) (out outcome) {
 		return outcome{err: failure{code: "publish_result_unknown", retry: true}}
 	}
 	if current == t.digest {
-		err = dst.verify(job, tr.SetDigest(t.digest), t.eventID != 0)
+		err = dst.verify(job, tr.SetDigest(t.digest), strict)
 		if err != nil && !errors.Is(err, missing) && !errors.Is(err, mismatch) {
 			return outcome{err: err}
 		}
 	}
 	if current != t.digest || err != nil {
-		if err := copyImage(job, src, sr.SetDigest(t.digest), dst, tr.SetDigest(t.digest), t.eventID != 0); err != nil {
+		if err := copyImage(job, src, sr.SetDigest(t.digest), dst, tr.SetDigest(t.digest), strict); err != nil {
 			if errors.Is(err, missing) {
 				err = failure{code: "image_content_missing", retry: true}
 			}
@@ -619,7 +623,7 @@ func (s *Service) runTask(ctx, job context.Context, t task) (out outcome) {
 	if err := s.startPublish(job, t); err != nil {
 		return outcome{err: err}
 	}
-	receipt, err := dst.put(job, tr, m, t.eventID != 0)
+	receipt, err := dst.put(job, tr, m, strict)
 	if t.eventID != 0 {
 		if receipt.uncertain {
 			return outcome{err: publishUnknown}

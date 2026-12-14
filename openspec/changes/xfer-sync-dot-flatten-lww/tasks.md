@@ -9,3 +9,6 @@
 - [x] 6. LWW 镜像图拒绝 subject，并限制实际 manifest PUT 路径
 - [x] 7. 混合 superseded 批次按目标重试，Webhook 共享请求受理期限
 - [x] 8. 重跑独立复核回归与本机验收
+
+- [x] 9. 同物理仓库的所有任务采用严格 Registry 写入，Schema 6 持久记录保护
+- [x] 10. 重跑混合策略独立双子例、仓库兼容回归及精确 SHA 本机验收

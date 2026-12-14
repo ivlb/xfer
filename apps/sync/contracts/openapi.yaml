@@ -304,5 +304,11 @@ components:
         target: {type: string}
         repository: {type: string}
         state: {type: string}
-        error: {type: string, description: Stable error category.}
+        error:
+          type: string
+          description: >
+            Stable error category. All tasks in a physical repository with configured or
+            persisted last_write_wins protection can report unsupported_manifest_subject
+            for a graph containing an OCI subject or unsupported_manifest_publication
+            for an unsupported manifest write form.
         attempts: {type: integer, minimum: 0}

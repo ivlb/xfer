@@ -160,7 +160,11 @@ func (s *Service) probe(ctx context.Context, key tagKey, obs observation) error 
 		}
 		dig, err := dst.head(ctx, tr)
 		if err == nil && dig == obs.digest {
-			err = dst.verify(ctx, tr.SetDigest(dig), m.LastWriteWins)
+			strict, policyErr := s.strictRepository(ctx, t.destination, m.LastWriteWins)
+			if policyErr != nil {
+				return storage
+			}
+			err = dst.verify(ctx, tr.SetDigest(dig), strict)
 		}
 		if errors.Is(err, missing) || errors.Is(err, mismatch) || (err == nil && dig != obs.digest) {
 			repair = append(repair, m)

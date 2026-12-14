@@ -178,8 +178,12 @@ public/user.xxx 和 public/user/xxx 映射到同一目标仓库。两条路径�
 
 对于显式 last_write_wins，发送 tag PUT 后如遇断连、超时、可能已写入的服务端错误或进程崩溃，Sync 会持续隔离对应物理 Registry 端点的仓库与 tag。该 tag 的新事件以可重放的 HTTP 503 storage_unavailable 暂缓，任务可能出现 publish_result_unknown。重启、重试、扫描、等待固定时间及一次 HEAD 都不能解除隔离。恢复需先通过 Registry 或网关记录等外部证据确认原请求已终结，并按已审查的运维流程处置该意图。部署使用单实例、本地 SQLite、稳定目标 ID 和物理 tag 独占写入，同一物理 Registry 请统一使用一个域名。
 
-Schema 5 自动事务迁移。升级前停服或用 SQLite 一致性备份保存队列。在启用扁平化前先处理受影响的 legacy 未决意图，历史记录不包含可验证的 Registry 端点。旧二进制拒绝 Schema 5。回滚须停服、恢复升级前一致性备份和匹配镜像，再核对已接受事件和目标 tag。
+Schema 6 自动事务迁移。升级前停服或用 SQLite 一致性备份保存队列。在启用扁平化前先处理受影响的 legacy 未决意图，历史记录不包含可验证的 Registry 端点。旧二进制拒绝更高 schema。回滚须停服、恢复升级前一致性备份和匹配镜像，再核对已接受事件和目标 tag。
 
-显式 `last_write_wins` 支持普通镜像和不含 OCI `subject` 的多架构索引。镜像图的根或子 manifest 含 `subject` 时，目标任务返回 `unsupported_manifest_subject`。这类写入可能触发 Registry Referrers 回退并改写另一个可变 tag。需要 SDK 改用非直接 manifest PUT 的 Registry 写入形态返回 `unsupported_manifest_publication`。
+启用的 `last_write_wins` 路由可映射到某个物理 Registry 仓库时，该仓库所有任务均按严格路径复制和发布。即使两条策略的 tag 范围不相交，默认 `conflict` 任务也使用此保护，因为 Referrers 回退可能隐式写入其他 tag。仓库字面映射精确匹配，扁平化通配映射按可确定的输出前缀保守覆盖。
+
+受保护的仓库支持普通镜像和不含 OCI `subject` 的多架构索引。根或子 manifest 含 `subject` 时，任务返回 `unsupported_manifest_subject`。需要 SDK 改用非直接 manifest PUT 的写入返回 `unsupported_manifest_publication`。需要 Referrers 回退的镜像使用独立的默认仓库。
+
+LWW 首次受理时持久保存物理端点与仓库保护记录，移除路由、重命名目标和重启后继续生效。Schema 5 已有归属缺少可验证端点，迁移对同名仓库在所有端点生效。未决发布意图继续按记录中的物理端点、仓库和 tag 隔离。升级前如有旧进程发出的未知写入，需要外部证据确认旧请求已终结，才能恢复该目标的发布。
 
 Harbor 多资源 Webhook 共用 20 秒受理期限。到期后返回可重放的 503，若此前已发现事件 ID 冲突则优先返回 409。重发同一请求会去重已写入的资源。批次含已被接管目标及仍归原来源的失败目标时，批次状态为 `superseded`，仍可通过批次 API 定向重试符合条件的失败目标。

@@ -466,7 +466,7 @@ func TestOwnershipMigratesLegacyUncertainIntent(t *testing.T) {
 	var version, fence int
 	var intent, endpoint string
 	if err := s.db.QueryRow(`SELECT (SELECT max(version) FROM schema_migrations),owner_event_id,publish_digest,publish_endpoint FROM destinations`).
-		Scan(&version, &fence, &intent, &endpoint); err != nil || version != 5 || fence != 0 || intent != "pending" || endpoint != "" {
+		Scan(&version, &fence, &intent, &endpoint); err != nil || version != len(migrations) || fence != 0 || intent != "pending" || endpoint != "" {
 		t.Fatalf("migrated intent: version=%d fence=%d intent=%s endpoint=%s err=%v", version, fence, intent, endpoint, err)
 	}
 	if _, err := pushOwnership(t, s, "second", "public/user/xxx", "stable", "blocked", "fixture"); !errors.Is(err, publishUnknown) {

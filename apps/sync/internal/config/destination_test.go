@@ -85,3 +85,30 @@ func TestDestinationYAMLEnums(t *testing.T) {
 		}
 	}
 }
+
+func TestDestinationLastWriteWinsRepositoryScope(t *testing.T) {
+	for _, tt := range []struct {
+		pattern, strip, mode, repository string
+		want                             bool
+	}{
+		{"public/user/xxx", "public/", PathDotFlatten, "ovlb/user.xxx", true},
+		{"public/user/xxx", "public/", PathDotFlatten, "ovlb/unrelated", false},
+		{"public/team/**", "public/", PathDotFlatten, "ovlb/team", true},
+		{"public/team/**", "public/", PathDotFlatten, "ovlb/team.app", true},
+		{"public/team/**", "public/", PathDotFlatten, "ovlb/team/app", false},
+		{"public/team/**", "public/", PathDotFlatten, "ovlb/unrelated", false},
+		{"*/team/**", "public/", PathDotFlatten, "ovlb/team.app", true},
+		{"public/team/**", "public/", PathPreserve, "ovlb/team/app", true},
+		{"public/team/**", "public/", PathPreserve, "ovlb/unrelated", false},
+	} {
+		cfg := &Config{Policies: []Policy{{Enabled: true, Repositories: []string{tt.pattern},
+			Include: []string{"only-one-tag"}, Destinations: []Destination{{Target: "target",
+				StripPrefix: tt.strip, Prefix: "ovlb/", PathMode: tt.mode, CollisionPolicy: CollisionLastWriteWins}}}}}
+		if got := MayMapLastWriteWinsRepository(cfg, "target", tt.repository); got != tt.want {
+			t.Errorf("%s maps %q to %q: got %v, want %v", tt.mode, tt.pattern, tt.repository, got, tt.want)
+		}
+		if MayMapLastWriteWinsRepository(cfg, "other-target", tt.repository) {
+			t.Errorf("repository %q matched an unrelated target", tt.repository)
+		}
+	}
+}

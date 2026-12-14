@@ -11,6 +11,7 @@
 
 - Keep strict writes on the requested manifest path, reject OCI subjects in LWW image graphs, and retain manual retry for eligible failures in superseded batches.
 - Bound multi-resource webhook acceptance by one request deadline.
+- Apply strict Registry writes to every task in a repository reachable by LWW or protected by prior LWW state. Schema 6 retains protection across route changes and restarts.
 
 ## 1.3.2 - 2026-12-11
 

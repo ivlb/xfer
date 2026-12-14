@@ -12,7 +12,7 @@
 - 外部依赖仅源/目标 Registry、通知机器人。服务不挂载 Docker Socket，不依赖 NovaStack，不修改 Zot。
 - 第一版不提供 Web UI；HTTP 契约和内部应用服务是未来集成入口，不提前实现 NovaStack SDK。
 - 第三方开放 API 复用 `/v1/batches`，提供分页查询、详情和显式失败重试；配置独立客户端 Token 及实例级 `tasks:read`/`tasks:retry` 权限。重试在原失败批次下只建一个子批次，使用现有 `recovery_of` 保留历史，不新增 schema；每个目标需仍为最新失败任务且符合当前源 generation、策略和归属，保留发布不确定期。协议见 [公开 API](public-api.md)；不实现租户隔离或 NovaStack 专用逻辑。
-- 只同步镜像及多架构索引引用的内容。LWW 镜像图拒绝带 OCI subject 的 manifest，防止 SDK 在复制图中写入独立的 Referrers 回退 tag。删除不传播；OCI referrers/签名附件、转换镜像格式、平台裁剪不在首版范围。外部 URL layer 必须单独验证目标可拉取性，不把 manifest 存在等同于镜像完整。
+- 只同步镜像及多架构索引引用的内容。LWW 配置或持久状态涉及的物理仓库中，所有镜像图均拒绝带 OCI subject 的 manifest，防止 SDK 写入独立的 Referrers 回退 tag。Schema 6 持久保存仓库保护。删除不传播；OCI referrers/签名附件、转换镜像格式、平台裁剪不在首版范围。外部 URL layer 必须单独验证目标可拉取性，不把 manifest 存在等同于镜像完整。
 
 ## 2. 工程结构与模块边界
 

@@ -19,6 +19,6 @@ REGISTRY_SYNC_TEST_IMAGE=xfer-sync:1.3.2 make sync-test-container sync-test-noti
 - [第三方 API](docs/public-api.md)、[OpenAPI](contracts/openapi.yaml)、[配置 schema](contracts/config.schema.json)
 - [Zot 事件](docs/zot-events.md)、[Harbor Webhook](docs/harbor-webhook.md)
 
-`make release-image` 保留人工发布入口，需显式 REGISTRY/DOCKER_USER/DOCKER_PASSWORD/IMAGE_TAG，稳定标签必须等于 VERSION，保留原脚本的 latest 更新行为；根 `make sync-release-image` 转发此入口。CI 只验证，不调用发布、部署、登录和推送脚本。SQLite schema 5 需要匹配镜像；回滚须停服、恢复升级前一致性备份并使用匹配镜像。
+`make release-image` 保留人工发布入口，需显式 REGISTRY/DOCKER_USER/DOCKER_PASSWORD/IMAGE_TAG，稳定标签必须等于 VERSION，保留原脚本的 latest 更新行为；根 `make sync-release-image` 转发此入口。CI 只验证，不调用发布、部署、登录和推送脚本。SQLite schema 6 需要匹配镜像；回滚须停服、恢复升级前一致性备份并使用匹配镜像。
 
 未发布候选支持目标仓库点分隔扁平化和显式覆盖。带 tag 的事件建立归属，未确认的可变 PUT 持久隔离对应目标。具体配置和恢复条件见 [TCR 仓库路径扁平化](docs/configuration.md#tcr-仓库路径扁平化)。
