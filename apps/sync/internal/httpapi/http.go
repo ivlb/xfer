@@ -20,6 +20,10 @@ import (
 	"registry-sync/internal/model"
 )
 
+// Budget from handler entry, leaving room to write the response under serve's
+// 30-second WriteTimeout. All resources in a webhook share this deadline.
+const webhookAcceptanceTimeout = 20 * time.Second
+
 func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
@@ -45,6 +49,8 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
 		}
 	}
 	webhook := func(w http.ResponseWriter, r *http.Request, sourceType string) {
+		acceptCtx, cancel := context.WithTimeout(r.Context(), webhookAcceptanceTimeout)
+		defer cancel()
 		id := r.PathValue("sourceID")
 		source, ok := sources[sourceType+"/"+id]
 		if !ok {
@@ -115,7 +121,11 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
 		}
 		var conflict, unavailable, invalidMapping, accepted bool
 		for _, event := range incoming {
-			duplicate, err := backend.Submit(r.Context(), event)
+			if acceptCtx.Err() != nil {
+				unavailable = true
+				break
+			}
+			duplicate, err := backend.Submit(acceptCtx, event)
 			switch {
 			case errors.Is(err, model.ErrConflict):
 				conflict = true

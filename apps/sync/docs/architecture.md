@@ -12,7 +12,7 @@
 - 外部依赖仅源/目标 Registry、通知机器人。服务不挂载 Docker Socket，不依赖 NovaStack，不修改 Zot。
 - 第一版不提供 Web UI；HTTP 契约和内部应用服务是未来集成入口，不提前实现 NovaStack SDK。
 - 第三方开放 API 复用 `/v1/batches`，提供分页查询、详情和显式失败重试；配置独立客户端 Token 及实例级 `tasks:read`/`tasks:retry` 权限。重试在原失败批次下只建一个子批次，使用现有 `recovery_of` 保留历史，不新增 schema；每个目标需仍为最新失败任务且符合当前源 generation、策略和归属，保留发布不确定期。协议见 [公开 API](public-api.md)；不实现租户隔离或 NovaStack 专用逻辑。
-- 只同步镜像及多架构索引引用的内容。删除不传播；OCI referrers/签名附件、转换镜像格式、平台裁剪不在首版范围。外部 URL layer 必须单独验证目标可拉取性，不把 manifest 存在等同于镜像完整。
+- 只同步镜像及多架构索引引用的内容。LWW 镜像图拒绝带 OCI subject 的 manifest，防止 SDK 在复制图中写入独立的 Referrers 回退 tag。删除不传播；OCI referrers/签名附件、转换镜像格式、平台裁剪不在首版范围。外部 URL layer 必须单独验证目标可拉取性，不把 manifest 存在等同于镜像完整。
 
 ## 2. 工程结构与模块边界
 
@@ -76,7 +76,7 @@ Sync 为单仓 apps/sync 下的独立 Go module，不创建共享 packages。
 | batch | pending → running → succeeded / partial_failed / failed / superseded / canceled |
 | notification | pending → sending → sent；失败 → retry_wait → sending → dead |
 
-`skipped` 表示目标验证一致，计成功；`superseded` 表示被新 generation 替代，不计成功/失败通知。混合 superseded 批次标为 superseded 并保留每目标结果，不能伪报全部成功。全部目标终结后：有失败且有成功为 partial_failed，全部有效目标失败为 failed。
+`skipped` 表示目标验证一致，计成功；`superseded` 表示被新 generation 替代，不计成功/失败通知。混合 superseded 批次标为 superseded 并保留每目标结果。仍归原来源且符合资格的失败目标可以创建手动重试子批次。全部目标终结后：有失败且有成功为 partial_failed，全部有效目标失败为 failed。
 
 进程独占锁取得后恢复上次的 processing/copying/publishing/sending。镜像发布结果未知时先读回目标，不盲目重发。使用任务 context 和总超时，关闭时停止领取、关闭 readiness、取消工作、有限等待；杀进程的恢复依靠持久化状态。
 

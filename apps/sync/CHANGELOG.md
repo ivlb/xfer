@@ -7,6 +7,11 @@
 - Add opt-in destination path flattening and last-write-wins ownership for tagged events.
 - Persist the owning event and unresolved Registry tag writes in SQLite schema 5. Upgrade with a consistent queue backup.
 
+### Fixed
+
+- Keep strict writes on the requested manifest path, reject OCI subjects in LWW image graphs, and retain manual retry for eligible failures in superseded batches.
+- Bound multi-resource webhook acceptance by one request deadline.
+
 ## 1.3.2 - 2026-12-11
 
 ### Changed

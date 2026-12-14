@@ -64,7 +64,9 @@ paths:
         All push resources are validated before submission. Each is stored independently. If any
         resource conflicts the response is 409, otherwise a storage failure yields 503. An
         unresolved publication pauses acceptance for the same target tag with 503. Replay the
-        same request after recovery. Previously persisted resources are deduplicated.
+        same request after recovery. Previously persisted resources are deduplicated. All
+        resources share a 20-second request acceptance deadline. On expiry, remaining
+        resources are deferred and the response is 503 unless a conflict already took precedence.
         A configured destination mapping that yields an invalid OCI repository returns 400
         invalid_destination_mapping for the request if no conflict or storage error takes precedence.
         A missing, empty or digest-valued tag requests repository reconciliation when enabled and
@@ -132,9 +134,10 @@ paths:
       summary: Retry unresolved failed destinations in a new batch
       description: |
         Requires tasks:retry or the administrator token. Send no query or body.
-        Only terminal failed/partial_failed batches are eligible. Retry copies only failed
-        destinations whose latest task is still the original failure, and that remain
-        authorized by the current policy and destination ownership. It preserves all history.
+        Terminal failed, partial_failed or superseded batches are eligible only if they
+        contain an unresolved failed target. Retry copies only failed destinations whose latest
+        task is still the original failure and that remain authorized by the current policy
+        and destination ownership. Superseded tasks are excluded. All history is preserved.
         Source digest, generation and policy revision must still match. An active batch for
         the same source/tag prevents a new retry. The failed batch must have finished at least
         five seconds ago; this bounds repeated failed rounds without changing worker budgets.
@@ -157,7 +160,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409':
-          description: batch_not_retryable (nonfailure, superseded tasks, ownership conflict or active batch), source_changed or policy_changed. No stale retry is queued.
+          description: batch_not_retryable (no eligible failed target, ownership conflict or active batch), source_changed or policy_changed. No stale retry is queued.
           content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}
         '429':
           description: retry_too_soon. Wait at least Retry-After seconds and retry the same ID.

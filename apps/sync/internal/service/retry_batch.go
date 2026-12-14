@@ -110,16 +110,19 @@ func (s *Service) planRetry(ctx context.Context, tx *sql.Tx, key tagKey, id int6
 	var revision, state, observedDigest string
 	var observedGeneration int64
 	var finished sql.NullInt64
-	err := tx.QueryRowContext(ctx, `SELECT b.generation,b.revision,b.digest,b.state,b.finished_at,st.generation,st.digest,`+directRetry+`
+	var hasFailedTarget bool
+	err := tx.QueryRowContext(ctx, `SELECT b.generation,b.revision,b.digest,b.state,b.finished_at,st.generation,st.digest,`+directRetry+`,
+		EXISTS(SELECT 1 FROM target_tasks t WHERE t.batch_id=b.id AND t.state='failed')
 		FROM batches b JOIN source_tags st USING(source,repository,tag) WHERE b.id=?`, id).
-		Scan(&plan.generation, &revision, &plan.digest, &state, &finished, &observedGeneration, &observedDigest, &plan.child)
+		Scan(&plan.generation, &revision, &plan.digest, &state, &finished, &observedGeneration, &observedDigest, &plan.child, &hasFailedTarget)
 	if errors.Is(err, sql.ErrNoRows) {
 		return plan, model.ErrNotFound
 	}
 	if err != nil || plan.child != nil {
 		return plan, err
 	}
-	if !finished.Valid || (state != "failed" && state != "partial_failed") {
+	// A superseded sibling does not invalidate failures at other destinations.
+	if !finished.Valid || !hasFailedTarget || (state != "failed" && state != "partial_failed" && state != "superseded") {
 		return plan, model.ErrBatchNotRetryable
 	}
 	if plan.generation != observedGeneration || plan.digest != observedDigest {

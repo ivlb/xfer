@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -37,12 +38,14 @@ type failure struct {
 func (f failure) Error() string { return f.code }
 
 var (
-	missing  = failure{code: "not_found"}
-	blocked  = failure{code: "registry_endpoint_blocked"}
-	invalid  = failure{code: "invalid_registry_data"}
-	external = failure{code: "unsupported_external_layer"}
-	mismatch = failure{code: "digest_mismatch"}
-	storage  = failure{code: "storage_unavailable", retry: true}
+	unsupportedSubject     = failure{code: "unsupported_manifest_subject"}
+	unsupportedManifestPut = failure{code: "unsupported_manifest_publication"}
+	missing                = failure{code: "not_found"}
+	blocked                = failure{code: "registry_endpoint_blocked"}
+	invalid                = failure{code: "invalid_registry_data"}
+	external               = failure{code: "unsupported_external_layer"}
+	mismatch               = failure{code: "digest_mismatch"}
+	storage                = failure{code: "storage_unavailable", retry: true}
 )
 
 func problem(err error) failure {
@@ -75,15 +78,18 @@ type registry struct {
 
 type traceKey struct{}
 type requestTrace struct {
-	blobUpload bool
-	forbidden  bool
-	status     int
-	after      time.Duration
-	page       bool
-	links      []string
-	publish    bool
-	sent       bool
-	putStatus  int
+	blobUpload      bool
+	strictBlob      bool
+	forbidden       bool
+	status          int
+	after           time.Duration
+	page            bool
+	links           []string
+	publish         bool
+	sent            bool
+	putStatus       int
+	manifestPath    string
+	manifestBlocked bool
 }
 
 type transportFunc func(*http.Request) (*http.Response, error)
@@ -146,6 +152,14 @@ func newRegistry(cfg config.Registry, timeout time.Duration) (*registry, error) 
 				return nil, blocked
 			}
 			t, _ := req.Context().Value(traceKey{}).(*requestTrace)
+			if t != nil && t.strictBlob && manifestEndpoint(req.URL.Path) {
+				t.manifestBlocked = true
+				return nil, unsupportedManifestPut
+			}
+			if t != nil && req.Method == http.MethodPut && t.manifestPath != "" &&
+				(!strings.EqualFold(base, req.URL.Host) || req.URL.Path != t.manifestPath || req.URL.RawQuery != "") {
+				return nil, unsupportedManifestPut
+			}
 			if t != nil && t.publish && req.Method == http.MethodPut {
 				if t.sent && t.putStatus != http.StatusUnauthorized {
 					return nil, failure{code: "publish_result_unknown", retry: true}
@@ -197,6 +211,15 @@ func newRegistry(cfg config.Registry, timeout time.Duration) (*registry, error) 
 	return server, nil
 }
 
+// Blob upload locations and redirects must not turn a strict copy into a
+// manifest write. Registry endpoints accept the final path segment as a reference.
+func manifestEndpoint(rawPath string) bool {
+	cleaned := path.Clean(rawPath)
+	split := strings.LastIndex(cleaned, "/manifests/")
+	return strings.HasPrefix(cleaned, "/v2/") && split >= len("/v2/") &&
+		!strings.Contains(cleaned[split+len("/manifests/"):], "/")
+}
+
 func retryAfter(raw string) time.Duration {
 	if sec, err := strconv.ParseInt(raw, 10, 32); err == nil && sec > 0 {
 		return time.Duration(sec) * time.Second
@@ -218,6 +241,9 @@ func (t requestTrace) failure(err error) error {
 	var f failure
 	if errors.As(err, &f) {
 		return f
+	}
+	if t.manifestBlocked {
+		return unsupportedManifestPut
 	}
 	if t.forbidden {
 		return failure{code: "registry_forbidden"}
@@ -285,8 +311,19 @@ type publishReceipt struct {
 	uncertain     bool
 }
 
-func (r *registry) put(ctx context.Context, rf ref.Ref, m manifest.Manifest) (publishReceipt, error) {
+func (r *registry) put(ctx context.Context, rf ref.Ref, m manifest.Manifest, strict bool) (publishReceipt, error) {
 	t := &requestTrace{publish: rf.Tag != ""}
+	if strict {
+		if err := checkManifestSubject(m); err != nil {
+			return publishReceipt{}, err
+		}
+		// Only this exact request may reach the network. SDK fallback PUTs
+		// and digest PUTs with experimental tag queries are outside this operation.
+		t.manifestPath = "/v2/" + rf.Repository + "/manifests/" + rf.Tag
+		if rf.Digest != "" {
+			t.manifestPath = "/v2/" + rf.Repository + "/manifests/" + rf.Digest
+		}
+	}
 	client := r.rc
 	if t.publish {
 		client = r.publisher
@@ -327,7 +364,7 @@ func (r *registry) blobHead(ctx context.Context, rf ref.Ref, d descriptor.Descri
 	return nil
 }
 
-func copyBlob(ctx context.Context, src *registry, sr ref.Ref, dst *registry, tr ref.Ref, d descriptor.Descriptor) error {
+func copyBlob(ctx context.Context, src *registry, sr ref.Ref, dst *registry, tr ref.Ref, d descriptor.Descriptor, strict bool) error {
 	if err := dst.blobHead(ctx, tr, d); err != nil && !errors.Is(err, missing) && !errors.Is(err, mismatch) {
 		return err
 	} else if err == nil {
@@ -339,7 +376,7 @@ func copyBlob(ctx context.Context, src *registry, sr ref.Ref, dst *registry, tr 
 		return get.failure(err)
 	}
 	defer b.Close()
-	put := &requestTrace{blobUpload: true}
+	put := &requestTrace{blobUpload: true, strictBlob: strict}
 	uploaded, err := dst.rc.BlobPut(traced(ctx, put), tr, d, b)
 	if err != nil {
 		return put.failure(err)
@@ -355,8 +392,21 @@ type imageNode struct {
 	blobs    []descriptor.Descriptor
 }
 
+func checkManifestSubject(m manifest.Manifest) error {
+	if subjecter, ok := m.(manifest.Subjecter); ok {
+		subject, err := subjecter.GetSubject()
+		if err != nil {
+			return invalid
+		}
+		if subject != nil {
+			return unsupportedSubject
+		}
+	}
+	return nil
+}
+
 // graph walks the immutable index before any upload, returning children before parents.
-func (r *registry) graph(ctx context.Context, root ref.Ref) ([]imageNode, error) {
+func (r *registry) graph(ctx context.Context, root ref.Ref, strict bool) ([]imageNode, error) {
 	var nodes []imageNode
 	seen := make(map[string]bool)
 	var walk func(ref.Ref, int) error
@@ -371,6 +421,11 @@ func (r *registry) graph(ctx context.Context, root ref.Ref) ([]imageNode, error)
 		m, err := r.get(ctx, rf)
 		if err != nil {
 			return err
+		}
+		if strict {
+			if err := checkManifestSubject(m); err != nil {
+				return err
+			}
 		}
 		if len(m.GetDescriptor().URLs) != 0 {
 			return external
@@ -423,8 +478,8 @@ func (r *registry) graph(ctx context.Context, root ref.Ref) ([]imageNode, error)
 	return nodes, nil
 }
 
-func (r *registry) verify(ctx context.Context, root ref.Ref) error {
-	nodes, err := r.graph(ctx, root)
+func (r *registry) verify(ctx context.Context, root ref.Ref, strict bool) error {
+	nodes, err := r.graph(ctx, root, strict)
 	if err != nil {
 		return err
 	}
@@ -438,14 +493,14 @@ func (r *registry) verify(ctx context.Context, root ref.Ref) error {
 	return nil
 }
 
-func copyImage(ctx context.Context, src *registry, sr ref.Ref, dst *registry, tr ref.Ref) error {
-	nodes, err := src.graph(ctx, sr)
+func copyImage(ctx context.Context, src *registry, sr ref.Ref, dst *registry, tr ref.Ref, strict bool) error {
+	nodes, err := src.graph(ctx, sr, strict)
 	if err != nil {
 		return err
 	}
 	for _, node := range nodes {
 		for _, d := range node.blobs {
-			if err := copyBlob(ctx, src, sr, dst, tr, d); err != nil {
+			if err := copyBlob(ctx, src, sr, dst, tr, d, strict); err != nil {
 				return err
 			}
 		}
@@ -457,11 +512,11 @@ func copyImage(ctx context.Context, src *registry, sr ref.Ref, dst *registry, tr
 		if err != nil && !errors.Is(err, missing) {
 			return err
 		}
-		if _, err = dst.put(ctx, child, node.manifest); err != nil {
+		if _, err = dst.put(ctx, child, node.manifest, strict); err != nil {
 			return err
 		}
 	}
-	return dst.verify(ctx, tr)
+	return dst.verify(ctx, tr, strict)
 }
 
 var nextLink = regexp.MustCompile(`(?i)<([^>]*)>\s*;\s*rel\s*=\s*(?:"next"|next)(?:\s*[,;]|\s*$)`)
