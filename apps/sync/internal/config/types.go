@@ -119,13 +119,24 @@ type Policy struct {
 	Destinations []Destination `yaml:"DESTINATIONS"`
 	Notify       []string      `yaml:"NOTIFY"`
 }
+
+const (
+	PathPreserve           = "preserve"
+	PathDotFlatten         = "dot_flatten"
+	CollisionConflict      = "conflict"
+	CollisionLastWriteWins = "last_write_wins"
+)
+
 type Destination struct {
-	Target      string `yaml:"TARGET"`
-	StripPrefix string `yaml:"STRIP_PREFIX"`
-	Prefix      string `yaml:"PREFIX"`
+	Target          string `yaml:"TARGET"`
+	StripPrefix     string `yaml:"STRIP_PREFIX"`
+	Prefix          string `yaml:"PREFIX"`
+	PathMode        string `yaml:"PATH_MODE" json:",omitempty"`
+	CollisionPolicy string `yaml:"COLLISION_POLICY" json:",omitempty"`
 }
 type Match struct {
-	Target     string
-	Repository string
-	Channels   []string
+	Target        string
+	Repository    string
+	Channels      []string
+	LastWriteWins bool
 }

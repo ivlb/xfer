@@ -88,6 +88,11 @@ POLICIES:
     DESTINATIONS:
       - {TARGET: acr, STRIP_PREFIX: "public/", PREFIX: "public/"}
       - {TARGET: tcr, STRIP_PREFIX: "public/", PREFIX: "public/"}`
+const syncTCRFlatten = `- TARGET: tcr
+  STRIP_PREFIX: "public/"
+  PREFIX: "ovlb/"
+  PATH_MODE: dot_flatten
+  COLLISION_POLICY: last_write_wins`
 const compose = `services:
   xfer-sync:
     image: \${REGISTRY_SYNC_IMAGE:?set REGISTRY_SYNC_IMAGE}
@@ -233,6 +238,13 @@ document.querySelector('#app').innerHTML = `
             <p>管理与指标需分别启用 HTTP.ADMIN_TOKEN_ENV、HTTP.METRICS_TOKEN_ENV。API_CLIENTS 需启用整个列表、独立 TOKEN_ENV 与 PERMISSIONS，可只授予 tasks:read 或 tasks:retry；权限覆盖全实例。关闭 admin 不影响独立客户端，所有启用的 HTTP、客户端与不同 source 令牌值必须互异，不能与 Webhook 合并为单一令牌。</p>
             <p>HUB_TOKEN 是必填事件令牌。Harbor 和 Zot 均继承 source 的 HUB_TOKEN，无需独立 provider 令牌。启用 Zot 时取消对应列表与字段的注释，EVENT_SOURCE 须与 Hub 一致；不要在 Harbor 上加 EVENT_*。</p>
             <p>通知需取消 CHANNELS、所选渠道字段及策略 NOTIFY 的注释，再填各自 WEBHOOK_ENV 引用的 HTTPS URL。飞书开启签名校验才需 SIGNING_SECRET_ENV；未开启时删除该字段。钉钉必须填写签名密钥。显式引用缺失或空值会使 check / 启动失败，不会自动降级；通知与登录不复用管理密钥。</p>
+          </details>
+          <details class="legacy" id="sync-tcr-flatten"><summary>TCR 路径扁平化（未发布候选）</summary>
+            <p>以下片段适用于支持该功能的候选。替换 public 策略 DESTINATIONS 下已有的 TCR 项，保留 ACR 项。在容器环境中配置 HUB_TOKEN 和所需的 TCR_USERNAME、TCR_PASSWORD。</p>
+            ${snippet('sync-tcr-flatten-config', '替换 TCR 目标项', syncTCRFlatten, 'yaml')}
+            <p>public/xxx → ovlb/xxx · public/user/xxx → ovlb/user.xxx · public/team/app/xxx → ovlb/team.app.xxx</p>
+            <p>显式开启覆盖后，同一目标 tag 归于最后持久受理的带 tag 事件。首次启用或修改策略后请重新推送标签。默认示例保留原路径与冲突处理。</p>
+            <p>未确认的远端写入会持续隔离该目标 tag，并暂缓新事件。恢复需先确认原请求已终结。</p>
           </details>
           <p>Compose 只监听本机回环地址，用命名卷保存 SQLite 队列，单实例运行。不要让两个实例共用活动队列，也不要用删卷来处理启动失败。</p>
           ${snippet('sync-compose', '保存为 compose.yaml', compose, 'yaml')}
@@ -580,6 +592,11 @@ const localeText = {
   "本页公开镜像部署与运行边界 ↑": "Public image deployment and runtime limits on this page ↑",
   "Sync 配置 ": "Sync configuration ",
   "本页 Harbor 与双目标示例 ↑": "Harbor and two-target example on this page ↑",
+  "TCR 路径扁平化（未发布候选）": "TCR path flattening (unreleased candidate)",
+  "以下片段适用于支持该功能的候选。替换 public 策略 DESTINATIONS 下已有的 TCR 项，保留 ACR 项。在容器环境中配置 HUB_TOKEN 和所需的 TCR_USERNAME、TCR_PASSWORD。": "Use this snippet with a candidate that supports it. Replace the existing TCR entry under DESTINATIONS for the public policy and keep the ACR entry. Set HUB_TOKEN and any required TCR_USERNAME and TCR_PASSWORD in the container environment.",
+  "替换 TCR 目标项": "Replace the TCR destination",
+  "显式开启覆盖后，同一目标 tag 归于最后持久受理的带 tag 事件。首次启用或修改策略后请重新推送标签。默认示例保留原路径与冲突处理。": "With overwrites enabled, the last durably accepted tagged event owns the target tag. Push the tag again after enabling the route or modifying its policy. The default example retains paths and rejects collisions.",
+  "未确认的远端写入会持续隔离该目标 tag，并暂缓新事件。恢复需先确认原请求已终结。": "An unconfirmed remote write isolates that target tag and pauses new acceptance. Recovery requires confirmation that the original request has ended.",
   "Xfer 首页": "Xfer home"
 }
 const localeAttrs = {

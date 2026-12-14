@@ -59,7 +59,10 @@ func (s *Service) settleChannelFailures(ctx context.Context, tx *sql.Tx, batch i
 	}
 	if err := execute(ctx, tx, `INSERT INTO channel_failures(channel,task_id)
         SELECT c.channel,t.id FROM target_tasks t JOIN task_channels c ON c.task_id=t.id
-        WHERE t.batch_id=? AND t.state='failed' ON CONFLICT(channel,task_id) DO NOTHING`, batch); err != nil {
+		JOIN batches b ON b.id=t.batch_id
+		LEFT JOIN destinations d ON d.target=t.target AND d.repository=t.repository AND d.tag=b.tag
+        WHERE t.batch_id=? AND t.state='failed' AND (t.owner_event_id=0 OR d.owner_event_id=t.owner_event_id)
+		ON CONFLICT(channel,task_id) DO NOTHING`, batch); err != nil {
 		return err
 	}
 	matches, err := config.Matches(s.cfg, key.registry, key.repository, key.tag)
@@ -87,9 +90,11 @@ func (s *Service) settleChannelFailures(ctx context.Context, tx *sql.Tx, batch i
 			var successful bool
 			if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT t.state IN ('succeeded','skipped')
                 FROM target_tasks t JOIN batches b ON b.id=t.batch_id
+				LEFT JOIN destinations d ON d.target=t.target AND d.repository=t.repository AND d.tag=b.tag
                 WHERE b.source=? AND b.repository=? AND b.tag=? AND b.generation=? AND b.revision=?
-                AND t.target=? AND t.repository=? ORDER BY b.round DESC LIMIT 1),0)`,
-				key.registry, key.repository, key.tag, generation, revision, m.Target, m.Repository).Scan(&successful); err != nil {
+                AND t.target=? AND t.repository=? AND (NOT ? OR d.owner_event_id=t.owner_event_id)
+				ORDER BY b.round DESC LIMIT 1),0)`,
+				key.registry, key.repository, key.tag, generation, revision, m.Target, m.Repository, m.LastWriteWins).Scan(&successful); err != nil {
 				return err
 			}
 			if !successful {
@@ -106,7 +111,10 @@ func (s *Service) settleChannelFailures(ctx context.Context, tx *sql.Tx, batch i
 			}
 			if err := execute(ctx, tx, `UPDATE channel_failures SET recovered_by=? WHERE channel=? AND recovered_by IS NULL AND task_id IN (
                 SELECT t.id FROM target_tasks t JOIN batches b ON b.id=t.batch_id WHERE b.source=? AND b.repository=? AND b.tag=?
-                AND t.target=? AND t.repository=? AND b.id<?)`, batch, channel, key.registry, key.repository, key.tag, m.Target, m.Repository, batch); err != nil {
+                AND t.target=? AND t.repository=? AND b.id<?
+				AND (NOT ? OR EXISTS(SELECT 1 FROM destinations d WHERE d.target=t.target AND d.repository=t.repository AND d.tag=b.tag
+					AND d.owner_event_id=t.owner_event_id)))`,
+				batch, channel, key.registry, key.repository, key.tag, m.Target, m.Repository, batch, m.LastWriteWins); err != nil {
 				return err
 			}
 		}
@@ -197,13 +205,13 @@ func (s *Service) notification(ctx context.Context, id int64, channel string) (*
 	var canceled bool
 	err = query(ctx, s.db, `SELECT t.target,t.repository,t.state,t.error,t.attempts,t.first_started_at,t.finished_at,
 		st.generation=b.generation AND
-		(COALESCE(d.source=b.source AND d.source_repository=b.repository AND d.generation=b.generation AND d.revision=b.revision,0)
+		(COALESCE(d.source=b.source AND d.source_repository=b.repository AND d.generation=b.generation AND d.revision=b.revision AND d.owner_event_id=t.owner_event_id,0)
             OR t.error='destination_ownership_conflict')
         AND NOT (t.state='failed' AND EXISTS (
             SELECT 1 FROM batches newer JOIN target_tasks next ON next.batch_id=newer.id
             WHERE newer.source=b.source AND newer.repository=b.repository AND newer.tag=b.tag AND newer.generation=b.generation
             AND newer.revision=b.revision AND newer.round>b.round AND next.target=t.target AND next.repository=t.repository
-            AND next.state IN ('succeeded','skipped')
+            AND next.owner_event_id=t.owner_event_id AND next.state IN ('succeeded','skipped')
         ))
 		FROM target_tasks t JOIN task_channels c ON c.task_id=t.id JOIN batches b ON b.id=t.batch_id
         JOIN source_tags st ON st.source=b.source AND st.repository=b.repository AND st.tag=b.tag

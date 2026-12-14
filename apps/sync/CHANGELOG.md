@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Add opt-in destination path flattening and last-write-wins ownership for tagged events.
+- Persist the owning event and unresolved Registry tag writes in SQLite schema 5. Upgrade with a consistent queue backup.
+
 ## 1.3.2 - 2026-12-11
 
 ### Changed

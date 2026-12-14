@@ -151,3 +151,31 @@ POLICIES:
 瞬时错误达到本轮重试预算后，按 `WORKERS.RETRY_MAX` 冷却再由补偿恢复；认证/权限等永久分类错误至少冷却一小时。通知任务重试与镜像状态独立。v2 迁移保留按渠道和目标的失败关联，只有该渠道当前授权目标全部恢复后才发送恢复通知。
 
 服务初始化、迁移、数据库锁及运行时故障仍按原有受控错误码输出；字段诊断适用于配置读取与校验阶段。
+
+## TCR 仓库路径扁平化
+
+本地未发布候选支持两个可选目标字段。PATH_MODE 省略时使用 preserve，COLLISION_POLICY 省略时使用 conflict。显式填写默认值保留旧策略 revision。非默认值参与 revision。适用于 CONFIG_VERSION 1。
+
+使用已有配置中的 hub 源及 tcr 目标。在一条启用的 public/** 策略的 DESTINATIONS 下添加以下列表项。目标 tcr 需要对应 TCR_USERNAME / TCR_PASSWORD，hub 需要 HUB_TOKEN，私有源还需要 HUB_USERNAME / HUB_PASSWORD。把凭据配置在 Sync 容器的环境文件中。
+
+```yaml
+- TARGET: tcr
+  STRIP_PREFIX: "public/"
+  PREFIX: "ovlb/"
+  PATH_MODE: dot_flatten
+  COLLISION_POLICY: last_write_wins
+```
+
+| 来源仓库 | TCR 仓库 |
+| --- | --- |
+| public/xxx | ovlb/xxx |
+| public/user/xxx | ovlb/user.xxx |
+| public/team/app/xxx | ovlb/team.app.xxx |
+
+先去除 STRIP_PREFIX，再把剩余仓库内的斜杠替换为点，最后加 PREFIX。结果必须是有效且最长 255 字节的 OCI 仓库名。tag 和 digest 保持原值。
+
+public/user.xxx 和 public/user/xxx 映射到同一目标仓库。两条路径只有都启用 last_write_wins 时才允许争用同一个目标 tag。最后持久受理的带 tag 事件决定当前来源，数据库中的受理顺序独立于供应商时间戳。启用、改变目标配置或修改策略 revision 后，请重新推送标签以产生新事件。启动和周期对账、仅含 digest 的事件均只修复当前归属。已存在的默认示例仍使用原路径与冲突处理。
+
+对于显式 last_write_wins，发送 tag PUT 后如遇断连、超时、可能已写入的服务端错误或进程崩溃，Sync 会持续隔离对应物理 Registry 端点的仓库与 tag。该 tag 的新事件以可重放的 HTTP 503 storage_unavailable 暂缓，任务可能出现 publish_result_unknown。重启、重试、扫描、等待固定时间及一次 HEAD 都不能解除隔离。恢复需先通过 Registry 或网关记录等外部证据确认原请求已终结，并按已审查的运维流程处置该意图。部署使用单实例、本地 SQLite、稳定目标 ID 和物理 tag 独占写入，同一物理 Registry 请统一使用一个域名。
+
+Schema 5 自动事务迁移。升级前停服或用 SQLite 一致性备份保存队列。在启用扁平化前先处理受影响的 legacy 未决意图，历史记录不包含可验证的 Registry 端点。旧二进制拒绝 Schema 5。回滚须停服、恢复升级前一致性备份和匹配镜像，再核对已接受事件和目标 tag。

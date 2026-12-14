@@ -465,6 +465,18 @@
         },
         "PREFIX": {
           "$ref": "#/$defs/prefix"
+        },
+        "PATH_MODE": {
+          "type": "string",
+          "enum": ["preserve", "dot_flatten"],
+          "default": "preserve",
+          "description": "Transform the remaining repository after STRIP_PREFIX and before PREFIX."
+        },
+        "COLLISION_POLICY": {
+          "type": "string",
+          "enum": ["conflict", "last_write_wins"],
+          "default": "conflict",
+          "description": "Opt in to target tag ownership by the last durably accepted tagged event."
         }
       }
     },

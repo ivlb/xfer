@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"time"
-
-	"registry-sync/internal/config"
 )
 
 func (s *Service) reconcileLoop(ctx context.Context) {
@@ -128,12 +126,26 @@ func (s *Service) probe(ctx context.Context, key tagKey, obs observation) error 
 	if state == "pending" || state == "running" {
 		return nil
 	}
-	var repair []config.Match
+	var repair []observedMatch
 	var probeErr error
 	for _, m := range obs.matches {
 		var cooldown, until int64
-		if err := s.db.QueryRowContext(ctx, `SELECT cooldown_until,unknown_until FROM destinations WHERE target=? AND repository=? AND tag=?`, m.Target, m.Repository, key.tag).Scan(&cooldown, &until); err != nil {
+		t := task{source: key, destination: tagKey{m.Target, m.Repository, key.tag},
+			generation: obs.generation, revision: s.revision, digest: obs.digest, eventID: m.eventID}
+		err := s.db.QueryRowContext(ctx, `SELECT cooldown_until,unknown_until FROM destinations WHERE `+currentDestination+` AND conflict_revision<>revision`,
+			t.ownerArgs()...).Scan(&cooldown, &until)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
 			return storage
+		}
+		blocked, err := s.publishBlocked(ctx, s.db, t.destination, m.LastWriteWins)
+		if err != nil {
+			return storage
+		}
+		if blocked {
+			continue
 		}
 		if max(cooldown, until) > now() {
 			continue
@@ -156,16 +168,16 @@ func (s *Service) probe(ctx context.Context, key tagKey, obs observation) error 
 			probeErr = err
 			f := problem(err)
 			if !f.retry {
-				if err := execute(ctx, s.db, `UPDATE destinations SET cooldown_until=? WHERE target=? AND repository=? AND tag=? AND generation=? AND revision=?`,
-					time.Now().Add(time.Hour).UnixMilli(), m.Target, m.Repository, key.tag, obs.generation, s.revision); err != nil {
+				if err := execute(ctx, s.db, `UPDATE destinations SET cooldown_until=? WHERE `+currentDestination,
+					append([]any{time.Now().Add(time.Hour).UnixMilli()}, t.ownerArgs()...)...); err != nil {
 					return storage
 				}
 			}
 		} else {
 			var failed bool
 			if err := s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT t.state='failed' FROM target_tasks t JOIN batches b ON b.id=t.batch_id
-                WHERE b.source=? AND b.repository=? AND b.tag=? AND b.generation=? AND b.revision=? AND t.target=? AND t.repository=?
-                ORDER BY b.round DESC LIMIT 1),0)`, key.registry, key.repository, key.tag, obs.generation, s.revision, m.Target, m.Repository).Scan(&failed); err != nil {
+                WHERE b.source=? AND b.repository=? AND b.tag=? AND b.generation=? AND b.revision=? AND t.target=? AND t.repository=? AND t.owner_event_id=?
+                ORDER BY b.round DESC LIMIT 1),0)`, key.registry, key.repository, key.tag, obs.generation, s.revision, m.Target, m.Repository, m.eventID).Scan(&failed); err != nil {
 				return storage
 			}
 			if failed {
@@ -177,6 +189,25 @@ func (s *Service) probe(ctx context.Context, key tagKey, obs observation) error 
 		return probeErr
 	}
 	if err := transaction(ctx, s.db, func(tx *sql.Tx) error {
+		currentMatches := repair[:0]
+		for _, m := range repair {
+			t := task{source: key, destination: tagKey{m.Target, m.Repository, key.tag},
+				generation: obs.generation, revision: s.revision, digest: obs.digest, eventID: m.eventID}
+			current, err := currentTask(ctx, tx, t)
+			if err != nil {
+				return err
+			}
+			blocked, err := s.publishBlocked(ctx, tx, t.destination, m.LastWriteWins)
+			if err != nil {
+				return err
+			}
+			if current && !blocked {
+				currentMatches = append(currentMatches, m)
+			}
+		}
+		if len(currentMatches) == 0 {
+			return nil
+		}
 		var batch int64
 		err := tx.QueryRowContext(ctx, `INSERT INTO batches(source,repository,tag,generation,revision,digest,round,created_at)
 			SELECT ?,?,?,?,?,?,?,?
@@ -191,7 +222,7 @@ func (s *Service) probe(ctx context.Context, key tagKey, obs observation) error 
 		if err != nil {
 			return err
 		}
-		return insertTasks(ctx, tx, batch, repair)
+		return insertTasks(ctx, tx, batch, currentMatches)
 	}); err != nil {
 		return storage
 	}

@@ -61,6 +61,9 @@ func Load(path string) (*Config, error) {
 	if err := checkSourceFields(root.Content[0], c.Sources); err != nil {
 		return nil, err
 	}
+	if err := checkDestinationFields(root.Content[0]); err != nil {
+		return nil, err
+	}
 	if err := checkNoticeFields(root.Content[0]); err != nil {
 		return nil, err
 	}
@@ -106,6 +109,39 @@ func checkSourceFields(root *yaml.Node, sources []Source) error {
 				if sources[j].Type == SourceHarbor && (key == "EVENT_SOURCE" || key == "EVENT_TYPE_PREFIX") {
 					return invalid(field, "not allowed for Harbor sources")
 				}
+			}
+		}
+	}
+	return nil
+}
+
+func checkDestinationFields(root *yaml.Node) error {
+	for _, policies := range yamlValues(root, "POLICIES") {
+		for i, policy := range policies.Content {
+			for _, destinations := range yamlValues(policy, "DESTINATIONS") {
+				for j, destination := range destinations.Content {
+					for _, field := range []struct{ key, first, second string }{
+						{"PATH_MODE", PathPreserve, PathDotFlatten},
+						{"COLLISION_POLICY", CollisionConflict, CollisionLastWriteWins},
+					} {
+						for _, value := range yamlValues(destination, field.key) {
+							if value.Tag != "!!str" || (value.Value != field.first && value.Value != field.second) {
+								return invalid(fmt.Sprintf("POLICIES[%d].DESTINATIONS[%d].%s", i, j, field.key), "must be "+field.first+" or "+field.second)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func yamlValues(node *yaml.Node, key string) []*yaml.Node {
+	if node.Kind == yaml.MappingNode {
+		for i := 0; i < len(node.Content); i += 2 {
+			if node.Content[i].Value == key {
+				return node.Content[i+1 : i+2]
 			}
 		}
 	}

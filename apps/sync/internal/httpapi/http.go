@@ -113,12 +113,14 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
 			respond(200, "ignored")
 			return
 		}
-		var conflict, unavailable, accepted bool
+		var conflict, unavailable, invalidMapping, accepted bool
 		for _, event := range incoming {
 			duplicate, err := backend.Submit(r.Context(), event)
 			switch {
 			case errors.Is(err, model.ErrConflict):
 				conflict = true
+			case errors.Is(err, model.ErrInvalidMapping):
+				invalidMapping = true
 			case err != nil:
 				unavailable = true
 			case !duplicate:
@@ -130,6 +132,8 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
 			respond(409, "event_conflict")
 		case unavailable:
 			respond(503, "storage_unavailable")
+		case invalidMapping:
+			respond(400, "invalid_destination_mapping")
 		case accepted:
 			respond(202, "accepted")
 		default:

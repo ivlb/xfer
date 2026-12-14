@@ -85,4 +85,12 @@ POLICIES:
       - TARGET: acr
         STRIP_PREFIX: "public/"
         PREFIX: "public/"
+      # Optional TCR route for a candidate supporting PATH_MODE and COLLISION_POLICY.
+      # Add this entry to DESTINATIONS to map public/team/app/xxx to ovlb/team.app.xxx.
+      # A tagged event must establish ownership. A later event can overwrite the same tag.
+      # - TARGET: tcr
+      #   STRIP_PREFIX: "public/"
+      #   PREFIX: "ovlb/"
+      #   PATH_MODE: dot_flatten
+      #   COLLISION_POLICY: last_write_wins
     NOTIFY: [releases]

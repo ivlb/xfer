@@ -17,7 +17,7 @@ paths:
     post:
       operationId: receiveZotEvent
       summary: Submit an authenticated Zot event
-      description: The logical source must enable the zot provider (PROVIDERS or legacy TYPE). The effective provider bearer token and CloudEvents source must match. Provider WEBHOOK_TOKEN_ENV overrides the source default reference; an omitted override inherits it. For application/json, all four Ce-* headers are required. For application/cloudevents+json, send the attributes in the body. Any mirrored Ce-* headers must match the body. Only configured image.updated events are persisted. A tag reference requests observation of that tag only. A digest reference requests repository reconciliation when RECONCILE.ENABLED is true; otherwise it is persisted and ignored because it does not identify a tag.
+      description: The logical source must enable the zot provider (PROVIDERS or legacy TYPE). The effective provider bearer token and CloudEvents source must match. Provider WEBHOOK_TOKEN_ENV overrides the source default reference; an omitted override inherits it. For application/json, all four Ce-* headers are required. For application/cloudevents+json, send the attributes in the body. Any mirrored Ce-* headers must match the body. Only configured image.updated events are persisted. A tag reference requests observation of that tag only. A digest reference requests repository reconciliation when RECONCILE.ENABLED is true; otherwise it is persisted and ignored because it does not identify a tag. Tagged destinations configured for last_write_wins acquire ownership at durable acceptance. An unresolved publication for the same target tag pauses acceptance with storage_unavailable until the earlier request is known to have ended.
       security: [{sourceBearer: []}]
       parameters:
         - {name: sourceID, in: path, required: true, schema: {type: string}}
@@ -62,8 +62,11 @@ paths:
         use the source attribute from the JSON body for deduplication. Authentication is bound to
         the configured source ID and token. Other event types are ignored with HTTP 200.
         All push resources are validated before submission. Each is stored independently. If any
-        resource conflicts the response is 409, otherwise a storage failure yields 503. Replay the
-        same request after a storage failure. Previously persisted resources are deduplicated.
+        resource conflicts the response is 409, otherwise a storage failure yields 503. An
+        unresolved publication pauses acceptance for the same target tag with 503. Replay the
+        same request after recovery. Previously persisted resources are deduplicated.
+        A configured destination mapping that yields an invalid OCI repository returns 400
+        invalid_destination_mapping for the request if no conflict or storage error takes precedence.
         A missing, empty or digest-valued tag requests repository reconciliation when enabled and
         is persisted and ignored otherwise. Registry connections use only configured endpoints.
       security: [{sourceBearer: []}, {sourceRawToken: []}]

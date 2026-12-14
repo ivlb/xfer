@@ -37,7 +37,10 @@ var notificationTimingSchema string
 //go:embed 004.sql
 var eventProviderSchema string
 
-var migrations = []string{initialSchema, channelFailureSchema, notificationTimingSchema, eventProviderSchema}
+//go:embed 005.sql
+var destinationOwnershipSchema string
+
+var migrations = []string{initialSchema, channelFailureSchema, notificationTimingSchema, eventProviderSchema, destinationOwnershipSchema}
 
 var (
 	errNotReady = errors.New("scheduler_unavailable")
@@ -233,35 +236,52 @@ func (s *Service) Submit(ctx context.Context, e model.Event) (bool, error) {
 			e.Provider = config.SourceHarbor
 		}
 	}
+	state := "ignored"
+	for _, source := range s.cfg.Sources {
+		if source.ID != e.SourceID {
+			continue
+		}
+		for _, provider := range source.EventProviders() {
+			push := e.Type == provider.EventTypePrefix+".image.updated"
+			if provider.Type == config.SourceHarbor {
+				push = e.Type == model.HarborDefaultPush || e.Type == model.HarborCloudPush
+			}
+			if provider.Type == e.Provider && push {
+				state = "pending"
+			}
+		}
+	}
+	key := tagKey{e.SourceID, e.Repository, e.Reference}
+	var matches []config.Match
+	var mappingErr error
+	if state == "pending" && config.ValidTag(key.tag) && config.ValidRepository(key.repository) {
+		matches, mappingErr = config.Matches(s.cfg, key.registry, key.repository, key.tag)
+	}
+	wait, cancel := lockDeadline(ctx)
+	defer cancel()
+	unlock, err := s.lockDestinations(wait, matches, key.tag)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+
 	var duplicate bool
-	err := transaction(ctx, s.db, func(tx *sql.Tx) error {
-		state := "ignored"
-		for _, source := range s.cfg.Sources {
-			if source.ID != e.SourceID {
-				continue
+	err = transaction(wait, s.db, func(tx *sql.Tx) error {
+		var eventID int64
+		err := tx.QueryRowContext(wait, `INSERT INTO events(source,provider,ce_source,ce_id,type,repository,reference,digest,hash,state,created_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source,provider,ce_source,ce_id) DO NOTHING RETURNING id`,
+			e.SourceID, e.Provider, e.Source, e.ID, e.Type, e.Repository, e.Reference, e.Digest, e.Hash, state, now()).Scan(&eventID)
+		if err == nil {
+			if mappingErr != nil {
+				return model.ErrInvalidMapping
 			}
-			for _, provider := range source.EventProviders() {
-				push := e.Type == provider.EventTypePrefix+".image.updated"
-				if provider.Type == config.SourceHarbor {
-					push = e.Type == model.HarborDefaultPush || e.Type == model.HarborCloudPush
-				}
-				if provider.Type == e.Provider && push {
-					state = "pending"
-				}
-			}
+			return s.reserveDestinations(wait, tx, key, matches, eventID)
 		}
-		result, err := tx.ExecContext(ctx, `INSERT INTO events(source,provider,ce_source,ce_id,type,repository,reference,digest,hash,state,created_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source,provider,ce_source,ce_id) DO NOTHING`,
-			e.SourceID, e.Provider, e.Source, e.ID, e.Type, e.Repository, e.Reference, e.Digest, e.Hash, state, now())
-		if err != nil {
-			return err
-		}
-		n, err := result.RowsAffected()
-		if err != nil || n != 0 {
+		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		var hash string
-		if err := tx.QueryRowContext(ctx, `SELECT hash FROM events WHERE source=? AND provider=? AND ce_source=? AND ce_id=?`, e.SourceID, e.Provider, e.Source, e.ID).Scan(&hash); err != nil {
+		if err := tx.QueryRowContext(wait, `SELECT hash FROM events WHERE source=? AND provider=? AND ce_source=? AND ce_id=?`, e.SourceID, e.Provider, e.Source, e.ID).Scan(&hash); err != nil {
 			return err
 		}
 		if hash != e.Hash {

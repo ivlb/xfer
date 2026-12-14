@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+var ErrInvalidMapping = errors.New("invalid_destination_mapping")
 var ErrConflict = errors.New("event_conflict")
 var ErrNotFound = errors.New("not_found")
 var ErrBatchNotRetryable = errors.New("batch_not_retryable")

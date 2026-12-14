@@ -123,8 +123,8 @@ func TestLoadAndValidateExample(t *testing.T) {
 
 func TestPolicyMatches(t *testing.T) {
 	c := &Config{Policies: []Policy{
-		{ID: "one", Enabled: true, Source: "zot", Repositories: []string{"team/**/api"}, Include: []string{"v*"}, Exclude: []string{"*-rc*"}, Destinations: []Destination{{"one", "team/", "company/"}, {"two", "team/", "qa/"}}, Notify: []string{"first"}},
-		{ID: "two", Enabled: true, Source: "zot", Repositories: []string{"team/*"}, Include: []string{"v?"}, Destinations: []Destination{{"one", "team/", "company/"}}, Notify: []string{"second"}},
+		{ID: "one", Enabled: true, Source: "zot", Repositories: []string{"team/**/api"}, Include: []string{"v*"}, Exclude: []string{"*-rc*"}, Destinations: []Destination{{Target: "one", StripPrefix: "team/", Prefix: "company/"}, {Target: "two", StripPrefix: "team/", Prefix: "qa/"}}, Notify: []string{"first"}},
+		{ID: "two", Enabled: true, Source: "zot", Repositories: []string{"team/*"}, Include: []string{"v?"}, Destinations: []Destination{{Target: "one", StripPrefix: "team/", Prefix: "company/"}}, Notify: []string{"second"}},
 	}}
 	for _, tc := range []struct {
 		repo, tag                 string

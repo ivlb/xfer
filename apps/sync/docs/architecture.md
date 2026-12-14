@@ -39,7 +39,7 @@ Sync 为单仓 apps/sync 下的独立 Go module，不创建共享 packages。
 
 1. HTTP 验证 method、来源路由、Token、大小和 CloudEvents 结构，归一化为已配置源 Registry 的事件。事件中的 host 不可决定出站地址。
 2. SQLite 短事务持久化 inbox；成功提交后返回 202。重复事件返回 200；磁盘满、锁超时、事务失败返回 503。不能先返回成功再内存排队。
-3. 持久化 inbox worker 读取事件。事件只是需要重新观测的提示；按源 repository/tag 串行 HEAD/GET 获取当前 Digest。禁止按事件抵达顺序或 CloudEvents 时间判定版本新旧。
+3. 持久化 inbox worker 读取事件。事件只是需要重新观测的提示；按源 repository/tag 串行 HEAD/GET 获取当前 Digest。禁止按事件抵达顺序或 CloudEvents 时间判定源 digest 版本新旧。显式 last_write_wins 的目标归属按 tagged 事件持久受理序号确定，与源 digest 的观察独立。
 4. 策略匹配后，在同一短事务更新期望状态、创建 batch 和各 target task。所有目标共享一次源 Digest 观测，各目标独立推进；事件处理状态在事务内提交。
 5. worker 领取目标任务，以不可变 Digest 复制内容。网络 I/O 不持有 SQLite 写事务。
 6. 进入目标 Tag 发布串行区，复查源 Tag、期望 generation、策略版本。过期任务终止为 superseded；有效任务发布并读取目标 Digest 验证。
@@ -65,7 +65,7 @@ Sync 为单仓 apps/sync 下的独立 Go module，不创建共享 packages。
 
 不能永久按 `(repo,tag,digest)` 去重：合法回滚 A→B→A 必须创建新 generation。已成功的相同 generation 若发现目标漂移，需要新的 repair batch；并发补偿通过唯一活动 repair 键合并。失败批次保留审计记录，恢复创建链接原失败批次的新批次。
 
-源和目标映射必须单一归属。配置交叠导致两个源写入同一目标 Tag 时拒绝该映射；静态可判定的启动失败，运行时才发现的隔离并告警，不能依赖策略顺序覆盖。
+默认目标映射必须单一归属。多个映射竞争同一目标 tag 时，双方均显式配置 last_write_wins 才允许按事件受理序号接管。混合策略在启动可判断时拒绝，运行期也校验既有归属。
 
 ## 5. 状态机与恢复
 
@@ -94,7 +94,9 @@ SDK 内层重试应设小上限，避免与队列重试相乘。regclient v0.11.
 4. 发布前重读源 Tag 和本地 generation，采用目标 Tag 串行区。通过目标 `ManifestGet(@digest)` + `ManifestPut(:tag)` 发布，写后核验目标 Tag Digest。Digest 不一致是失败，不接受转换后的近似内容。
 5. 同一目标 Tag 上，较老 generation 不得在已知更新 generation 发布之后主动发起 PUT。不同目标可独立进展。
 
-**保证边界（用户已确认）**：OCI 通用 manifest PUT 没有跨仓库通用 CAS。客户端超时不证明远端停止执行，源 Tag 在检查与发布之间也可能变化。单实例串行锁、generation 和写后验证可以阻止本服务已知旧任务回写，不能证明在任意网络故障/外部写入下 Tag 每一瞬间单调。目标 Tag 必须由本服务独占写入；遇到响应不确定时阻止该 Tag 的后续并发发布、读回并对账。若远端旧请求任意延迟执行，仍只能保证持续可用条件下最终收敛。要求绝对不倒退时必须改为不可变 Tag 或采用支持条件写入的目标；不能通过增加 Redis/数据库消除这个问题。
+**默认 conflict 的保证边界**：OCI 通用 manifest PUT 没有跨仓库通用 CAS。客户端超时不证明远端停止执行，源 Tag 在检查与发布之间也可能变化。单实例串行锁、generation 和写后验证可以阻止本服务已知旧任务回写，不能证明在任意网络故障/外部写入下 Tag 每一瞬间单调。目标 Tag 必须由本服务独占写入；遇到响应不确定时阻止该 Tag 的后续并发发布、读回并对账。若远端旧请求任意延迟执行，仍只能保证持续可用条件下最终收敛。要求绝对不倒退时必须改为不可变 Tag 或采用支持条件写入的目标；不能通过增加 Redis/数据库消除这个问题。
+
+显式 last_write_wins 使用 Schema 5 的每目标、每任务事件序号，Webhook 受理和可变 PUT 共用目标锁。可变 PUT 先记录物理端点、仓库、tag 和任务意图。未确认的写入持久隔离该 tag，后续受理返回 503，重启和有限等待均不解除隔离。收到可靠完成响应后即使读回验证失败也可结算该意图。部署须保持单实例与物理目标 tag 独占。详见 [配置协议](configuration.md#tcr-仓库路径扁平化)。
 
 ## 7. 补偿和配置变更
 

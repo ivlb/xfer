@@ -83,6 +83,7 @@ type requestTrace struct {
 	links      []string
 	publish    bool
 	sent       bool
+	putStatus  int
 }
 
 type transportFunc func(*http.Request) (*http.Response, error)
@@ -146,10 +147,10 @@ func newRegistry(cfg config.Registry, timeout time.Duration) (*registry, error) 
 			}
 			t, _ := req.Context().Value(traceKey{}).(*requestTrace)
 			if t != nil && t.publish && req.Method == http.MethodPut {
-				if t.sent && t.status != http.StatusUnauthorized {
+				if t.sent && t.putStatus != http.StatusUnauthorized {
 					return nil, failure{code: "publish_result_unknown", retry: true}
 				}
-				t.sent, t.status = true, 0
+				t.sent, t.putStatus = true, 0
 			}
 			if !strings.EqualFold(base, req.URL.Host) && t != nil {
 				req = req.Clone(req.Context())
@@ -172,6 +173,9 @@ func newRegistry(cfg config.Registry, timeout time.Duration) (*registry, error) 
 			}
 			if cancel != nil {
 				res.Body = timedBody{res.Body, cancel}
+			}
+			if t != nil && t.publish && req.Method == http.MethodPut {
+				t.putStatus = res.StatusCode
 			}
 			if t != nil && !(t.blobUpload && req.Method == http.MethodDelete) {
 				t.forbidden = t.forbidden || (t.blobUpload && res.StatusCode == http.StatusForbidden)
@@ -276,7 +280,12 @@ func (r *registry) get(ctx context.Context, rf ref.Ref) (manifest.Manifest, erro
 	return m, nil
 }
 
-func (r *registry) put(ctx context.Context, rf ref.Ref, m manifest.Manifest) (bool, error) {
+type publishReceipt struct {
+	legacyUnknown bool
+	uncertain     bool
+}
+
+func (r *registry) put(ctx context.Context, rf ref.Ref, m manifest.Manifest) (publishReceipt, error) {
 	t := &requestTrace{publish: rf.Tag != ""}
 	client := r.rc
 	if t.publish {
@@ -284,8 +293,25 @@ func (r *registry) put(ctx context.Context, rf ref.Ref, m manifest.Manifest) (bo
 	}
 	err := client.ManifestPut(traced(ctx, t), rf, m)
 	// Timeouts and server failures can arrive after a durable remote write.
-	unknown := err != nil && t.sent && (t.status == 0 || t.status == 408 || t.status >= 500 || (t.status >= 200 && t.status < 300))
-	return unknown, t.failure(err)
+	status := t.putStatus
+	receipt := publishReceipt{
+		legacyUnknown: err != nil && t.sent && (status == 0 || status == 408 || status >= 500 || (status >= 200 && status < 300)),
+		// Only manifest completion and definite request rejection settle the remote operation.
+		uncertain: t.sent && !knownManifestPutResult(status),
+	}
+	return receipt, t.failure(err)
+}
+
+func knownManifestPutResult(status int) bool {
+	switch status {
+	case http.StatusCreated, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
+		http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusConflict, http.StatusPreconditionFailed,
+		http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity,
+		http.StatusTooManyRequests:
+		return true
+	default:
+		return false
+	}
 }
 
 func (r *registry) blobHead(ctx context.Context, rf ref.Ref, d descriptor.Descriptor) error {

@@ -19,7 +19,7 @@ type retryPlan struct {
 	round      int
 	child      *int64
 	matches    []config.Match
-	eligible   []config.Match
+	eligible   []observedMatch
 }
 
 func (s *Service) RetryBatch(ctx context.Context, id int64) (model.RetryResult, error) {
@@ -61,13 +61,17 @@ func (s *Service) RetryBatch(ctx context.Context, id int64) (model.RetryResult, 
 	if err != nil {
 		return result, model.ErrPolicyChanged
 	}
+	matches, err := s.observedMatches(ctx, key, plan.matches, 0)
+	if err != nil {
+		return result, err
+	}
 	digest, err := src.head(ctx, rf)
 	gone := errors.Is(err, missing)
 	if err != nil && !gone {
 		return result, model.ErrSourceUnavailable
 	}
 	if gone || digest != plan.digest {
-		_, err := s.recordObservation(ctx, key, digest, plan.matches, gone)
+		_, err := s.recordObservation(ctx, key, digest, matches, gone)
 		if err != nil && !errors.Is(err, sourceMissing) && !errors.Is(err, collision) {
 			return result, err
 		}
@@ -138,27 +142,39 @@ func (s *Service) planRetry(ctx context.Context, tx *sql.Tx, key tagKey, id int6
 		return plan, model.ErrBatchNotRetryable
 	}
 	// A newer batch can cover only a subset of targets, so test freshness per destination.
-	err = query(ctx, tx, `SELECT t.target,t.repository FROM target_tasks t JOIN batches b ON b.id=t.batch_id
+	var candidates []observedMatch
+	err = query(ctx, tx, `SELECT t.target,t.repository,t.owner_event_id FROM target_tasks t JOIN batches b ON b.id=t.batch_id
 		JOIN destinations d ON d.target=t.target AND d.repository=t.repository AND d.tag=b.tag
 		WHERE b.id=? AND t.state='failed' AND t.error<>'destination_ownership_conflict'
 		AND d.source=b.source AND d.source_repository=b.repository AND d.generation=b.generation AND d.revision=b.revision
-		AND d.digest=b.digest AND d.conflict_revision<>b.revision AND NOT EXISTS (
+		AND d.digest=b.digest AND d.owner_event_id=t.owner_event_id AND d.conflict_revision<>b.revision AND NOT EXISTS (
 			SELECT 1 FROM batches newer JOIN target_tasks next ON next.batch_id=newer.id
 			WHERE newer.source=b.source AND newer.repository=b.repository AND newer.tag=b.tag AND newer.generation=b.generation
 			AND newer.revision=b.revision AND newer.round>b.round AND next.target=t.target AND next.repository=t.repository
+			AND next.owner_event_id=t.owner_event_id
 		) ORDER BY t.id`, []any{id}, func(rows *sql.Rows) error {
 		var target, repo string
-		if err := rows.Scan(&target, &repo); err != nil {
+		var eventID int64
+		if err := rows.Scan(&target, &repo, &eventID); err != nil {
 			return err
 		}
 		i := slices.IndexFunc(plan.matches, func(m config.Match) bool { return m.Target == target && m.Repository == repo })
-		if i >= 0 && s.targets[target] != nil {
-			plan.eligible = append(plan.eligible, plan.matches[i])
+		if i >= 0 && s.targets[target] != nil && plan.matches[i].LastWriteWins == (eventID != 0) {
+			candidates = append(candidates, observedMatch{plan.matches[i], eventID})
 		}
 		return nil
 	})
 	if err != nil {
 		return plan, err
+	}
+	for _, m := range candidates {
+		blocked, err := s.publishBlocked(ctx, tx, tagKey{m.Target, m.Repository, key.tag}, m.LastWriteWins)
+		if err != nil {
+			return plan, err
+		}
+		if !blocked {
+			plan.eligible = append(plan.eligible, m)
+		}
 	}
 	if len(plan.eligible) == 0 {
 		return plan, model.ErrBatchNotRetryable

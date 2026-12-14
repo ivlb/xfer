@@ -308,7 +308,7 @@ func TestRetryBatchRevalidatesAfterHead(t *testing.T) {
 				if err := execute(ctx, s.db, `UPDATE destinations SET cooldown_until=0`); err != nil {
 					t.Fatal(err)
 				}
-				if err := s.probe(ctx, retryKey, observation{digest: digest, generation: 1, matches: []config.Match{{Target: "target", Repository: "demo"}}}); err != nil {
+				if err := s.probe(ctx, retryKey, observation{digest: digest, generation: 1, matches: []observedMatch{{Match: config.Match{Target: "target", Repository: "demo"}}}}); err != nil {
 					t.Fatal(err)
 				}
 			} else if err := execute(ctx, s.db, `UPDATE destinations SET source='other',conflict_revision=revision`); err != nil {

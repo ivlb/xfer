@@ -92,34 +92,70 @@ func anyGlob(globs []string, s string, repo bool) bool {
 	return false
 }
 
+var ErrMixedCollisionPolicies = errors.New("mixed destination collision policies")
+
+// MarshalJSON retains the representation of legacy policies in the revision hash.
+func (d Destination) MarshalJSON() ([]byte, error) {
+	type destination Destination
+	if d.PathMode == PathPreserve {
+		d.PathMode = ""
+	}
+	if d.CollisionPolicy == CollisionConflict {
+		d.CollisionPolicy = ""
+	}
+	return json.Marshal(destination(d))
+}
+
+func mappedRepository(d Destination, repo string, wildcard bool) (string, bool) {
+	rest, ok := strings.CutPrefix(repo, d.StripPrefix)
+	if !ok || rest == "" || (!wildcard && !ValidRepository(repo)) {
+		return "", false
+	}
+	if d.PathMode == PathDotFlatten {
+		rest = strings.ReplaceAll(rest, "/", ".")
+	}
+	mapped := d.Prefix + rest
+	return mapped, wildcard || ValidRepository(mapped)
+}
+
 func Matches(c *Config, source, repo, tag string) ([]Match, error) {
 	if !ValidRepository(repo) || !ValidTag(tag) {
 		return nil, errors.New("invalid source repository or tag")
 	}
 	type key struct{ target, repo string }
-	matches := map[key]map[string]bool{}
+	type routes struct {
+		channels      map[string]bool
+		lastWriteWins bool
+	}
+	matches := map[key]routes{}
 	for _, p := range c.Policies {
 		if !p.Enabled || p.Source != source || !anyGlob(p.Repositories, repo, true) || anyGlob(p.Exclude, tag, false) || (len(p.Include) > 0 && !anyGlob(p.Include, tag, false)) {
 			continue
 		}
 		for _, d := range p.Destinations {
-			rest, ok := strings.CutPrefix(repo, d.StripPrefix)
-			if !ok || rest == "" || !ValidRepository(d.Prefix+rest) {
+			mapped, ok := mappedRepository(d, repo, false)
+			if !ok {
 				return nil, errors.New("invalid mapped repository")
 			}
-			k := key{d.Target, d.Prefix + rest}
-			if matches[k] == nil {
-				matches[k] = map[string]bool{}
+			k := key{d.Target, mapped}
+			lastWriteWins := d.CollisionPolicy == CollisionLastWriteWins
+			route, exists := matches[k]
+			if exists && route.lastWriteWins != lastWriteWins {
+				return nil, ErrMixedCollisionPolicies
+			}
+			if !exists {
+				route = routes{channels: map[string]bool{}, lastWriteWins: lastWriteWins}
+				matches[k] = route
 			}
 			for _, ch := range p.Notify {
-				matches[k][ch] = true
+				route.channels[ch] = true
 			}
 		}
 	}
 	result := make([]Match, 0, len(matches))
-	for k, chs := range matches {
-		m := Match{Target: k.target, Repository: k.repo}
-		for ch := range chs {
+	for k, route := range matches {
+		m := Match{Target: k.target, Repository: k.repo, LastWriteWins: route.lastWriteWins}
+		for ch := range route.channels {
 			m.Channels = append(m.Channels, ch)
 		}
 		slices.Sort(m.Channels)
@@ -153,10 +189,25 @@ func Revision(c *Config) string {
 	return hex.EncodeToString(digest[:])
 }
 
+func mayMapRepository(d Destination, mapped string) bool {
+	rest, ok := strings.CutPrefix(mapped, d.Prefix)
+	return ok && rest != "" && (d.PathMode != PathDotFlatten || !strings.Contains(rest, "/"))
+}
+
+func destinationSpacesOverlap(a, b Destination) bool {
+	if a.Prefix == b.Prefix {
+		return true
+	}
+	return (a.PathMode != PathDotFlatten && strings.HasPrefix(b.Prefix, a.Prefix)) ||
+		(b.PathMode != PathDotFlatten && strings.HasPrefix(a.Prefix, b.Prefix))
+}
+
 func validateKnownMappings(c *Config) error {
 	type mapping struct {
-		source, repository string
+		repository, mapped string
+		wildcard           bool
 		policy             Policy
+		destination        Destination
 	}
 	seen := map[string][]mapping{}
 	for i, p := range c.Policies {
@@ -166,20 +217,34 @@ func validateKnownMappings(c *Config) error {
 		for _, repo := range p.Repositories {
 			wildcard := strings.ContainsAny(repo, "*?")
 			for j, d := range p.Destinations {
-				rest, ok := strings.CutPrefix(repo, d.StripPrefix)
-				if wildcard && !ok {
-					continue // The concrete repository is validated when observed.
+				field := fmt.Sprintf("POLICIES[%d].DESTINATIONS[%d]", i, j)
+				mapped, ok := mappedRepository(d, repo, wildcard)
+				if !ok && (!wildcard || strings.HasPrefix(repo, d.StripPrefix)) {
+					return invalid(field, "invalid repository mapping: check STRIP_PREFIX and PREFIX against REPOSITORIES")
 				}
-				if !ok || rest == "" || (!wildcard && !ValidRepository(d.Prefix+rest)) {
-					return invalid(fmt.Sprintf("POLICIES[%d].DESTINATIONS[%d]", i, j), "invalid repository mapping: check STRIP_PREFIX and PREFIX against REPOSITORIES")
-				}
-				key := d.Target + "/" + d.Prefix + rest
-				for _, old := range seen[key] {
-					if (old.source != p.Source || old.repository != repo) && tagsMayOverlap(old.policy, p) {
-						return invalid(fmt.Sprintf("POLICIES[%d].DESTINATIONS[%d]", i, j), "conflicting destination mapping")
+				lww := d.CollisionPolicy == CollisionLastWriteWins
+				for _, old := range seen[d.Target] {
+					oldLWW := old.destination.CollisionPolicy == CollisionLastWriteWins
+					if lww && oldLWW {
+						continue
+					}
+					overlap := mapped != "" && mapped == old.mapped
+					if lww != oldLWW {
+						switch {
+						case wildcard && old.wildcard:
+							overlap = destinationSpacesOverlap(d, old.destination)
+						case wildcard:
+							overlap = mayMapRepository(d, old.mapped)
+						case old.wildcard:
+							overlap = mayMapRepository(old.destination, mapped)
+						}
+					}
+					competing := lww != oldLWW || old.policy.Source != p.Source || old.repository != repo
+					if overlap && competing && tagsMayOverlap(old.policy, p) {
+						return invalid(field, "conflicting destination mapping")
 					}
 				}
-				seen[key] = append(seen[key], mapping{p.Source, repo, p})
+				seen[d.Target] = append(seen[d.Target], mapping{repo, mapped, wildcard, p, d})
 			}
 		}
 	}
