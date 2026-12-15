@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 func TestUpgradeV3PreservesProviderEventsTasksAndOutbox(t *testing.T) {

@@ -10,7 +10,7 @@ HTTP:
   #     TOKEN_ENV: NOVA_STACK_API_TOKEN
   #     PERMISSIONS: ["tasks:read", "tasks:retry"]
 STORAGE:
-  PATH: /var/lib/registry-sync/queue.db
+  PATH: /var/lib/xfer-sync/queue.db
 WORKERS:
   SYNC: 4
   NOTIFY: 1

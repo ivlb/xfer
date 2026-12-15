@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/httpapi"
-	"registry-sync/internal/notify"
-	"registry-sync/internal/service"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/httpapi"
+	"xfer-sync/internal/notify"
+	"xfer-sync/internal/service"
 )
 
 func main() {
@@ -52,7 +52,7 @@ func run(logger *slog.Logger) error {
 		command = os.Args[1]
 	}
 	if command == "healthcheck" {
-		addr := os.Getenv("REGISTRY_SYNC_HEALTH_URL")
+		addr := os.Getenv("XFER_SYNC_HEALTH_URL")
 		if addr == "" {
 			addr = "http://127.0.0.1:8080/health/ready"
 		}
@@ -67,7 +67,7 @@ func run(logger *slog.Logger) error {
 		}
 		return nil
 	}
-	path := os.Getenv("REGISTRY_SYNC_CONFIG")
+	path := os.Getenv("XFER_SYNC_CONFIG")
 	if path == "" {
 		path = "config.yaml"
 	}
@@ -160,7 +160,7 @@ func backup(ctx context.Context, source, destination string) error {
 		return errors.New("backup_open_failed")
 	}
 	defer db.Close()
-	stage, err := os.MkdirTemp(filepath.Dir(dst), ".registry-sync-backup-")
+	stage, err := os.MkdirTemp(filepath.Dir(dst), ".xfer-sync-backup-")
 	if err != nil {
 		return errors.New("backup_staging_failed")
 	}

@@ -39,7 +39,7 @@ sys.exit(1 if stage == os.environ["FAIL_AT"] else 0)
                 docker.chmod(0o700)
                 log = directory / "calls.jsonl"
                 env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"],
-                           LOCAL_IMAGE="registry-sync-ci:fixture-job",
+                           LOCAL_IMAGE="xfer-sync-ci:fixture-job",
                            REGISTRY="harbor.example.invalid:8443", DOCKER_USER="fixture-user",
                            DOCKER_PASSWORD="fixture-password", IMAGE_TAG=image_tag,
                            CALL_LOG=str(log), FAIL_AT=failure)
@@ -57,12 +57,12 @@ sys.exit(1 if stage == os.environ["FAIL_AT"] else 0)
                 self.assertFalse(Path(calls[0]["config"]).exists(), "credentials survived exit")
                 self.assertNotIn("fixture-password", result.stdout + result.stderr)
                 if not failure:
-                    image = "harbor.example.invalid:8443/public/registry-sync:" + image_tag
+                    image = "harbor.example.invalid:8443/public/xfer-sync:" + image_tag
                     self.assertEqual(calls[0]["args"], ["login", "harbor.example.invalid:8443", "--username", "fixture-user", "--password-stdin"])
-                    self.assertEqual(calls[1]["args"], ["tag", "registry-sync-ci:fixture-job", image])
+                    self.assertEqual(calls[1]["args"], ["tag", "xfer-sync-ci:fixture-job", image])
                     self.assertEqual(calls[2]["args"], ["push", image])
                     if image_tag == VERSION:
-                        latest = "harbor.example.invalid:8443/public/registry-sync:latest"
+                        latest = "harbor.example.invalid:8443/public/xfer-sync:latest"
                         self.assertEqual(calls[3]["args"], ["tag", image, latest])
                         self.assertEqual(calls[4]["args"], ["push", latest])
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Registry Sync configuration v1",
+  "title": "Xfer Sync configuration v1",
   "description": "YAML mapping after decoding. Runtime checks resolve each effective provider token reference, enforce unique source IDs/provider types, reject token reuse across sources and administrative/API scopes, validate endpoints/durations and reject cycles. Providers of the same source may share the source default token.",
   "type": "object",
   "additionalProperties": false,

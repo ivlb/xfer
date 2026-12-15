@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/service"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/service"
 )
 
 func TestStorageFailureLogDoesNotExposePath(t *testing.T) {
@@ -37,8 +37,8 @@ func TestStorageFailureLogDoesNotExposePath(t *testing.T) {
 }
 
 func TestCommandFailureDiagnostics(t *testing.T) {
-	if os.Getenv("REGISTRY_SYNC_TEST_COMMAND_PROCESS") == "1" {
-		os.Args = []string{"registry-sync", "check"}
+	if os.Getenv("XFER_SYNC_TEST_COMMAND_PROCESS") == "1" {
+		os.Args = []string{"xfer-sync", "check"}
 		main()
 		return
 	}
@@ -83,7 +83,7 @@ func TestCommandFailureDiagnostics(t *testing.T) {
 		{name: "YAML null", old: "SIGNING_SECRET_ENV: FEISHU_SIGNING_SECRET", replacement: "SIGNING_SECRET_ENV: null", field: "CHANNELS[0].SIGNING_SECRET_ENV", message: "aliases, merge keys and nulls are forbidden"},
 		{name: "YAML alias", old: "WEBHOOK_ENV: FEISHU_WEBHOOK_URL\n    SIGNING_SECRET_ENV: FEISHU_SIGNING_SECRET", replacement: "WEBHOOK_ENV: &ref FEISHU_WEBHOOK_URL\n    SIGNING_SECRET_ENV: *ref", field: "CHANNELS[0].SIGNING_SECRET_ENV", message: "aliases, merge keys and nulls are forbidden"},
 		{name: "YAML multiple documents", old: "NOTIFY: [releases]\n", replacement: "NOTIFY: [releases]\n\n---\nprivate-password-fixture", message: "configuration must contain one YAML document"},
-		{name: "unreadable file", message: "configuration file does not exist", field: "REGISTRY_SYNC_CONFIG"},
+		{name: "unreadable file", message: "configuration file does not exist", field: "XFER_SYNC_CONFIG"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			doc := string(raw)
@@ -99,8 +99,8 @@ func TestCommandFailureDiagnostics(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			t.Setenv("REGISTRY_SYNC_CONFIG", path)
-			t.Setenv("REGISTRY_SYNC_TEST_COMMAND_PROCESS", "1")
+			t.Setenv("XFER_SYNC_CONFIG", path)
+			t.Setenv("XFER_SYNC_TEST_COMMAND_PROCESS", "1")
 			if tc.env != "" {
 				t.Setenv(tc.env, tc.value)
 			}

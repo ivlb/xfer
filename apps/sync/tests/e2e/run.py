@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE = os.environ.get("ZOT_TEST_IMAGE", "ghcr.io/project-zot/zot-linux-amd64:v2.1.23")
 OUT = ROOT / "artifacts" / ("e2e-" + time.strftime("%Y%m%dT%H%M%S"))
 OUT.mkdir(parents=True)
-WORK = Path(tempfile.mkdtemp(prefix="registry-sync-e2e-"))
+WORK = Path(tempfile.mkdtemp(prefix="xfer-sync-e2e-"))
 containers, image_tags, passed = [], [], []
 process = None
 captures = []
@@ -132,7 +132,7 @@ try:
     app = f"http://127.0.0.1:{port}"
     endpoints = []
     for role in ("source", "target1", "target2"):
-        name = "registry-sync-e2e-" + role + "-" + uuid.uuid4().hex[:8]
+        name = "xfer-sync-e2e-" + role + "-" + uuid.uuid4().hex[:8]
         cfg = {"distSpecVersion": "1.1.1", "storage": {"rootDirectory": "/var/lib/registry"}, "http": {"address": "0.0.0.0", "port": "5000", "compat": ["docker2s2"]}, "log": {"level": "error"}}
         if role == "source":
             cfg["extensions"] = {"events": {"enable": True, "source": "zotregistry.dev", "sinks": [{"type": "http", "address": f"http://host.docker.internal:{port}/v1/events/zot/zot", "credentials": {"token": "fixture-webhook"}}, {"type": "http", "address": f"http://host.docker.internal:{capture.server_port}/capture", "credentials": {"token": "fixture-webhook"}}]}}
@@ -150,8 +150,8 @@ try:
     cfg = {"CONFIG_VERSION": 1, "HTTP": {"LISTEN": f"0.0.0.0:{port}", "METRICS_TOKEN_ENV": "TEST_METRICS", "ADMIN_TOKEN_ENV": "TEST_ADMIN", "MAX_BODY_BYTES": 1048576}, "STORAGE": {"PATH": str(WORK / "queue.db")}, "WORKERS": {"SYNC": 2, "NOTIFY": 1, "TASK_TIMEOUT": "15s", "MAX_ATTEMPTS": 3, "RETRY_BASE": "1s", "RETRY_MAX": "3s"}, "RECONCILE": {"INTERVAL": "2s"}, "SOURCES": [{"ID": "zot", "REGISTRY": source.removeprefix("http://"), "TEST_ONLY_HTTP": True, "WEBHOOK_TOKEN_ENV": "TEST_WEBHOOK", "EVENT_SOURCE": "zotregistry.dev", "EVENT_TYPE_PREFIX": "zotregistry"}], "TARGETS": [{"ID": "t1", "REGISTRY": target1.removeprefix("http://"), "TEST_ONLY_HTTP": True}, {"ID": "t2", "REGISTRY": target2.removeprefix("http://"), "TEST_ONLY_HTTP": True}], "CHANNELS": [], "POLICIES": [{"ID": "release", "ENABLED": True, "SOURCE": "zot", "REPOSITORIES": ["team/**"], "TAGS_INCLUDE": ["*"], "TAGS_EXCLUDE": ["*-dev"], "DESTINATIONS": [{"TARGET": "t1", "STRIP_PREFIX": "team/", "PREFIX": "mirror/"}, {"TARGET": "t2", "STRIP_PREFIX": "team/", "PREFIX": "mirror/"}], "NOTIFY": []}]}
     config_file = WORK / "sync.yaml"
     config_file.write_text(json.dumps(cfg))
-    env = dict(os.environ, REGISTRY_SYNC_CONFIG=str(config_file), TEST_WEBHOOK="fixture-webhook", TEST_ADMIN="fixture-admin", TEST_METRICS="fixture-metrics")
-    binary = str(ROOT / "bin/registry-sync")
+    env = dict(os.environ, XFER_SYNC_CONFIG=str(config_file), TEST_WEBHOOK="fixture-webhook", TEST_ADMIN="fixture-admin", TEST_METRICS="fixture-metrics")
+    binary = str(ROOT / "bin/xfer-sync")
     log = (OUT / "service.log").open("a")
 
     def start():

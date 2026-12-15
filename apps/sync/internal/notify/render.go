@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"registry-sync/internal/model"
+	"xfer-sync/internal/model"
 )
 
 type Options struct {
@@ -337,7 +337,7 @@ func nativeNotice(n model.Notification, o Options) ([]any, string) {
 		if index := strings.LastIndex(image, ":"); index > strings.LastIndex(image, "/") && !strings.Contains(image, "@") {
 			repository, tag = image[:index], image[index+1:]
 		}
-		content := "REGISTRY SYNC\n**" + value(repository) + "**"
+		content := "XFER SYNC\n**" + value(repository) + "**"
 		if tag != "" {
 			kind := localized{"镜像标签", "Image tag"}.text(o)
 			if strings.HasPrefix(strings.ToLower(tag), "sync-test-") {

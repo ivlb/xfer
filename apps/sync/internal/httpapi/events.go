@@ -16,8 +16,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 var (

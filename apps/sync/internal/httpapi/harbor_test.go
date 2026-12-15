@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 type harborFixture struct {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"registry-sync/internal/model"
+	"xfer-sync/internal/model"
 )
 
 func TestBatchesCursorFiltersAndFullTasks(t *testing.T) {

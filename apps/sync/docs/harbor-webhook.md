@@ -1,8 +1,8 @@
 # Harbor 2.14 Webhook 接入
 
-## 配置 Registry Sync
+## 配置 Xfer Sync
 
-在 `SOURCES` 增加以下条目，并增加引用 `SOURCE: harbor` 的同步策略。部署时将环境变量注入 Registry Sync 容器。源仓库私有时，为应用配置有权拉取相应镜像的账号。
+在 `SOURCES` 增加以下条目，并增加引用 `SOURCE: harbor` 的同步策略。部署时将环境变量注入 Xfer Sync 容器。源仓库私有时，为应用配置有权拉取相应镜像的账号。
 
 ```yaml
 - ID: harbor
@@ -13,14 +13,14 @@
   PASSWORD_ENV: HARBOR_PASSWORD
 ```
 
-`TYPE: harbor` 要求省略 `EVENT_SOURCE` 和 `EVENT_TYPE_PREFIX`。每个来源使用独立的 Token，Harbor 发来的 CloudEvents `source` 保留在数据库中参与去重。Registry Sync 根据 URL 中的 `sourceID` 和对应配置的 Token 鉴权。向错误类型的路由投递返回 `404 unknown_source`。
+`TYPE: harbor` 要求省略 `EVENT_SOURCE` 和 `EVENT_TYPE_PREFIX`。每个来源使用独立的 Token，Harbor 发来的 CloudEvents `source` 保留在数据库中参与去重。Xfer Sync 根据 URL 中的 `sourceID` 和对应配置的 Token 鉴权。向错误类型的路由投递返回 `404 unknown_source`。
 
 ## 在 Harbor 添加策略
 
 1. 以项目管理员身份进入 **Projects → 目标项目 → Webhooks**，添加并启用策略。若实例级 Webhook 已关闭，请由实例管理员启用 **Webhooks enabled**。
 2. **Notify Type** 选择 **HTTP**，**Payload Format** 选择 **Default** 或 **CloudEvents**。勾选 **Artifact pushed**。
-3. **Endpoint** 填 Registry Sync 的 HTTPS 地址，路径为 `/v1/events/harbor/{sourceID}`，例如 `https://sync.example.com/v1/events/harbor/harbor`。末段填写该来源的 `SOURCES[].ID`。
-4. **Auth Header** 填 `Bearer <token>` 或纯 `<token>`，使用 `HARBOR_WEBHOOK_TOKEN` 的值。Harbor 原样发送 `Authorization`，Registry Sync 只接受一个该请求头。保持 **Verify Remote Certificate** 启用并使用 Harbor 信任的证书。
+3. **Endpoint** 填 Xfer Sync 的 HTTPS 地址，路径为 `/v1/events/harbor/{sourceID}`，例如 `https://sync.example.com/v1/events/harbor/harbor`。末段填写该来源的 `SOURCES[].ID`。
+4. **Auth Header** 填 `Bearer <token>` 或纯 `<token>`，使用 `HARBOR_WEBHOOK_TOKEN` 的值。Harbor 原样发送 `Authorization`，Xfer Sync 只接受一个该请求头。保持 **Verify Remote Certificate** 启用并使用 Harbor 信任的证书。
 5. 推送一个符合策略的新标签，检查 `webhook_received` 日志及对应同步批次。`202 accepted` 表示事件已入库，同步结果以批次状态为准。
 
 Harbor v2.14.6 的 Webhook 投递默认只允许连接公网地址，并拒绝重定向。部署前确认所用 Harbor 版本允许访问 Endpoint。证书校验开关只影响 TLS 校验。详见 [v2.14.6 Webhook 客户端源码](https://github.com/goharbor/harbor/blob/f435c95078d017ec48cd185e393a47d1ba4c6e65/src/jobservice/job/impl/notification/http_helper.go#L65-L92)。

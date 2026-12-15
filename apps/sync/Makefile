@@ -14,7 +14,7 @@ check:
 	./scripts/check.sh
 build:
 	mkdir -p bin
-	cd $(APP) && CGO_ENABLED=0 go build -trimpath -o bin/registry-sync ./cmd/registry-sync
+	cd $(APP) && CGO_ENABLED=0 go build -trimpath -o bin/xfer-sync ./cmd/xfer-sync
 test-race:
 	cd $(APP) && go test -race ./...
 test-integration:

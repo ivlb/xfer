@@ -14,7 +14,7 @@
 Content-Type: application/json
 Ce-Specversion: 1.0
 Ce-Id: 42ba68c9-b2b7-421b-8005-d538f0a51624
-Ce-Source: https://registry-sync-fixture.example
+Ce-Source: https://xfer-sync-fixture.example
 Ce-Type: zotregistry.image.updated
 Authorization: Bearer fixture-only-token
 ```
@@ -33,7 +33,7 @@ Authorization: Bearer fixture-only-token
 
 ## 接收规则
 
-- Zot v2.1.23 HTTP sink 实测是 CloudEvents 1.0 binary：上下文在 Ce-* headers，body 为 data JSON。Structured 的 `application/cloudevents+json` 接收支持是 Registry Sync 自身功能，必须单独测试；此 Zot HTTP sink 没有 structured 发送配置。
+- Zot v2.1.23 HTTP sink 实测是 CloudEvents 1.0 binary：上下文在 Ce-* headers，body 为 data JSON。Structured 的 `application/cloudevents+json` 接收支持是 Xfer Sync 自身功能，必须单独测试；此 Zot HTTP sink 没有 structured 发送配置。
 - 要求 specversion=1.0、非空 id/source/type、合法 name/reference/digest/mediaType；精确接受配置的 typePrefix 对应 `image.updated`。`ce-source` 只做已配置 allowlist 验证和去重，不用作可请求地址。
 - 默认 `typePrefix=zotregistry`，默认 source 为 `zotregistry.dev`。多源服务依赖路由 sourceID 和配置绑定，不能信任 payload 自报 registry。
 - 默认事件还有 repository.created、image.deleted、image.lint_failed、image.scanned；经鉴权后记录 ignored，不传播删除。
@@ -50,7 +50,7 @@ Authorization: Bearer fixture-only-token
 {"type":"http","address":"https://sync.example/v1/events/zot/zot","credentials":{"token":"<运行时注入>"}}
 ```
 
-或 `headers.Authorization` 配置 Bearer 值。只用其中一种；SDK Header.Add 叠加会产生重复值。配置 username 时 credentials 优先使用 Basic，不能误认为 token 仍生效。Registry Sync 对重复 Authorization 拒绝，不取首个值猜测。
+或 `headers.Authorization` 配置 Bearer 值。只用其中一种；SDK Header.Add 叠加会产生重复值。配置 username 时 credentials 优先使用 Basic，不能误认为 token 仍生效。Xfer Sync 对重复 Authorization 拒绝，不取首个值猜测。
 
 Zot JSON 的 `<运行时注入>` 只是文档占位，不代表 Zot 会展开环境变量。部署时通过权限受限的生成配置/secret挂载注入，日志禁止输出完整配置；接入文档需验证实际启动路径。
 

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/httpapi"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/httpapi"
+	"xfer-sync/internal/model"
 )
 
 func TestMixedZotHarborWebhookPipeline(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"registry-sync/internal/config"
+	"xfer-sync/internal/config"
 )
 
 func TestRepositoryProtectionWithMixedPolicies(t *testing.T) {

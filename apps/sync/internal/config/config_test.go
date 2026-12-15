@@ -39,8 +39,8 @@ func TestLoadAndValidateExample(t *testing.T) {
 	}
 	legacyDoc := doc
 	for short, previous := range map[string]string{
-		"METRICS_TOKEN": "REGISTRY_SYNC_METRICS_TOKEN",
-		"ADMIN_TOKEN":   "REGISTRY_SYNC_ADMIN_TOKEN",
+		"METRICS_TOKEN": "XFER_SYNC_METRICS_TOKEN",
+		"ADMIN_TOKEN":   "XFER_SYNC_ADMIN_TOKEN",
 		"HUB_TOKEN":     "ZOT_WEBHOOK_TOKEN",
 	} {
 		t.Setenv(previous, env[short])
@@ -111,7 +111,7 @@ func TestLoadAndValidateExample(t *testing.T) {
 		"invalid endpoint":         strings.Replace(doc, "hub.example.invalid", "user:secret@hub.example.invalid/path", 1),
 		"invalid duration":         strings.Replace(doc, "TASK_TIMEOUT: 30m", "TASK_TIMEOUT: 30", 1),
 		"invalid reconcile switch": strings.Replace(doc, "  ENABLED: false", "  ENABLED: invalid", 1),
-		"missing secret":           strings.Replace(doc, "WEBHOOK_TOKEN_ENV: HUB_TOKEN", "WEBHOOK_TOKEN_ENV: NO_SUCH_REGISTRY_SYNC_TEST_TOKEN_5783", 1),
+		"missing secret":           strings.Replace(doc, "WEBHOOK_TOKEN_ENV: HUB_TOKEN", "WEBHOOK_TOKEN_ENV: NO_SUCH_XFER_SYNC_TEST_TOKEN_5783", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := load(invalid); err == nil || strings.Contains(err.Error(), "user:secret") {

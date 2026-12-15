@@ -16,7 +16,7 @@ HTTP:
   ADMIN_TOKEN_ENV: ADMIN_TOKEN
   MAX_BODY_BYTES: 1048576
 STORAGE:
-  PATH: /var/lib/registry-sync/queue.db
+  PATH: /var/lib/xfer-sync/queue.db
 WORKERS:
   SYNC: 4
   NOTIFY: 1
@@ -97,7 +97,7 @@ POLICIES:
 - `STRIP_PREFIX` 必须与实际路径前缀吻合，去除后加 `PREFIX`，不做隐式字符串替换。`team/api:v1` 在示例中变成 `company/api:v1` 和 `production/api:v1`。
 - 相同目标映射去重；不同源映射到同一目的 Tag 为冲突。最终路径必须符合 OCI 名称约束；不能以 `..`、协议前缀或空路径逃出配置命名空间。
 - registry 身份通过明确 ID 引用，拒绝循环/自身同步；端点比较会规范化主机名和默认端口，无法识别经 DNS 或反向代理指向同一实例的不同主机名。
-- 环境变量只从显式 `*_ENV` 引用取值；缺失即失败。`REGISTRY_SYNC_CONFIG` 指定 YAML 文件路径。配置中不得接受明文密码或机器人 URL。
+- 环境变量只从显式 `*_ENV` 引用取值；缺失即失败。`XFER_SYNC_CONFIG` 指定 YAML 文件路径。配置中不得接受明文密码或机器人 URL。
 - 飞书机器人未开启签名校验时，省略渠道的 `SIGNING_SECRET_ENV`，发送的 JSON 不含 `timestamp`、`sign`。开启签名校验时填写该字段，并注入对应非空密钥环境变量；显式空引用（`SIGNING_SECRET_ENV: ""`）、已配置引用但变量缺失或为空仍启动失败，不自动退回无签名。钉钉渠道仍要求签名密钥。
 - 默认生产必须 HTTPS；开发专用 HTTP/自签 CA 配置在 M0 契约中明确，不能隐式关闭 TLS 验证。
 

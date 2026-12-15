@@ -22,7 +22,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-volume=$(docker volume create --label registry-sync.ci=true)
+volume=$(docker volume create --label xfer-sync.ci=true)
 work=$(docker volume inspect --format '{{.Mountpoint}}' "$volume")
 # Bind paths used by the existing E2E tests must also exist on the daemon host.
 case "$work" in /*) ;; *) echo 'Docker volume has no absolute local mountpoint' >&2; exit 1 ;; esac
@@ -30,7 +30,7 @@ container=$(docker create --network host --user 0:0 \
     --mount "type=volume,source=$volume,target=$work" \
     --mount type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock \
     --workdir "$work" \
-    -e LOCAL_IMAGE -e "REGISTRY_SYNC_TEST_IMAGE=$LOCAL_IMAGE" \
+    -e LOCAL_IMAGE -e "XFER_SYNC_TEST_IMAGE=$LOCAL_IMAGE" \
     -e "BUILD_IMAGE=$CI_IMAGE" -e ZOT_TEST_IMAGE \
     -e HTTP_PROXY -e HTTPS_PROXY -e "NO_PROXY=${NO_PROXY:-127.0.0.1,localhost}" \
     "$CI_IMAGE" sh -ec '

@@ -8,7 +8,7 @@ make sync-setup sync-check sync-test-race sync-build
 npm --prefix apps/web ci --ignore-scripts
 make web-build
 make sync-image LOCAL_IMAGE=xfer-sync:1.3.2
-REGISTRY_SYNC_TEST_IMAGE=xfer-sync:1.3.2 make sync-test-container sync-test-notification
+XFER_SYNC_TEST_IMAGE=xfer-sync:1.3.2 make sync-test-container sync-test-notification
 ```
 
 根 `make check` 包含格式、Shell 语法、Go vet、Relay 测试与隔离安装生命周期，不包含 Sync，也不证明真实云端连通。Sync 容器回归仅创建并清理自己的隔离容器、网络和卷；它验证本地 Registry 同步与 HTTPS 通知捕获，不发送真实群消息。
@@ -25,7 +25,7 @@ XFER_RELEASE_BASE_URL=https://xfer.vlb.cn/releases XFER_VERSION="$(cat VERSION)"
 
 固定归档与同名 SHA256 位于 `dist/releases/<version>/`；`latest/` 为安装兼容别名。安装脚本固定正式版本，单行入口是 `curl -fsSL https://xfer.vlb.cn/install.sh | sh`。安装失败保留原程序；缺 PATH 时只处理默认 Bash/Zsh 的普通启动文件，当前终端使用安装器打印的完整路径。未知 Shell、ZDOTDIR、自定义安装目录与符号链接配置由用户配置。
 
-Sync 使用 Docker build context `apps/sync`。镜像 OCI labels 的 version 来自 `apps/sync/VERSION`，revision 来自当前完整 Git SHA。从该镜像执行 `docker save | gzip` 生成固定版本归档及 SHA256，官网提供可校验、可隔离运行的下载。Registry 发布是独立步骤：须先核对目标命名空间权限及标签不存在，发布后独立读取 digest，并检查匿名读取；不得为了发布改变访问策略。`make sync-release-image` 保留源项目的人工入口与稳定标签/alias 语义，默认目标仍是原 `public/registry-sync`，不会在 CI 中执行；发布 `public/xfer-sync` 时须明确选择目标路径，不能误用该入口或覆盖已有标签。
+Sync 使用 Docker build context `apps/sync`。镜像 OCI labels 的 version 来自 `apps/sync/VERSION`，revision 来自当前完整 Git SHA。从该镜像执行 `docker save | gzip` 生成固定版本归档及 SHA256，官网提供可校验、可隔离运行的下载。Registry 发布是独立步骤：须先核对目标命名空间权限及标签不存在，发布后独立读取 digest，并检查匿名读取；不得为了发布改变访问策略。`make sync-release-image` 的人工发布目标统一为 `public/xfer-sync`，保留固定标签和 alias 规则。CI 不执行发布；发布前须核对目标和权限，避免覆盖已有固定标签。
 
 ## 官网部署与回滚
 

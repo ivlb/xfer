@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 func TestOwnershipRejectsManifestSubjectBeforeWriting(t *testing.T) {

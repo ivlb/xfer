@@ -9,12 +9,12 @@ import (
 )
 
 var (
-	queueDepth       = prometheus.NewDesc("registry_sync_queue_depth", "Persisted nonterminal jobs by queue and state.", []string{"queue", "state"}, nil)
-	oldestWait       = prometheus.NewDesc("registry_sync_queue_oldest_wait_seconds", "Age of the oldest pending or retrying job.", []string{"queue"}, nil)
-	retries          = prometheus.NewDesc("registry_sync_queue_retries_total", "Persisted attempts beyond the first attempt.", []string{"queue"}, nil)
-	syncResults      = prometheus.NewDesc("registry_sync_task_results_total", "Persisted terminal mirror tasks.", []string{"target", "state", "error_code"}, nil)
-	notifyResults    = prometheus.NewDesc("registry_sync_notification_results_total", "Persisted terminal deliveries.", []string{"channel", "state"}, nil)
-	reconcileSuccess = prometheus.NewDesc("registry_sync_reconcile_last_success_timestamp_seconds", "Most recent successful scan by configured source.", []string{"source"}, nil)
+	queueDepth       = prometheus.NewDesc("xfer_sync_queue_depth", "Persisted nonterminal jobs by queue and state.", []string{"queue", "state"}, nil)
+	oldestWait       = prometheus.NewDesc("xfer_sync_queue_oldest_wait_seconds", "Age of the oldest pending or retrying job.", []string{"queue"}, nil)
+	retries          = prometheus.NewDesc("xfer_sync_queue_retries_total", "Persisted attempts beyond the first attempt.", []string{"queue"}, nil)
+	syncResults      = prometheus.NewDesc("xfer_sync_task_results_total", "Persisted terminal mirror tasks.", []string{"target", "state", "error_code"}, nil)
+	notifyResults    = prometheus.NewDesc("xfer_sync_notification_results_total", "Persisted terminal deliveries.", []string{"channel", "state"}, nil)
+	reconcileSuccess = prometheus.NewDesc("xfer_sync_reconcile_last_success_timestamp_seconds", "Most recent successful scan by configured source.", []string{"source"}, nil)
 )
 
 func (s *Service) Describe(ch chan<- *prometheus.Desc) {

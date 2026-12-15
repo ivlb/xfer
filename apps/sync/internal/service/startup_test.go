@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"registry-sync/internal/config"
+	"xfer-sync/internal/config"
 )
 
 func TestAutomaticMigrationRejectsUnsupportedSchemaAndRollsBack(t *testing.T) {

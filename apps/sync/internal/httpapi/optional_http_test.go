@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"registry-sync/internal/config"
+	"xfer-sync/internal/config"
 )
 
 func TestOptionalHTTPRoutesAndScopedClients(t *testing.T) {

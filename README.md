@@ -235,9 +235,9 @@ make check build                         # Relay CLI 与安装生命周期
 make web-build                           # 官网 -> apps/web/dist
 make sync-setup sync-check sync-test-race sync-build
 make sync-image LOCAL_IMAGE=xfer-sync:1.3.2
-REGISTRY_SYNC_TEST_IMAGE=xfer-sync:1.3.2 make sync-test-container sync-test-notification
+XFER_SYNC_TEST_IMAGE=xfer-sync:1.3.2 make sync-test-container sync-test-notification
 ```
 
-Sync 沿用 registry-sync 模块名、二进制，使用独立的 1.3.2 VERSION/CHANGELOG、serve/healthcheck、通知模板与持久队列契约。Docker 构建上下文是 apps/sync，运行配置和脱敏示例见 [Sync 部署指南](apps/sync/docs/deployment.md)。根 make check 只检查 Relay；Sync 使用独立 make sync-check。现有官网包由 make web-release VERSION=... 打包 xfer；Sync 镜像人工发布入口是 make sync-release-image，CI 只跑验证，不自动发布和部署。
+Sync 模块名、二进制和镜像统一为 xfer-sync，使用独立的 1.3.2 VERSION/CHANGELOG、serve/healthcheck、通知模板与持久队列契约。Docker 构建上下文是 apps/sync，运行配置和脱敏示例见 [Sync 部署指南](apps/sync/docs/deployment.md)。根 make check 只检查 Relay；Sync 使用独立 make sync-check。现有官网包由 make web-release VERSION=... 打包 xfer；Sync 镜像人工发布入口是 make sync-release-image，CI 只跑验证，不自动发布和部署。
 
-[来源与授权说明](apps/sync/SOURCE.md)保留原始提交与作者归属。Sync 1.3.2 的固定 linux/amd64 归档、SHA256 与完整启动步骤见[官网 Sync 指南](https://xfer.vlb.cn/#sync)。云 Registry、真实 Kodo、群机器人与各部署环境应分别验证。
+[来源与授权说明](apps/sync/SOURCE.md)保留原始提交与作者归属。统一命名候选尚未发布，当前配置需搭配当前源码构建的镜像。旧固定版本使用其发布 revision 的配置与入口，更名和数据卷复用见[部署说明](apps/sync/docs/deployment.md)。云 Registry、真实 Kodo、群机器人与各部署环境应分别验证。

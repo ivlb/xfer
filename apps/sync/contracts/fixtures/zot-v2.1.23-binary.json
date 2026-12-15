@@ -1,7 +1,7 @@
 {
   "headers": {
     "Ce-Id": "42ba68c9-b2b7-421b-8005-d538f0a51624",
-    "Ce-Source": "https://registry-sync-fixture.example",
+    "Ce-Source": "https://xfer-sync-fixture.example",
     "Ce-Specversion": "1.0",
     "Ce-Time": "2026-11-29T10:37:34.747269147Z",
     "Ce-Type": "zotregistry.image.updated",

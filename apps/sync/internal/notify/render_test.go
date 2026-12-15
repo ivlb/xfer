@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"registry-sync/internal/model"
+	"xfer-sync/internal/model"
 )
 
 func exampleNotice(state string) model.Notification {

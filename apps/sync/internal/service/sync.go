@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"registry-sync/internal/config"
+	"xfer-sync/internal/config"
 )
 
 var (

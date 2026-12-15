@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"registry-sync/internal/model"
+	"xfer-sync/internal/model"
 )
 
 func TestWebhookOnlyDoesNotScanHistoryOrRepairFailures(t *testing.T) {

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Unify the module, executable, container entrypoint and image under `xfer-sync`; runtime variables use `XFER_SYNC_` and metrics use `xfer_sync_`.
+- Use `/etc/xfer-sync` and `/var/lib/xfer-sync` in current deployment examples. Reuse the existing data volume explicitly when changing the Compose project name. The legacy on-disk directory lock remains compatible with earlier binaries.
+
 ### Added
 
 - Add opt-in destination path flattening and last-write-wins ownership for tagged events.

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"registry-sync/internal/model"
+	"xfer-sync/internal/model"
 )
 
 const directRetry = `(SELECT child.id FROM batches child

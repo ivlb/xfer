@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"registry-sync/internal/model"
+	"xfer-sync/internal/model"
 )
 
 func TestSyncLifecycleLogs(t *testing.T) {

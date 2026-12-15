@@ -22,11 +22,11 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "artifacts" / ("notification-card-" + time.strftime("%Y%m%dT%H%M%S"))
 OUT.mkdir(parents=True)
-WORK = Path(tempfile.mkdtemp(prefix="registry-sync-notice-"))
-RUN = "registry-sync-notice-" + uuid.uuid4().hex[:8]
+WORK = Path(tempfile.mkdtemp(prefix="xfer-sync-notice-"))
+RUN = "xfer-sync-notice-" + uuid.uuid4().hex[:8]
 ZOT = os.environ.get("ZOT_TEST_IMAGE", "ghcr.io/project-zot/zot-linux-amd64:v2.1.23")
 MEDIA = "application/vnd.oci.image.manifest.v1+json"
-IMAGES = {"fixed": os.environ.get("REGISTRY_SYNC_TEST_IMAGE", "registry-sync:1.3.1-xfer-local")}
+IMAGES = {"fixed": os.environ.get("XFER_SYNC_TEST_IMAGE", "xfer-sync:1.3.2")}
 assert not sys.argv[1:], "local capture only; no external send mode"
 TEST_TAG = "sync-test-notification-card"
 containers, volumes, captures, results = [], [], {}, {}
@@ -91,7 +91,7 @@ def assert_layout(payload, dig, tag="sync-test-notification-card"):
         columns = row["columns"]
         content = columns[0]["elements"][0]["content"]
         assert "✅ **" + name + "**" in content and "成功" in content
-        assert host + "/work/registry-sync-smoke:" + tag in content
+        assert host + "/work/xfer-sync-smoke:" + tag in content
         elapsed = columns[1]["elements"][0]
         assert elapsed["text_align"] == "right" and elapsed["content"] and elapsed["content"].endswith(("s", "ms", "µs"))
     short = dig[:13] + "…" + dig[-6:]
@@ -110,7 +110,7 @@ def assert_layout(payload, dig, tag="sync-test-notification-card"):
 
 
 try:
-    run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(WORK / "key.pem"), "-out", str(WORK / "ca.pem"), "-days", "1", "-subj", "/CN=registry-sync-local-capture", "-addext", "subjectAltName=DNS:host.docker.internal,IP:127.0.0.1")
+    run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(WORK / "key.pem"), "-out", str(WORK / "ca.pem"), "-days", "1", "-subj", "/CN=xfer-sync-local-capture", "-addext", "subjectAltName=DNS:host.docker.internal,IP:127.0.0.1")
     capture = http.server.ThreadingHTTPServer(("0.0.0.0", 0), Capture)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(WORK / "ca.pem", WORK / "key.pem")
@@ -128,8 +128,8 @@ try:
         wait(lambda: request("GET", registries[alias] + "/v2/")[0] == 200, alias)
     for lane, image in IMAGES.items():
         identity = json.loads(run("docker", "image", "inspect", image))[0]
-        assert identity["Config"]["Labels"]["org.opencontainers.image.revision"] == os.environ["REGISTRY_SYNC_TEST_REVISION"]
-        repo, tag = "work/registry-sync-smoke", TEST_TAG
+        assert identity["Config"]["Labels"]["org.opencontainers.image.revision"] == os.environ["XFER_SYNC_TEST_REVISION"]
+        repo, tag = "work/xfer-sync-smoke", TEST_TAG
         source = registries["source-zot"]
         blob = json.dumps({"architecture": "amd64", "os": "linux", "rootfs": {"type": "layers", "diff_ids": []}, "config": {"Labels": {"fixture_lane": lane}}}).encode()
         status, headers, _ = request("POST", f"{source}/v2/{repo}/blobs/uploads/")
@@ -141,14 +141,14 @@ try:
         provider = {"TYPE": "zot", "EVENT_SOURCE": "https://hub.example.invalid", "EVENT_TYPE_PREFIX": "zotregistry"}
         src = {"ID": "hub", "REGISTRY": "source-zot:5000", "TEST_ONLY_HTTP": True, "WEBHOOK_TOKEN_ENV": "TEST_HUB"}
         src["PROVIDERS"] = [provider, {"TYPE": "harbor"}]
-        cfg = {"CONFIG_VERSION": 1, "HTTP": {"LISTEN": ":8080", "MAX_BODY_BYTES": 1048576, "METRICS_TOKEN_ENV": "TEST_METRICS", "ADMIN_TOKEN_ENV": "TEST_ADMIN"}, "STORAGE": {"PATH": "/var/lib/registry-sync/queue.db"}, "WORKERS": {"SYNC": 4, "NOTIFY": 1, "TASK_TIMEOUT": "10s", "MAX_ATTEMPTS": 3, "RETRY_BASE": "100ms", "RETRY_MAX": "1s"}, "RECONCILE": {"ENABLED": False, "INTERVAL": "1h"}, "SOURCES": [src], "TARGETS": [{"ID": id, "REGISTRY": host + ":5000", "TEST_ONLY_HTTP": True} for id, host in (("acr", "target-a"), ("tcr", "target-b"))], "CHANNELS": [{"ID": "capture", "TYPE": "feishu", "WEBHOOK_ENV": "TEST_WEBHOOK", "STYLE": "standard", "FORMAT": "native", "LANGUAGE": "zh-CN", "TIMEZONE": "Asia/Taipei", "SOURCE_URLS": {"hub": "https://hub.example.invalid"}}], "POLICIES": [{"ID": "warm", "SOURCE": "hub", "ENABLED": True, "REPOSITORIES": [repo], "TAGS_INCLUDE": ["warm-*"], "DESTINATIONS": [{"TARGET": "acr"}]}, {"ID": "notice", "SOURCE": "hub", "ENABLED": True, "REPOSITORIES": [repo], "TAGS_INCLUDE": [tag], "DESTINATIONS": [{"TARGET": "acr"}, {"TARGET": "tcr"}], "NOTIFY": ["capture"]}]}
+        cfg = {"CONFIG_VERSION": 1, "HTTP": {"LISTEN": ":8080", "MAX_BODY_BYTES": 1048576, "METRICS_TOKEN_ENV": "TEST_METRICS", "ADMIN_TOKEN_ENV": "TEST_ADMIN"}, "STORAGE": {"PATH": "/var/lib/xfer-sync/queue.db"}, "WORKERS": {"SYNC": 4, "NOTIFY": 1, "TASK_TIMEOUT": "10s", "MAX_ATTEMPTS": 3, "RETRY_BASE": "100ms", "RETRY_MAX": "1s"}, "RECONCILE": {"ENABLED": False, "INTERVAL": "1h"}, "SOURCES": [src], "TARGETS": [{"ID": id, "REGISTRY": host + ":5000", "TEST_ONLY_HTTP": True} for id, host in (("acr", "target-a"), ("tcr", "target-b"))], "CHANNELS": [{"ID": "capture", "TYPE": "feishu", "WEBHOOK_ENV": "TEST_WEBHOOK", "STYLE": "standard", "FORMAT": "native", "LANGUAGE": "zh-CN", "TIMEZONE": "Asia/Taipei", "SOURCE_URLS": {"hub": "https://hub.example.invalid"}}], "POLICIES": [{"ID": "warm", "SOURCE": "hub", "ENABLED": True, "REPOSITORIES": [repo], "TAGS_INCLUDE": ["warm-*"], "DESTINATIONS": [{"TARGET": "acr"}]}, {"ID": "notice", "SOURCE": "hub", "ENABLED": True, "REPOSITORIES": [repo], "TAGS_INCLUDE": [tag], "DESTINATIONS": [{"TARGET": "acr"}, {"TARGET": "tcr"}], "NOTIFY": ["capture"]}]}
         config_path, env_path = WORK / (lane + ".json"), WORK / (lane + ".env")
         config_path.write_text(json.dumps(cfg))
-        env_path.write_text(f"REGISTRY_SYNC_CONFIG=/etc/registry-sync/config.json\nSSL_CERT_FILE=/etc/ssl/certs/local-capture.pem\nTEST_HUB=synthetic-local-hub\nTEST_METRICS=synthetic-local-metrics\nTEST_ADMIN=synthetic-local-admin\nTEST_WEBHOOK=https://host.docker.internal:{capture.server_port}/capture/{lane}\n")
+        env_path.write_text(f"XFER_SYNC_CONFIG=/etc/xfer-sync/config.json\nSSL_CERT_FILE=/etc/ssl/certs/local-capture.pem\nTEST_HUB=synthetic-local-hub\nTEST_METRICS=synthetic-local-metrics\nTEST_ADMIN=synthetic-local-admin\nTEST_WEBHOOK=https://host.docker.internal:{capture.server_port}/capture/{lane}\n")
         name, volume = RUN + "-" + lane, RUN + "-" + lane + "-data"
         run("docker", "volume", "create", volume)
         volumes.append(volume)
-        run("docker", "run", "-d", "--name", name, "--network", RUN, "--add-host", "host.docker.internal:host-gateway", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--env-file", str(env_path), "-p", "127.0.0.1::8080", "--mount", f"type=bind,source={config_path},target=/etc/registry-sync/config.json,readonly", "--mount", f"type=bind,source={WORK / 'ca.pem'},target=/etc/ssl/certs/local-capture.pem,readonly", "--mount", f"type=volume,source={volume},target=/var/lib/registry-sync", image, "serve")
+        run("docker", "run", "-d", "--name", name, "--network", RUN, "--add-host", "host.docker.internal:host-gateway", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--env-file", str(env_path), "-p", "127.0.0.1::8080", "--mount", f"type=bind,source={config_path},target=/etc/xfer-sync/config.json,readonly", "--mount", f"type=bind,source={WORK / 'ca.pem'},target=/etc/ssl/certs/local-capture.pem,readonly", "--mount", f"type=volume,source={volume},target=/var/lib/xfer-sync", image, "serve")
         containers.append(name)
         app = "http://" + run("docker", "port", name, "8080/tcp")
         wait(lambda: request("GET", app + "/health/ready")[0] == 200, lane + " ready")
@@ -172,13 +172,13 @@ try:
             status, _, actual = request("GET", f"{registries[target]}/v2/{repo}/manifests/{tag}", headers={"Accept": MEDIA})
             assert status == 200 and digest(actual) == dig
         wait(lambda: bool(captures.get(lane)), "real outbox HTTPS delivery")
-        wait(lambda: 'registry_sync_notification_results_total{channel="capture",state="sent"} 1' in request("GET", app + "/metrics", headers={"Authorization": "Bearer synthetic-local-metrics"})[2].decode(), "durable notification sent before stopping serve")
+        wait(lambda: 'xfer_sync_notification_results_total{channel="capture",state="sent"} 1' in request("GET", app + "/metrics", headers={"Authorization": "Bearer synthetic-local-metrics"})[2].decode(), "durable notification sent before stopping serve")
         assert len(captures[lane]) == 1
         payload = captures[lane][0]
         (OUT / (lane + "-payload.json")).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
         assert_layout(payload, dig, tag)
         run("docker", "stop", "--time", "10", name)
-        run("docker", "cp", name + ":/var/lib/registry-sync/queue.db", str(OUT / (lane + "-queue.db")))
+        run("docker", "cp", name + ":/var/lib/xfer-sync/queue.db", str(OUT / (lane + "-queue.db")))
         with sqlite3.connect(OUT / (lane + "-queue.db")) as db:
             assert db.execute("SELECT state FROM notifications WHERE batch_id=19").fetchall() == [("sent",)]
         results[lane] = {"image": image, "image_id": identity["Id"], "revision": identity["Config"]["Labels"]["org.opencontainers.image.revision"], "batch": batch, "target_digests": [dig, dig], "outbox": "sent", "captures": 1, "approved_layout": True}

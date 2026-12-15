@@ -86,6 +86,6 @@ with tempfile.TemporaryDirectory(prefix='xfer-browser-') as directory:
         print(f'PASS {width}px paths, anchors, keyboard, themes, overflow and console', flush=True)
     subprocess.run(['docker', 'compose', '--env-file', '.env', '-f', 'compose.yaml', 'config', '--quiet'], cwd=root, check=True)
     print('PASS copied Compose parses with copied .env and config.yaml', flush=True)
-    image = next(line.split('=', 1)[1] for line in (root / '.env').read_text().splitlines() if line.startswith('REGISTRY_SYNC_IMAGE='))
-    subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--platform', 'linux/amd64', '--env-file', str(root / '.env'), '-e', 'REGISTRY_SYNC_CONFIG=/etc/registry-sync/config.yaml', '--mount', f'type=bind,source={root / "config.yaml"},target=/etc/registry-sync/config.yaml,readonly', image, 'check'], check=True)
+    image = next(line.split('=', 1)[1] for line in (root / '.env').read_text().splitlines() if line.startswith('XFER_SYNC_IMAGE='))
+    subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--platform', 'linux/amd64', '--env-file', str(root / '.env'), '-e', 'XFER_SYNC_CONFIG=/etc/xfer-sync/config.yaml', '--mount', f'type=bind,source={root / "config.yaml"},target=/etc/xfer-sync/config.yaml,readonly', image, 'check'], check=True)
     print('PASS copied Sync configuration accepted by pinned public container check without network', flush=True)

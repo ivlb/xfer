@@ -1,4 +1,4 @@
-# Registry Sync 技术方案
+# Xfer Sync 技术方案
 
 状态：独立审查后修订，用户已确认 Zot 2.1.23、目标Tag独占写入与最终一致。核实日期：2026-11-29。
 规范真源及差异见 [根 AISTD 接入报告](../../../AISTD-ADOPTION.md)；迁入边界见 [来源说明](../SOURCE.md)。
@@ -20,7 +20,7 @@ Sync 为单仓 apps/sync 下的独立 Go module，不创建共享 packages。
 
 | 路径（待实现） | 职责/所有权 |
 | --- | --- |
-| `cmd/registry-sync` | 配置、依赖装配、信号、退出；迁移/检查/运行子命令 |
+| `cmd/xfer-sync` | 配置、依赖装配、信号、退出；迁移/检查/运行子命令 |
 | `internal/config` | 严格 YAML 解码、环境变量取值、语义验证；不保存 secret 展开结果 |
 | `internal/httpapi`（事件解析） | 两种 CloudEvents 编码归一化、字段验证；不调用 Registry |
 | `internal/config`（策略） | Repository/Tag 匹配、映射、冲突检测；纯逻辑 |

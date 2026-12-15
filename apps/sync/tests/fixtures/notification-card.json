@@ -7,7 +7,7 @@
       {
         "tag": "div",
         "text": {
-          "content": "REGISTRY SYNC\n**work/registry-sync-smoke**\nsync-test-notification-card · 测试标签",
+          "content": "XFER SYNC\n**work/xfer-sync-smoke**\nsync-test-notification-card · 测试标签",
           "tag": "lark_md"
         }
       },
@@ -59,7 +59,7 @@
           {
             "elements": [
               {
-                "content": "✅ **ACR** · 成功\ntarget-a:5000/work/registry-sync-smoke:sync-test-notification-card",
+                "content": "✅ **ACR** · 成功\ntarget-a:5000/work/xfer-sync-smoke:sync-test-notification-card",
                 "tag": "markdown"
               }
             ],
@@ -91,7 +91,7 @@
           {
             "elements": [
               {
-                "content": "✅ **TCR** · 成功\ntarget-b:5000/work/registry-sync-smoke:sync-test-notification-card",
+                "content": "✅ **TCR** · 成功\ntarget-b:5000/work/xfer-sync-smoke:sync-test-notification-card",
                 "tag": "markdown"
               }
             ],

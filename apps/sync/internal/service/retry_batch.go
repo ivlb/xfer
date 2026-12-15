@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 const batchRetryCooldown = 5 * time.Second

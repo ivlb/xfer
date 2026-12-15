@@ -1,13 +1,13 @@
-name: registry-sync
+name: xfer-sync
 x-common: &common
-  image: ${REGISTRY_SYNC_IMAGE:?Set REGISTRY_SYNC_IMAGE to a verified image}
+  image: ${XFER_SYNC_IMAGE:?Set XFER_SYNC_IMAGE to a verified image}
   # Pass HUB_USERNAME/HUB_PASSWORD/HUB_TOKEN and any explicit provider token overrides.
   env_file: .env
   environment:
-    REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml
+    XFER_SYNC_CONFIG: /etc/xfer-sync/config.yaml
   volumes:
-    - ./config.yaml:/etc/registry-sync/config.yaml:ro
-    - queue:/var/lib/registry-sync
+    - ./config.yaml:/etc/xfer-sync/config.yaml:ro
+    - queue:/var/lib/xfer-sync
   read_only: true
   tmpfs:
     - /tmp:mode=1777,size=32m
@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 20s
     healthcheck:
-      test: [CMD, /registry-sync, healthcheck]
+      test: [CMD, /xfer-sync, healthcheck]
       interval: 15s
       timeout: 5s
       retries: 3

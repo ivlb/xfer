@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/httpapi"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/httpapi"
 )
 
 func TestLogicalSourceProvidersPipeline(t *testing.T) {

@@ -20,7 +20,7 @@ case "$IMAGE_TAG" in
     fi
     ;;
 esac
-image="$REGISTRY/public/registry-sync:$IMAGE_TAG"
+image="$REGISTRY/public/xfer-sync:$IMAGE_TAG"
 # Keep login credentials out of the runner's persistent Docker configuration.
 umask 077
 DOCKER_CONFIG=$(mktemp -d)
@@ -28,13 +28,13 @@ export DOCKER_CONFIG
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 trap 'exit 1' HUP INT TERM
 printf '%s' "$DOCKER_PASSWORD" | docker login "$REGISTRY" --username "$DOCKER_USER" --password-stdin
-docker tag "${LOCAL_IMAGE:-registry-sync:1.3.1-xfer-local}" "$image"
+docker tag "${LOCAL_IMAGE:-xfer-sync:1.3.2}" "$image"
 docker push "$image"
 case "$IMAGE_TAG" in
   dev-*) ;;
   *)
     # Update the floating alias only after its stable version was pushed.
-    latest="$REGISTRY/public/registry-sync:latest"
+    latest="$REGISTRY/public/xfer-sync:latest"
     docker tag "$image" "$latest"
     docker push "$latest"
     ;;

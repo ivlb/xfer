@@ -11,20 +11,20 @@ services:
       - ./data:/var/lib/registry
       - ./auth/htpasswd:/etc/zot/htpasswd:ro
 
-  registry-sync:
-    image: ${REGISTRY_SYNC_IMAGE:?Set REGISTRY_SYNC_IMAGE to a verified image}
+  xfer-sync:
+    image: ${XFER_SYNC_IMAGE:?Set XFER_SYNC_IMAGE to a verified image}
     command: [serve]
     user: "0:0"
     restart: unless-stopped
     stop_grace_period: 20s
     # Pass HUB_USERNAME/HUB_PASSWORD/HUB_TOKEN and any explicit provider token overrides.
     env_file:
-      - ./registry-sync/.env
+      - ./xfer-sync/.env
     environment:
-      REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml
+      XFER_SYNC_CONFIG: /etc/xfer-sync/config.yaml
     volumes:
-      - ./registry-sync/config.yaml:/etc/registry-sync/config.yaml:ro
-      - ./registry-sync/data:/var/lib/registry-sync
+      - ./xfer-sync/config.yaml:/etc/xfer-sync/config.yaml:ro
+      - ./xfer-sync/data:/var/lib/xfer-sync
     ports:
       - "127.0.0.1:8080:8080"
     read_only: true
@@ -35,7 +35,7 @@ services:
     cap_add: [DAC_OVERRIDE]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: [CMD, /registry-sync, healthcheck]
+      test: [CMD, /xfer-sync, healthcheck]
       interval: 15s
       timeout: 5s
       retries: 3

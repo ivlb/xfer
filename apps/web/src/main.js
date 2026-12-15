@@ -2,9 +2,7 @@ import './style.css'
 
 const repository = 'https://github.com/helibin/xfer'
 const syncVersion = '1.3.2'
-const syncImage = `xfer-sync:${syncVersion}`
-const syncArchive = `xfer-sync-linux-amd64.tar.gz`
-const syncArchiveURL = new URL(`/releases/xfer-sync/${syncVersion}/${syncArchive}`, location.origin).href
+const syncImage = `xfer-sync:${syncVersion}-rename-candidate`
 const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.3.0'
 const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
 const installerURL = new URL('/install.sh', location.origin).href
@@ -18,7 +16,7 @@ const snippet = (id, label, text, kind = 'sh') => `
 
 const upload = 'xfer upload ./hello.txt'
 const download = 'xfer download ./received'
-const syncEnv = `REGISTRY_SYNC_IMAGE=${syncImage}
+const syncEnv = `XFER_SYNC_IMAGE=${syncImage}
 HUB_TOKEN=CHANGE_ME_HUB_TOKEN
 
 # Optional: uncomment only with matching YAML references.
@@ -35,12 +33,12 @@ HUB_TOKEN=CHANGE_ME_HUB_TOKEN
 # DINGTALK_WEBHOOK_URL=https://oapi.dingtalk.com/robot/send?access_token=CHANGE_ME
 # DINGTALK_SIGNING_SECRET=CHANGE_ME_DINGTALK_SIGNING_SECRET
 # Healthcheck command only; default shown, no override needed.
-# REGISTRY_SYNC_HEALTH_URL=http://127.0.0.1:8080/health/ready`
+# XFER_SYNC_HEALTH_URL=http://127.0.0.1:8080/health/ready`
 const syncConfig = `CONFIG_VERSION: 1
 HTTP:
   LISTEN: ":8080"
   MAX_BODY_BYTES: 1048576
-STORAGE: {PATH: /var/lib/registry-sync/queue.db}
+STORAGE: {PATH: /var/lib/xfer-sync/queue.db}
 WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
 RECONCILE: {ENABLED: false, INTERVAL: 10m}
 SOURCES:
@@ -95,14 +93,14 @@ const syncTCRFlatten = `- TARGET: tcr
   COLLISION_POLICY: last_write_wins`
 const compose = `services:
   xfer-sync:
-    image: \${REGISTRY_SYNC_IMAGE:?set REGISTRY_SYNC_IMAGE}
+    image: \${XFER_SYNC_IMAGE:?set XFER_SYNC_IMAGE}
     platform: linux/amd64
     command: [serve]
     env_file: .env
-    environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
+    environment: {XFER_SYNC_CONFIG: /etc/xfer-sync/config.yaml}
     volumes:
-      - ./config.yaml:/etc/registry-sync/config.yaml:ro
-      - queue:/var/lib/registry-sync
+      - ./config.yaml:/etc/xfer-sync/config.yaml:ro
+      - queue:/var/lib/xfer-sync
     ports: ["127.0.0.1:18080:8080"]
     read_only: true
     tmpfs: ["/tmp:mode=1777,size=32m"]
@@ -110,7 +108,7 @@ const compose = `services:
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
     healthcheck:
-      test: [CMD, /registry-sync, healthcheck]
+      test: [CMD, /xfer-sync, healthcheck]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -215,14 +213,17 @@ document.querySelector('#app').innerHTML = `
     <section class="guide sync-section section-pad" id="sync">
       <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
       <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
-      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>Sync 1.3.2 固定 linux/amd64，仅需 HUB_TOKEN，管理与指标默认关闭。</li></ul></div>
+      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>当前统一命名候选仅需 HUB_TOKEN，管理与指标默认关闭。</li></ul></div>
       <ol class="steps">
-        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>下载 Sync 镜像归档</h3>
-          <details class="legacy" id="sync-local" open><summary>Sync 1.3.2 归档与兼容说明</summary>
-          <p><strong>固定版本归档：</strong>下载、校验并加载已验证的 linux/amd64 归档，继续使用下方 .env 和最简配置。</p>
-          ${snippet('sync-build', '加载与检查 Sync 镜像', `mkdir -p xfer-sync && cd xfer-sync &&\n  curl -fsSLO ${syncArchiveURL} &&\n  curl -fsSLO ${syncArchiveURL}.sha256 &&\n  (if command -v sha256sum >/dev/null; then sha256sum -c ${syncArchive}.sha256; else shasum -a 256 -c ${syncArchive}.sha256; fi) &&\n  gzip -dc ${syncArchive} | docker load &&\n  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}'`)}
+        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>准备 Sync 候选镜像</h3>
+          <details class="legacy" id="sync-local" open><summary>统一命名候选与兼容说明</summary>
+          <p><strong>当前源码候选：</strong>当前示例使用新的命令、环境变量和容器路径。请从当前候选源码构建镜像，再使用下方 .env 和配置。</p>
+          ${snippet('sync-build', '构建与检查 Sync 候选', `# 在已取得的当前候选源码根目录执行
+make sync-image LOCAL_IMAGE=${syncImage} &&
+  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}'
+mkdir -p xfer-sync && cd xfer-sync`)}
           <p class="note">后续命令都在此主机的 <code>xfer-sync</code> 目录运行。Sync 是独立容器，不使用 Relay 安装器。</p>
-          <p class="note">已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。</p><a href="/guides/sync-1.3.1.md">旧 1.3.1 完整配置与兼容说明 ↗</a>
+          <p class="note">已有固定版本的用户请使用该版本的配置与入口，升级时显式复用旧数据卷。</p><a href="/guides/sync-1.3.1.md">历史版本配置与兼容说明 ↗</a>
           </details>
         </li>
         <li id="sync-files"><div class="step-label">Docker 主机 · xfer-sync</div><h3>分别保存三个文件</h3><p>在同一个 xfer-sync 目录分别保存 .env、config.yaml、compose.yaml；每个复制按钮仅复制该文件的完整内容。最小启动只需替换 HUB_TOKEN，其余可选项默认注释。</p><p>只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。</p>
@@ -230,7 +231,7 @@ document.querySelector('#app').innerHTML = `
           <p>把 config.yaml 的 <code>hub.example.invalid</code>、<code>acr.example.invalid</code>、<code>tcr.example.invalid</code> 替换成各 Registry 的主机名，不含协议或命名空间。按实际 ACR/TCR 命名空间修改策略的 PREFIX；本例两边均为 public。</p>
           ${snippet('sync-config', '保存为 config.yaml', syncConfig, 'yaml')}
           <details class="legacy" id="sync-options"><summary>可选变量与功能启用方式</summary><p>配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。</p>
-            <p>REGISTRY_SYNC_IMAGE 必填，用于 Compose 的 image 插值；env_file 将 .env 传给容器。应用只固定读取 REGISTRY_SYNC_CONFIG（Compose 已指定挂载路径）与 REGISTRY_SYNC_HEALTH_URL（仅 healthcheck，默认 /health/ready）。YAML 不做文本插值，端口、并发、策略和通知展示选项直接改 YAML，没有对应的通用环境开关。</p>
+            <p>XFER_SYNC_IMAGE 必填，用于 Compose 的 image 插值；env_file 将 .env 传给容器。应用只固定读取 XFER_SYNC_CONFIG（Compose 已指定挂载路径）与 XFER_SYNC_HEALTH_URL（仅 healthcheck，默认 /health/ready）。YAML 不做文本插值，端口、并发、策略和通知展示选项直接改 YAML，没有对应的通用环境开关。</p>
             <p>仅在 .env 添加密钥不会开启路由或登录。私有 Registry 要同时取消对应 USERNAME_ENV、PASSWORD_ENV 及 .env 两项的注释；必须成对填写。宿主机 docker login 不会传入 Sync 容器。</p>
             <p>需要管理、指标或独立 API 客户端时，将下方变量追加到已有 .env，将 YAML 字段合并到已有 HTTP 下并保留 LISTEN、MAX_BODY_BYTES；这两个片段不能覆盖完整文件。仅取消所需功能的注释并填写独立密钥。</p>
             ${snippet('sync-http-env', '追加到 .env（可选）', syncHTTPEnv, 'dotenv')}
@@ -250,7 +251,7 @@ document.querySelector('#app').innerHTML = `
           ${snippet('sync-compose', '保存为 compose.yaml', compose, 'yaml')}
         </li>
         <li><div class="step-label">Docker 主机 · xfer-sync</div><h3>检查配置并启动</h3>
-          ${snippet('sync-start', '启动与健康检查', 'chmod 600 .env\ndocker compose --env-file .env -f compose.yaml config --quiet &&\n  docker compose run --rm --no-deps xfer-sync check &&\n  docker compose --env-file .env -f compose.yaml up -d\ndocker compose ps\ndocker compose exec -T xfer-sync /registry-sync healthcheck\ncurl -fsS http://127.0.0.1:18080/health/live\ncurl -fsS http://127.0.0.1:18080/health/ready')}
+          ${snippet('sync-start', '启动与健康检查', 'chmod 600 .env\ndocker compose --env-file .env -f compose.yaml config --quiet &&\n  docker compose run --rm --no-deps xfer-sync check &&\n  docker compose --env-file .env -f compose.yaml up -d\ndocker compose ps\ndocker compose exec -T xfer-sync /xfer-sync healthcheck\ncurl -fsS http://127.0.0.1:18080/health/live\ncurl -fsS http://127.0.0.1:18080/health/ready')}
           <p class="result">等待约 15–30 秒并重试检查，直到容器 healthy、两项健康检查成功。它们只证明服务就绪；还没有验证 Hub 投递或 ACR/TCR 复制。</p>
         </li>
         <li><div class="step-label">反向代理主机 + Harbor 管理界面</div><h3>让 Hub 的 Webhook 找到 Sync</h3><p>在你的 HTTPS 代理上将事件路径转发到 Docker 主机的 <code>127.0.0.1:18080</code>（代理同机时）。代理异机时需单独配置受保护的可达上游。保留 TLS，不记录 Authorization，不把 loopback URL 填给远端 Hub。</p>
@@ -335,7 +336,7 @@ function updateThemeLabel() {
 const localeText = {
   "在同一个 xfer-sync 目录分别保存 .env、config.yaml、compose.yaml；每个复制按钮仅复制该文件的完整内容。最小启动只需替换 HUB_TOKEN，其余可选项默认注释。": "Save .env, config.yaml and compose.yaml separately in the same xfer-sync directory. Each copy button copies that complete file only. For minimal startup, replace HUB_TOKEN; optional settings stay commented out.",
   "可选变量与功能启用方式": "Optional variables and how to enable features",
-  "REGISTRY_SYNC_IMAGE 必填，用于 Compose 的 image 插值；env_file 将 .env 传给容器。应用只固定读取 REGISTRY_SYNC_CONFIG（Compose 已指定挂载路径）与 REGISTRY_SYNC_HEALTH_URL（仅 healthcheck，默认 /health/ready）。YAML 不做文本插值，端口、并发、策略和通知展示选项直接改 YAML，没有对应的通用环境开关。": "REGISTRY_SYNC_IMAGE is required for Compose image interpolation; env_file passes .env into the container. The application reads only REGISTRY_SYNC_CONFIG (the mounted path set by Compose) and REGISTRY_SYNC_HEALTH_URL (healthcheck only, default /health/ready) by fixed names. YAML has no text interpolation: edit ports, workers, policies and notification presentation directly in YAML; there are no generic environment switches for these settings.",
+  "XFER_SYNC_IMAGE 必填，用于 Compose 的 image 插值；env_file 将 .env 传给容器。应用只固定读取 XFER_SYNC_CONFIG（Compose 已指定挂载路径）与 XFER_SYNC_HEALTH_URL（仅 healthcheck，默认 /health/ready）。YAML 不做文本插值，端口、并发、策略和通知展示选项直接改 YAML，没有对应的通用环境开关。": "XFER_SYNC_IMAGE is required for Compose image interpolation; env_file passes .env into the container. The application reads only XFER_SYNC_CONFIG (the mounted path set by Compose) and XFER_SYNC_HEALTH_URL (healthcheck only, default /health/ready) by fixed names. YAML has no text interpolation: edit ports, workers, policies and notification presentation directly in YAML; there are no generic environment switches for these settings.",
   "仅在 .env 添加密钥不会开启路由或登录。私有 Registry 要同时取消对应 USERNAME_ENV、PASSWORD_ENV 及 .env 两项的注释；必须成对填写。宿主机 docker login 不会传入 Sync 容器。": "Adding secrets to .env alone does not enable routes or registry login. For a private registry, uncomment its USERNAME_ENV and PASSWORD_ENV fields and both matching .env entries; the pair is required together. Host docker login credentials are not passed into the Sync container.",
   "需要管理、指标或独立 API 客户端时，将下方变量追加到已有 .env，将 YAML 字段合并到已有 HTTP 下并保留 LISTEN、MAX_BODY_BYTES；这两个片段不能覆盖完整文件。仅取消所需功能的注释并填写独立密钥。": "For administration, metrics or independent API clients, append the variables below to the existing .env and merge the YAML fields into its existing HTTP section, keeping LISTEN and MAX_BODY_BYTES. These two fragments must not replace the complete files. Uncomment only the features you need and set distinct secrets.",
   "追加到 .env（可选）": "Append to .env (optional)",
@@ -349,24 +350,25 @@ const localeText = {
   "验证 ACR": "Verify ACR",
   "每块打印 PASS 且退出 0，表示查询时两个标签指向完全相同的顶层 manifest / index 字节；还需在日志确认该目标任务成功。202 accepted 只代表入队。相同 digest 不证明所有平台可运行、镜像可信或复制由 Sync 完成；本页示例不是实际云验收证据。": "PASS with exit 0 means the two tags resolved to identical top-level manifest / index bytes at query time. Also confirm that target task succeeded in the logs. 202 accepted means queued only. Equal digests do not prove every platform runs, the image is trusted, or Sync performed the copy; these examples are not actual cloud acceptance evidence.",
   "登录、读取或摘要格式错误会非零退出，FAIL 表示顶层摘要不一致：先查任务结果、标签变动和目标是否改写清单。多架构必须两边都比较完整 index，不能拿平台子 manifest 或 docker image inspect 的多条 RepoDigests 混比；单平台清单与 index 也不能混比。验证期间勿改标签，必要时用已记录 digest 复查；目标不支持多架构或发生格式转换时，本检查不判为一致。真实 ACR/TCR 权限、Webhook 和各平台拉取运行仍需另验。": "Login, read or digest format errors exit nonzero. FAIL means different top-level digests: check task results, tag changes and target manifest rewriting. For multi-arch images, compare the complete index on both sides, never a platform child manifest or multiple RepoDigests from docker image inspect; a single-platform manifest and an index are different levels too. Keep tags stable during verification and recheck recorded digests if needed. Unsupported multi-arch targets or format conversion do not pass this equality check. Real ACR/TCR permissions, webhooks and per-platform pull/run still need separate verification.",
-  "下载 Sync 镜像归档": "Download the Sync image archive",
+  "构建与检查 Sync 候选": "Build and inspect the Sync candidate",
+  "准备 Sync 候选镜像": "Prepare the Sync candidate image",
   "先将 REPLACE_WITH_PUBLISHED_VERSION 换成已发布版本；该占位标签不可直接拉取。": "Replace REPLACE_WITH_PUBLISHED_VERSION with a published version first; this placeholder tag cannot be pulled as written.",
   "公开镜像地址": "Public image address",
-  "Sync 1.3.2 归档与兼容说明": "Sync 1.3.2 archive and compatibility",
+  "统一命名候选与兼容说明": "Unified-name candidate and compatibility",
   "先在上传端准备 hello.txt。两端沿用已配置的 Bucket 与前缀；./received 是接收方的本地目的目录，文件保存为 ./received/hello.txt，同名文件拒绝覆盖。普通文件无需 Docker。": "Prepare hello.txt on the sending machine first. Both machines use the configured bucket and prefix; ./received is the receiver’s local destination directory, saving ./received/hello.txt without overwriting existing files. Plain files need no Docker.",
   "Harbor 2.14 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Harbor 2.14 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Zot 2.1.23 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Zot 2.1.23 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub and writes them to target registries according to policy. It uses an independent Docker image and configuration, without the Relay CLI or Kodo.",
-  "Sync 1.3.2 固定 linux/amd64，仅需 HUB_TOKEN，管理与指标默认关闭。": "Sync 1.3.2 targets linux/amd64 and needs only HUB_TOKEN. Administration and metrics are disabled by default.",
+  "当前统一命名候选仅需 HUB_TOKEN，管理与指标默认关闭。": "The unified-name candidate requires only HUB_TOKEN. Administration and metrics are disabled by default.",
   "选择 Sync 镜像来源": "Choose a Sync image source",
   "已发布镜像：": "Published image: ",
   "将 VERSION 占位值换成发布方确认的版本。当前尚未证实新名称有可匿名拉取的标签；公开镜像请按对应版本文档配置。": "Replace the VERSION placeholder with a publisher-confirmed version. Anonymous pull access to a tag under the new name is unconfirmed; follow that release's configuration documentation.",
   "公开镜像地址 · 先替换 VERSION": "Public image address · replace VERSION first",
-  "固定版本归档：": "Fixed-version archive: ",
-  "下载、校验并加载已验证的 linux/amd64 归档，继续使用下方 .env 和最简配置。": "Download, verify and load the validated linux/amd64 archive, then use the .env and minimal configuration below.",
+  "当前源码候选：": "Current source candidate: ",
+  "当前示例使用新的命令、环境变量和容器路径。请从当前候选源码构建镜像，再使用下方 .env 和配置。": "These examples use the renamed command, environment variables and container paths. Build the image from the current candidate source, then use the .env and configuration below.",
   "加载与检查 Sync 镜像": "Load and inspect the Sync image",
-  "已有 registry-sync:1.3.1 的用户请使用其完整鉴权配置，不能套用下方最简示例。": "For registry-sync:1.3.1, keep its complete authentication configuration. The minimal example below requires the new candidate.",
-  "旧 1.3.1 完整配置与兼容说明 ↗": "Version 1.3.1 configuration and compatibility notes ↗",
+  "已有固定版本的用户请使用该版本的配置与入口，升级时显式复用旧数据卷。": "Use the configuration and entrypoint matching your existing fixed version. Explicitly reuse the previous data volume when upgrading.",
+  "历史版本配置与兼容说明 ↗": "Historical configuration and compatibility ↗",
   "只需把 HUB_TOKEN 换成独立的事件密钥。管理与 metrics 默认关闭，未配置时返回 404；不要复用其他管理密钥，也不要提交真实 .env。": "Set HUB_TOKEN to a dedicated event secret. Administration and metrics are disabled by default and return 404 when omitted. Never reuse an administration key or commit a real .env.",
   "可选：私有 Registry 登录、管理与指标": "Optional: private registry credentials, administration and metrics",
   "配置省略 Registry 登录，仅适用于既有授权环境允许匿名访问的源和目标。私有 Hub、ACR/TCR 需要各自的最小读写权限账号；不要为简化配置而开放仓库匿名写入。": "Registry credentials are omitted for existing authorized environments that permit anonymous access. Private Hub, ACR and TCR registries need their own least-privilege accounts. Do not enable anonymous writes to simplify setup.",
@@ -382,7 +384,7 @@ const localeText = {
   "旧版 put/get 参数和旧对象仍可读取。服务器须支持 SFTP 硬链接；不支持时原文件保持不变，安装或上传失败请按错误提示处理，不要删除 objects 元数据目录。": "Existing put/get options and legacy objects remain supported. The server must support SFTP hard links. On failure, existing files stay intact; follow the error message and keep the objects metadata directory.",
   "源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。": "Read access to the source Hub, write access to the targets, and existing namespaces. This example matches public/** and retains public/.",
   "Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。": "The Docker Compose host can reach the source and targets. Hub can deliver to the Sync event path over trusted HTTPS. Proxy only that path; keep administration and metrics private.",
-  "本地已有候选为 registry-sync:1.3.1，固定 linux/amd64。新名称 xfer-sync 的公开固定标签尚未证实；下方保留已有版本的完整鉴权配置，不能当作仅 HUB_TOKEN 的新版本。": "The available local candidate is registry-sync:1.3.1 for linux/amd64. A public fixed tag under xfer-sync is unconfirmed. The complete authentication configuration below belongs to the existing version and cannot be used as a HUB_TOKEN-only release.",
+  "本地已有候选为 xfer-sync:1.3.1，固定 linux/amd64。新名称 xfer-sync 的公开固定标签尚未证实；下方保留已有版本的完整鉴权配置，不能当作仅 HUB_TOKEN 的新版本。": "The available local candidate is xfer-sync:1.3.1 for linux/amd64. A public fixed tag under xfer-sync is unconfirmed. The complete authentication configuration below belongs to the existing version and cannot be used as a HUB_TOKEN-only release.",
   "检查固定版本的 Sync 镜像": "Check the pinned Sync image",
   "已有 1.3.1 候选以 SHA256 固定；本次公网读取未确认可匿名下载。先检查拉取结果，失败则保留配置并等待授权发布，不替换成臆造标签。": "The existing 1.3.1 candidate is pinned by SHA256; anonymous public download could not be confirmed in this run. Check the pull result first. If it fails, keep the configuration and wait for an authorized release.",
   "Harbor 2.14 配置示意图，非产品截图。": "Harbor 2.14 configuration diagram; not a product screenshot.",
@@ -509,7 +511,7 @@ const localeText = {
   "接收 docker push · 发送 Webhook": "Receives docker push · sends webhook",
   "Linux Docker 服务 · 持久队列": "Linux Docker service · durable queue",
   "目标仓库 · 核对相同 digest": "Target registries · compare the same digest",
-  "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 registry-sync 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub by policy, and writes target registries. It uses its own registry-sync image and configuration; Relay CLI and Kodo are not involved.",
+  "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 xfer-sync 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub by policy, and writes target registries. It uses its own xfer-sync image and configuration; Relay CLI and Kodo are not involved.",
   "一台运行 Linux 容器的 Docker 主机，装好 Docker Compose；可访问公开镜像、Hub 与目标 Registry。本例固定镜像为 ": "A Docker host running Linux containers with Docker Compose and access to the public image, Hub and target registries. This example pins ",
   "，不是多架构镜像。macOS 需 Docker 的 Linux 虚拟机；ARM 主机需自行准备 amd64 仿真，本页未验证仿真运行。": "; it is not multi-arch. macOS needs Docker's Linux VM; ARM hosts must provide amd64 emulation, which is not verified here.",
   "Hub 读权限、ACR/TCR 写权限，以及事先建好的项目 / 命名空间。本例使用 Harbor Hub，匹配 ": "Hub read access, ACR/TCR write access, and pre-created projects/namespaces are required. This example uses Harbor Hub and matches ",

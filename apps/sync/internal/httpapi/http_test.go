@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 type fakeBackend struct {
@@ -161,7 +161,7 @@ func TestWebhookAndProtectedRoutes(t *testing.T) {
 	assert(request, 404, "not_found")
 	request = httptest.NewRequest("GET", "/metrics", nil)
 	request.Header.Set("Authorization", "Bearer metrics-only")
-	assert(request, 200, "registry_sync_webhook_events_total")
+	assert(request, 200, "xfer_sync_webhook_events_total")
 	for _, secret := range []string{"source-only", "admin-only", "metrics-only", "private-stub-data", string(fixture.Body)} {
 		if strings.Contains(logs.String(), secret) {
 			t.Fatalf("webhook log leaked secret or request body: %s", logs.String())

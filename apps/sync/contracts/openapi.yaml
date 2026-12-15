@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Registry Sync
+  title: Xfer Sync
   version: 1.1.0
   description: |
     Authenticated third-party API. Client permissions apply to the entire instance,
@@ -265,7 +265,7 @@ components:
             properties:
               digest: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
               tag: {type: string, pattern: '^(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|sha256:[0-9a-f]{64})?$', description: A tag in SHA-256 digest form must equal the digest field of the same resource.}
-              resource_url: {type: string, description: Harbor metadata ignored by Registry Sync.}
+              resource_url: {type: string, description: Harbor metadata ignored by Xfer Sync.}
     Batch:
       type: object
       required: [id, source, repository, tag, digest, state, tasks, created_at]

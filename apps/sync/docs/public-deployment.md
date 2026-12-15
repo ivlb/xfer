@@ -1,8 +1,8 @@
 # Xfer Sync 公开部署指南
 
-本页完整配置对应已发布的 `registry-sync:1.3.1`，该版本要求显式管理和指标密钥。本地 `xfer-sync:1.3.2-local.20261210.1` 候选增加仅 HUB_TOKEN 启动模式，公开新标签尚未证实；请使用[本地首用页](http://127.0.0.1:4174/#sync)的候选归档和匹配示例，勿将最简配置套用到旧镜像。当前公网 Registry 返回 Basic 鉴权挑战，没有匿名 Bearer token 端点；这不能证明标签缺失。
+本页示例使用当前 `xfer-sync` 命令、环境变量和容器路径，适用于统一命名候选。先在当前源码根目录构建 `make sync-image LOCAL_IMAGE=xfer-sync:1.3.2-rename-candidate`，再将该镜像导入部署主机。更名前的固定版本请使用其历史 revision 中的配置和入口。
 
-Xfer Sync（镜像名仍为 `registry-sync`）接收 Hub 的 Zot Events 或 Harbor Webhook，按策略复制到第三方 OCI Registry，并把批次结果写入 SQLite outbox 后发送通知。它是单实例服务：Hub 是事件和镜像来源，目标 Registry 只由 Xfer Sync 写入。
+Xfer Sync 接收 Hub 的 Zot Events 或 Harbor Webhook，按策略复制到第三方 OCI Registry，并将通知写入 SQLite outbox。服务使用独占 SQLite 数据目录，升级步骤见[部署入口](deployment.md)。
 
 ## 架构
 
@@ -17,7 +17,7 @@ Xfer Relay 是另一条独立入口：中转机上传七牛 Kodo，本机取回�
 ## 最小部署
 
 ```sh
-export XFER_SYNC_IMAGE='registry.example.invalid/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8'
+export XFER_SYNC_IMAGE='xfer-sync:1.3.2-rename-candidate'
 mkdir -p xfer-sync
 cd xfer-sync
 ```
@@ -30,17 +30,17 @@ services:
     image: ${XFER_SYNC_IMAGE:?set XFER_SYNC_IMAGE}
     command: [serve]
     env_file: .env
-    environment: {REGISTRY_SYNC_CONFIG: /etc/registry-sync/config.yaml}
+    environment: {XFER_SYNC_CONFIG: /etc/xfer-sync/config.yaml}
     volumes:
-      - ./config.yaml:/etc/registry-sync/config.yaml:ro
-      - queue:/var/lib/registry-sync
+      - ./config.yaml:/etc/xfer-sync/config.yaml:ro
+      - queue:/var/lib/xfer-sync
     ports: ["127.0.0.1:18080:8080"]
     read_only: true
     tmpfs: [/tmp:mode=1777,size=32m]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
-    healthcheck: {test: [CMD, /registry-sync, healthcheck], interval: 15s, timeout: 5s, retries: 3}
+    healthcheck: {test: [CMD, /xfer-sync, healthcheck], interval: 15s, timeout: 5s, retries: 3}
 volumes:
   queue:
 ```
@@ -50,7 +50,7 @@ volumes:
 ```yaml
 CONFIG_VERSION: 1
 HTTP: {LISTEN: ":8080", METRICS_TOKEN_ENV: METRICS_TOKEN, ADMIN_TOKEN_ENV: ADMIN_TOKEN, MAX_BODY_BYTES: 1048576}
-STORAGE: {PATH: /var/lib/registry-sync/queue.db}
+STORAGE: {PATH: /var/lib/xfer-sync/queue.db}
 WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30m, MAX_ATTEMPTS: 3, RETRY_BASE: 5s, RETRY_MAX: 1m}
 RECONCILE: {ENABLED: false, INTERVAL: 10m}
 SOURCES:
@@ -71,7 +71,7 @@ PROVIDERS:
 创建未提交的 `.env`：
 
 ```dotenv
-XFER_SYNC_IMAGE=registry.example.invalid/public/registry-sync:1.3.1@sha256:2ec8484e6b2d480369c38cd6e7d7a425bb913795059c27cba103b4ad1ae1daa8
+XFER_SYNC_IMAGE=xfer-sync:1.3.2-rename-candidate
 METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
 ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
 HUB_TOKEN=CHANGE_ME_HUB_TOKEN
@@ -87,9 +87,8 @@ TARGET_PASSWORD=CHANGE_ME_TARGET_PASSWORD
 
 ```sh
 docker compose --env-file .env -f compose.yaml config --quiet
-docker compose --env-file .env -f compose.yaml pull
 docker compose --env-file .env -f compose.yaml up -d
-docker compose --env-file .env -f compose.yaml exec -T xfer-sync /registry-sync healthcheck
+docker compose --env-file .env -f compose.yaml exec -T xfer-sync /xfer-sync healthcheck
 curl -fsS http://127.0.0.1:18080/health/live
 curl -fsS http://127.0.0.1:18080/health/ready
 ```

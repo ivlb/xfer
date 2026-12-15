@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/httpapi"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/httpapi"
 )
 
 func TestHarborBatchSharesAcceptanceDeadline(t *testing.T) {
@@ -38,7 +38,7 @@ func TestHarborBatchSharesAcceptanceDeadline(t *testing.T) {
 	}
 
 	server := httptest.NewUnstartedServer(httpapi.New(cfg, s, nil))
-	// Same response-write limit as registry-sync serve.
+	// Same response-write limit as xfer-sync serve.
 	server.Config.WriteTimeout = 30 * time.Second
 	server.Start()
 	defer server.Close()

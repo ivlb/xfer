@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"registry-sync/internal/config"
+	"xfer-sync/internal/config"
 )
 
 var publishUnknown = failure{code: "publish_result_unknown"}

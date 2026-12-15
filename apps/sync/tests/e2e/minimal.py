@@ -15,8 +15,8 @@ from urllib.parse import urljoin, urlparse
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = os.environ.get('REGISTRY_SYNC_TEST_IMAGE', 'xfer-sync:1.3.2-local.20261210.1')
-OUT = Path(os.environ['REGISTRY_SYNC_EVIDENCE_DIR']).resolve()
+IMAGE = os.environ.get('XFER_SYNC_TEST_IMAGE', 'xfer-sync:1.3.2-local.20261210.1')
+OUT = Path(os.environ['XFER_SYNC_EVIDENCE_DIR']).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 project = 'xfer-minimal-' + uuid.uuid4().hex[:10]
 token = 'isolated-minimal-webhook'
@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-minimal-') as directory:
 
     cfg = '''CONFIG_VERSION: 1
 HTTP: {LISTEN: ':8080', MAX_BODY_BYTES: 1048576}
-STORAGE: {PATH: /var/lib/registry-sync/queue.db}
+STORAGE: {PATH: /var/lib/xfer-sync/queue.db}
 WORKERS: {SYNC: 1, NOTIFY: 1, TASK_TIMEOUT: 30s, MAX_ATTEMPTS: 3, RETRY_BASE: 1s, RETRY_MAX: 3s}
 RECONCILE: {ENABLED: false, INTERVAL: 1m}
 SOURCES:
@@ -74,7 +74,7 @@ POLICIES:
         path.write_text(json.dumps(zot))
         services[role] = {'image': 'ghcr.io/project-zot/zot-linux-amd64:v2.1.23', 'pull_policy': 'never', 'command': ['serve', '/etc/zot/config.json'], 'volumes': [f'{path}:/etc/zot/config.json:ro']}
     services['probe'] = {'image': 'node:22-bookworm-slim', 'pull_policy': 'never', 'command': ['sleep', 'infinity'], 'read_only': True, 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true']}
-    services['sync'] = {'image': IMAGE, 'pull_policy': 'never', 'environment': {'REGISTRY_SYNC_CONFIG': '/etc/registry-sync/config.yaml', 'HUB_TOKEN': token}, 'volumes': [f'{work / "config.yaml"}:/etc/registry-sync/config.yaml:ro', 'queue:/var/lib/registry-sync'], 'read_only': True, 'tmpfs': ['/tmp:mode=1777,size=32m'], 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'], 'healthcheck': {'test': ['CMD', '/registry-sync', 'healthcheck'], 'interval': '1s', 'timeout': '3s', 'retries': 30}}
+    services['sync'] = {'image': IMAGE, 'pull_policy': 'never', 'environment': {'XFER_SYNC_CONFIG': '/etc/xfer-sync/config.yaml', 'HUB_TOKEN': token}, 'volumes': [f'{work / "config.yaml"}:/etc/xfer-sync/config.yaml:ro', 'queue:/var/lib/xfer-sync'], 'read_only': True, 'tmpfs': ['/tmp:mode=1777,size=32m'], 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'], 'healthcheck': {'test': ['CMD', '/xfer-sync', 'healthcheck'], 'interval': '1s', 'timeout': '3s', 'retries': 30}}
     (work / 'compose.json').write_text(json.dumps({'services': services, 'networks': {'default': {'internal': True}}, 'volumes': {'queue': {}}}))
     try:
         run(compose + ['config', '--quiet'])

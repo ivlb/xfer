@@ -16,8 +16,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 // Budget from handler entry, leaving room to write the response under serve's
@@ -30,7 +30,7 @@ func New(cfg *config.Config, backend model.Backend, logger *slog.Logger) http.Ha
 	}
 	mux := http.NewServeMux()
 	registry := prometheus.NewRegistry()
-	events := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "registry_sync_webhook_events_total", Help: "Webhook requests by configured source and outcome."}, []string{"source", "outcome"})
+	events := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "xfer_sync_webhook_events_total", Help: "Webhook requests by configured source and outcome."}, []string{"source", "outcome"})
 	registry.MustRegister(events, prometheus.NewGoCollector(), prometheus.NewProcessCollector(prometheus.ProcessCollectorOpts{}))
 	if collector, ok := backend.(prometheus.Collector); ok {
 		registry.MustRegister(collector)

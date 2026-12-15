@@ -20,9 +20,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"time"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
-	"registry-sync/internal/notify"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
+	"xfer-sync/internal/notify"
 )
 
 const oci = "application/vnd.oci.image."
@@ -403,7 +403,7 @@ func TestUnknownPublishReadBackAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, family := range families {
-		if family.GetName() == "registry_sync_task_results_total" && len(family.Metric) == 1 {
+		if family.GetName() == "xfer_sync_task_results_total" && len(family.Metric) == 1 {
 			return
 		}
 	}
@@ -752,7 +752,7 @@ func TestQueueDepthReportsZeroWhenEmptyAndAfterDrain(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, family := range families {
-			if family.GetName() != "registry_sync_queue_depth" {
+			if family.GetName() != "xfer_sync_queue_depth" {
 				continue
 			}
 			if len(family.Metric) != 10 {

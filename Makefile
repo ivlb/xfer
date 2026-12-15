@@ -15,7 +15,7 @@ help:
 		'make fmt         Format Go code' \
 		'make web-build    Build apps/web' \
 		'make sync-check   Check the independent apps/sync module' \
-		'make sync-image   Build the local registry-sync OCI image' \
+		'make sync-image   Build the local xfer-sync OCI image' \
 		'make web-release VERSION=<version>  Package the current CLI platform locally' \
 		'make clean       Remove dist/xfer'
 
@@ -82,4 +82,4 @@ sync-test-container:
 	cd apps/sync && python3 tests/e2e/container.py
 
 sync-test-notification:
-	cd apps/sync && REGISTRY_SYNC_TEST_REVISION="$${REGISTRY_SYNC_TEST_REVISION:-$$(git rev-parse HEAD)}" python3 tests/e2e/notification_card.py
+	cd apps/sync && XFER_SYNC_TEST_REVISION="$${XFER_SYNC_TEST_REVISION:-$$(git rev-parse HEAD)}" python3 tests/e2e/notification_card.py

@@ -21,8 +21,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	_ "modernc.org/sqlite"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 //go:embed 001.sql
@@ -110,8 +110,8 @@ func Open(ctx context.Context, cfg *config.Config, sender model.Sender, logger *
 	}
 	s := &Service{db: db, lock: lock, cfg: cfg, sender: sender, revision: config.Revision(cfg),
 		logger: logger, sources: make(map[string]*registry), targets: make(map[string]*registry)}
-	s.syncDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "registry_sync_task_attempt_seconds", Help: "Duration of each target task attempt.", Buckets: []float64{0.1, 0.5, 1, 2, 5, 15, 30, 60, 120, 300, 900, 1800}}, []string{"target"})
-	s.dbErrors = prometheus.NewCounter(prometheus.CounterOpts{Name: "registry_sync_database_errors_total", Help: "Number of scheduler or metrics collection database errors."})
+	s.syncDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "xfer_sync_task_attempt_seconds", Help: "Duration of each target task attempt.", Buckets: []float64{0.1, 0.5, 1, 2, 5, 15, 30, 60, 120, 300, 900, 1800}}, []string{"target"})
+	s.dbErrors = prometheus.NewCounter(prometheus.CounterOpts{Name: "xfer_sync_database_errors_total", Help: "Number of scheduler or metrics collection database errors."})
 	if s.logger == nil {
 		s.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
@@ -158,6 +158,7 @@ func openDB(ctx context.Context, name string, create bool) (*sql.DB, *os.File, e
 			return nil, nil, storageFailure(err, "cannot create data directory")
 		}
 	}
+	// Keep the legacy on-disk name to share the directory lock with older binaries.
 	lock, err := os.OpenFile(filepath.Join(dir, ".registry-sync.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, nil, storageFailure(err, "cannot open data directory lock")

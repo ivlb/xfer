@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
-	"registry-sync/internal/notify"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
+	"xfer-sync/internal/notify"
 )
 
 func (s *Service) finishBatch(ctx context.Context, tx *sql.Tx, batch int64) error {

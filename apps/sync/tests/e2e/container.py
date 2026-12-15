@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isolated Docker acceptance for the Registry Sync deployment image."""
+"""Isolated Docker acceptance for the Xfer Sync deployment image."""
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -16,18 +16,18 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = os.environ.get("REGISTRY_SYNC_TEST_IMAGE", "registry-sync:1.3.1-xfer-local")
+IMAGE = os.environ.get("XFER_SYNC_TEST_IMAGE", "xfer-sync:1.3.2")
 ZOT_IMAGE = os.environ.get("ZOT_TEST_IMAGE", "ghcr.io/project-zot/zot-linux-amd64:v2.1.23")
-ROLLBACK_IMAGE = os.environ.get("REGISTRY_SYNC_ROLLBACK_IMAGE")
+ROLLBACK_IMAGE = os.environ.get("XFER_SYNC_ROLLBACK_IMAGE")
 RUN = uuid.uuid4().hex[:10]
-PROJECT = "registry-sync-accept-" + RUN
-OUT = Path(os.environ["REGISTRY_SYNC_EVIDENCE_DIR"]).expanduser().resolve() if os.environ.get("REGISTRY_SYNC_EVIDENCE_DIR") else ROOT / "artifacts" / ("container-" + time.strftime("%Y%m%dT%H%M%S") + "-" + RUN)
-WORK = Path(tempfile.mkdtemp(prefix="registry-sync-container-"))
+PROJECT = "xfer-sync-accept-" + RUN
+OUT = Path(os.environ["XFER_SYNC_EVIDENCE_DIR"]).expanduser().resolve() if os.environ.get("XFER_SYNC_EVIDENCE_DIR") else ROOT / "artifacts" / ("container-" + time.strftime("%Y%m%dT%H%M%S") + "-" + RUN)
+WORK = Path(tempfile.mkdtemp(prefix="xfer-sync-container-"))
 OUT.mkdir(parents=True, exist_ok=False)
 LOG = OUT / "commands.log"
 passed, failures = [], []
 BASE = ""
-RESTORE_CONTAINER = "registry-sync-restore-" + RUN
+RESTORE_CONTAINER = "xfer-sync-restore-" + RUN
 PUSH_IMAGES = []
 verified_image = None
 compose = ["docker", "compose", "-p", PROJECT, "-f", str(ROOT / "deploy/compose.yaml"), "-f", str(WORK / "ports.yaml"), "--env-file", str(WORK / ".env")]
@@ -101,7 +101,7 @@ def verify_zot_sync(source, target):
         data = registry_request(target + "/v2/mirror/probe/blobs/" + blob["digest"])
         assert "sha256:" + hashlib.sha256(data).hexdigest() == blob["digest"]
     _, metrics = request("/metrics", "fixture-metrics-token")
-    assert 'registry_sync_webhook_events_total{outcome="accepted",source="zot"}' in metrics, metrics
+    assert 'xfer_sync_webhook_events_total{outcome="accepted",source="zot"}' in metrics, metrics
     verified_image = {"source_digest": "sha256:" + hashlib.sha256(source_manifest).hexdigest(), "target_digest": "sha256:" + hashlib.sha256(target_manifest).hexdigest(), "blobs_verified": 1 + len(doc["layers"])}
     record("Compose network: Zot webhook -> container service -> target Zot, equal digest and complete blobs")
     second_tag = source.removeprefix("http://") + "/team/probe:latest"
@@ -220,7 +220,7 @@ def verify_server_bind_compose(config):
     server_config = WORK / "server-config.yaml"
     server_config.write_text(config.replace("REGISTRY: source-zot:5000", "REGISTRY: zot:5000"))
     source = json.loads((WORK / "source.json").read_text())
-    source["extensions"]["events"]["sinks"][0]["address"] = "http://registry-sync:8080/v1/events/zot/zot"
+    source["extensions"]["events"]["sinks"][0]["address"] = "http://xfer-sync:8080/v1/events/zot/zot"
     source_config = WORK / "server-zot.json"
     source_config.write_text(json.dumps(source))
     source_data = WORK / "server-zot-data"
@@ -228,15 +228,15 @@ def verify_server_bind_compose(config):
     htpasswd = WORK / "server-htpasswd"
     htpasswd.touch()
     override = WORK / "server-override.yaml"
-    override.write_text('services:\n  zot:\n    image: ' + json.dumps(ZOT_IMAGE) + '\n    container_name: ' + project + '-zot\n    ports: !override ["127.0.0.1::5000"]\n    volumes: !override\n      - ' + json.dumps(str(source_config) + ':/etc/zot/config.json:ro') + '\n      - ' + json.dumps(str(source_data) + ':/var/lib/registry') + '\n      - ' + json.dumps(str(htpasswd) + ':/etc/zot/htpasswd:ro') + '\n  registry-sync:\n    image: ' + json.dumps(IMAGE) + '\n    env_file: !override\n      - ' + json.dumps(str(WORK / ".env")) + '\n    ports: !override ["127.0.0.1::8080"]\n    volumes: !override\n      - ' + json.dumps(str(server_config) + ':/etc/registry-sync/config.yaml:ro') + '\n      - ' + json.dumps(str(data) + ':/var/lib/registry-sync') + '\nnetworks:\n  default:\n    external: true\n    name: ' + PROJECT + '_default\n')
+    override.write_text('services:\n  zot:\n    image: ' + json.dumps(ZOT_IMAGE) + '\n    container_name: ' + project + '-zot\n    ports: !override ["127.0.0.1::5000"]\n    volumes: !override\n      - ' + json.dumps(str(source_config) + ':/etc/zot/config.json:ro') + '\n      - ' + json.dumps(str(source_data) + ':/var/lib/registry') + '\n      - ' + json.dumps(str(htpasswd) + ':/etc/zot/htpasswd:ro') + '\n  xfer-sync:\n    image: ' + json.dumps(IMAGE) + '\n    env_file: !override\n      - ' + json.dumps(str(WORK / ".env")) + '\n    ports: !override ["127.0.0.1::8080"]\n    volumes: !override\n      - ' + json.dumps(str(server_config) + ':/etc/xfer-sync/config.yaml:ro') + '\n      - ' + json.dumps(str(data) + ':/var/lib/xfer-sync') + '\nnetworks:\n  default:\n    external: true\n    name: ' + PROJECT + '_default\n')
     server = ["docker", "compose", "-p", project, "--env-file", str(WORK / ".env"), "-f", str(ROOT / "deploy/compose.zot.yaml"), "-f", str(override)]
     global BASE
     previous_base = BASE
     try:
         run(server + ["up", "-d"])
-        BASE = "http://" + run(server + ["port", "registry-sync", "8080"]).stdout.strip()
+        BASE = "http://" + run(server + ["port", "xfer-sync", "8080"]).stdout.strip()
         wait_ready()
-        metadata = json.loads(run(["docker", "inspect", project + "-registry-sync-1"]).stdout)[0]
+        metadata = json.loads(run(["docker", "inspect", project + "-xfer-sync-1"]).stdout)[0]
         assert metadata["Config"]["User"] == "0:0", metadata["Config"]["User"]
         host = metadata["HostConfig"]
         caps = [cap.removeprefix("CAP_") for cap in host["CapAdd"]]
@@ -245,33 +245,33 @@ def verify_server_bind_compose(config):
         assert run(helper + ["stat -c '%u:%g:%a' /data"]).stdout.strip() == "0:0:755"
         record("single-file Zot Compose starts from root-owned mode 0755 bind directory without chown or migrate")
         verify_zot_sync("http://" + run(server + ["port", "zot", "5000"]).stdout.strip(), "http://" + run(compose + ["port", "target-zot", "5000"]).stdout.strip())
-        conflict = run(server + ["run", "--rm", "--no-deps", "registry-sync"], check=False)
+        conflict = run(server + ["run", "--rm", "--no-deps", "xfer-sync"], check=False)
         entries = [json.loads(line) for line in conflict.stdout.splitlines() if line.startswith("{")]
         assert conflict.returncode == 1 and entries[-1]["error"] == "data directory is already in use by another process", conflict.stdout
         record("second bind service rejected by directory lock with controlled diagnostic")
-        run(server + ["stop", "registry-sync"])
+        run(server + ["stop", "xfer-sync"])
         if ROLLBACK_IMAGE:
             import sqlite3
             def queue_snapshot(name):
                 snapshot = WORK / name
-                run(["docker", "cp", project + "-registry-sync-1:/var/lib/registry-sync/queue.db", str(snapshot)])
+                run(["docker", "cp", project + "-xfer-sync-1:/var/lib/xfer-sync/queue.db", str(snapshot)])
                 with sqlite3.connect(snapshot) as db:
                     return db.execute("SELECT version,checksum FROM schema_migrations ORDER BY version").fetchall(), db.execute("SELECT id,source,ce_id,state FROM events ORDER BY id").fetchall()
             before = queue_snapshot("before-rollback.db")
             assert before[1], before
             rollback = WORK / "rollback-image.yaml"
-            rollback.write_text("services:\n  registry-sync:\n    image: " + json.dumps(ROLLBACK_IMAGE) + "\n")
-            run(server + ["-f", str(rollback), "up", "-d", "registry-sync"])
-            BASE = "http://" + run(server + ["port", "registry-sync", "8080"]).stdout.strip()
+            rollback.write_text("services:\n  xfer-sync:\n    image: " + json.dumps(ROLLBACK_IMAGE) + "\n")
+            run(server + ["-f", str(rollback), "up", "-d", "xfer-sync"])
+            BASE = "http://" + run(server + ["port", "xfer-sync", "8080"]).stdout.strip()
             wait_ready()
-            run(server + ["stop", "registry-sync"])
+            run(server + ["stop", "xfer-sync"])
             assert queue_snapshot("after-rollback.db") == before
             record("old image rollback with unchanged root/capability Compose preserves schema and events")
         # Prepare the other ownership state shown in the user's screenshot.
         run(helper + ["chown -R 65532:65532 /data && chmod 700 /data"])
         assert run(helper + ["stat -c '%u:%g:%a' /data"]).stdout.strip() == "65532:65532:700"
-        run(server + ["up", "-d", "registry-sync"])
-        BASE = "http://" + run(server + ["port", "registry-sync", "8080"]).stdout.strip()
+        run(server + ["up", "-d", "xfer-sync"])
+        BASE = "http://" + run(server + ["port", "xfer-sync", "8080"]).stdout.strip()
         wait_ready()
         assert run(helper + ["stat -c '%u:%g:%a' /data"]).stdout.strip() == "65532:65532:700"
         record("existing uid 65532 mode 0700 bind directory reopens without startup ownership changes")
@@ -290,7 +290,7 @@ try:
     port = host_port.getsockname()[1]
     host_port.close()
     env_override = '    env_file: !override\n      - "' + str(WORK / ".env") + '"\n'
-    (WORK / "ports.yaml").write_text('services:\n  sync:\n' + env_override + '    ports: !override\n      - "127.0.0.1:' + str(port) + ':8080"\n    volumes: !override\n      - "' + str(WORK / "config.yaml") + ':/etc/registry-sync/config.yaml:ro"\n      - queue:/var/lib/registry-sync\n')
+    (WORK / "ports.yaml").write_text('services:\n  sync:\n' + env_override + '    ports: !override\n      - "127.0.0.1:' + str(port) + ':8080"\n    volumes: !override\n      - "' + str(WORK / "config.yaml") + ':/etc/xfer-sync/config.yaml:ro"\n      - queue:/var/lib/xfer-sync\n')
     with (WORK / "ports.yaml").open("a") as override:
         for role in ("source", "target"):
             zot = {"distSpecVersion": "1.1.1", "storage": {"rootDirectory": "/var/lib/registry"}, "http": {"address": "0.0.0.0", "port": "5000", "compat": ["docker2s2"]}, "log": {"level": "error"}}
@@ -299,7 +299,7 @@ try:
             zot_config = WORK / (role + ".json")
             zot_config.write_text(json.dumps(zot))
             override.write('  ' + role + '-zot:\n    image: ' + json.dumps(ZOT_IMAGE) + '\n    command: [serve, /etc/zot/config.json]\n    ports: ["127.0.0.1::5000"]\n    volumes:\n      - ' + json.dumps(str(zot_config) + ':/etc/zot/config.json:ro') + '\n')
-    (WORK / ".env").write_text("REGISTRY_SYNC_IMAGE=" + IMAGE + "\nMETRICS_TOKEN=fixture-metrics-token\nADMIN_TOKEN=fixture-admin-token\nWEBHOOK_TOKEN=fixture-webhook-token\nAPI_READER_TOKEN=fixture-api-reader-token\nAPI_WRITER_TOKEN=fixture-api-writer-token\n")
+    (WORK / ".env").write_text("XFER_SYNC_IMAGE=" + IMAGE + "\nMETRICS_TOKEN=fixture-metrics-token\nADMIN_TOKEN=fixture-admin-token\nWEBHOOK_TOKEN=fixture-webhook-token\nAPI_READER_TOKEN=fixture-api-reader-token\nAPI_WRITER_TOKEN=fixture-api-writer-token\n")
     config = '''CONFIG_VERSION: 1
 HTTP:
   LISTEN: ":8080"
@@ -314,7 +314,7 @@ HTTP:
       TOKEN_ENV: API_WRITER_TOKEN
       PERMISSIONS: ["tasks:retry"]
 STORAGE:
-  PATH: /var/lib/registry-sync/queue.db
+  PATH: /var/lib/xfer-sync/queue.db
 WORKERS:
   SYNC: 1
   NOTIFY: 1
@@ -357,14 +357,14 @@ POLICIES:
     unsigned_path.write_text(config.replace("CHANNELS: []", "CHANNELS:\n  - ID: releases\n    TYPE: feishu\n    WEBHOOK_ENV: TEST_CHAT_URL"))
     with (WORK / ".env").open("a") as env:
         env.write("TEST_CHAT_URL=https://chat.fixture/hooks/private-url-fixture\n")
-    invalid = run(compose + ["run", "--rm", "--no-deps", "--volume", str(invalid_path) + ":/etc/registry-sync/config.yaml:ro", "sync", "check"], check=False)
+    invalid = run(compose + ["run", "--rm", "--no-deps", "--volume", str(invalid_path) + ":/etc/xfer-sync/config.yaml:ro", "sync", "check"], check=False)
     entries = [json.loads(line) for line in invalid.stdout.splitlines() if line.startswith("{")]
     assert invalid.returncode == 1 and len(entries) == 1, invalid.stdout
     assert entries[0]["reason"] == "invalid_configuration" and entries[0]["field"] == "CHANNELS[0].WEBHOOK_ENV" and entries[0]["error"] == "required field is missing", entries
     assert "private-url-fixture" not in invalid.stdout and "fixture-webhook-token" not in invalid.stdout, invalid.stdout
     (OUT / "configuration-error.json").write_text(json.dumps(entries[0], indent=2) + "\n")
     record("deployment image reports missing webhook field without logging credential values")
-    run(compose + ["run", "--rm", "--no-deps", "--volume", str(unsigned_path) + ":/etc/registry-sync/config.yaml:ro", "sync", "check"])
+    run(compose + ["run", "--rm", "--no-deps", "--volume", str(unsigned_path) + ":/etc/xfer-sync/config.yaml:ro", "sync", "check"])
     record("deployment image accepts Feishu without a signing secret reference")
     run(compose + ["up", "-d", "source-zot", "target-zot"])
     endpoints = []
@@ -390,9 +390,9 @@ POLICIES:
     status, metrics = request("/metrics", "fixture-metrics-token")
     assert status == 200
     record("metrics token enforced and Prometheus endpoint returned 200")
-    if "registry_sync_queue_depth" not in metrics:
-        failures.append("missing core metric registry_sync_queue_depth in current image")
-        print("DEFECT missing core metric registry_sync_queue_depth", flush=True)
+    if "xfer_sync_queue_depth" not in metrics:
+        failures.append("missing core metric xfer_sync_queue_depth in current image")
+        print("DEFECT missing core metric xfer_sync_queue_depth", flush=True)
     else:
         record("core queue metric exported")
     verify_zot_sync(*endpoints)
@@ -416,15 +416,15 @@ POLICIES:
     record("Docker push logs webhook acceptance and correlated sync start/success without tokens")
     run(compose + ["restart", "sync"])
     wait_ready()
-    db_check = run(compose + ["exec", "-T", "sync", "/registry-sync", "healthcheck"])
+    db_check = run(compose + ["exec", "-T", "sync", "/xfer-sync", "healthcheck"])
     assert db_check.returncode == 0
     record("docker compose restart retained migrated database and readiness")
-    backup_container = "registry-sync-backup-" + RUN
+    backup_container = "xfer-sync-backup-" + RUN
     # Repeat backup in a retained one-shot container so the newly created file can be inspected.
     backup_dir = WORK / "backup"
     backup_dir.mkdir()
     backup_dir.chmod(0o777)
-    run(["docker", "create", "--name", backup_container, "--read-only", "--user", "65532:65532", "--tmpfs", "/tmp:mode=1777,size=32m", "--mount", "type=volume,source=" + PROJECT + "_queue,target=/var/lib/registry-sync", "--mount", "type=bind,source=" + str(WORK / "config.yaml") + ",target=/etc/registry-sync/config.yaml,readonly", "--mount", "type=bind,source=" + str(backup_dir) + ",target=/backup", "--env-file", str(WORK / ".env"), "-e", "REGISTRY_SYNC_CONFIG=/etc/registry-sync/config.yaml", IMAGE, "backup", "/backup/backup.db"])
+    run(["docker", "create", "--name", backup_container, "--read-only", "--user", "65532:65532", "--tmpfs", "/tmp:mode=1777,size=32m", "--mount", "type=volume,source=" + PROJECT + "_queue,target=/var/lib/xfer-sync", "--mount", "type=bind,source=" + str(WORK / "config.yaml") + ",target=/etc/xfer-sync/config.yaml,readonly", "--mount", "type=bind,source=" + str(backup_dir) + ",target=/backup", "--env-file", str(WORK / ".env"), "-e", "XFER_SYNC_CONFIG=/etc/xfer-sync/config.yaml", IMAGE, "backup", "/backup/backup.db"])
     run(["docker", "start", "-a", backup_container])
     copied = backup_dir / "backup.db"
     mode = oct(stat.S_IMODE(copied.stat().st_mode))
@@ -448,15 +448,15 @@ POLICIES:
     shutil.copy2(copied, restore_dir / "queue.db")
     (restore_dir / "queue.db").chmod(0o666)
     restore_config = WORK / "restore.yaml"
-    restore_config.write_text(config.replace("/var/lib/registry-sync/queue.db", "/restore/queue.db"))
+    restore_config.write_text(config.replace("/var/lib/xfer-sync/queue.db", "/restore/queue.db"))
     restore_port_sock = socket.socket()
     restore_port_sock.bind(("127.0.0.1", 0))
     restore_port = restore_port_sock.getsockname()[1]
     restore_port_sock.close()
-    run(["docker", "run", "-d", "--name", RESTORE_CONTAINER, "--network", PROJECT + "_default", "--user", "65532:65532", "--read-only", "--tmpfs", "/tmp:mode=1777,size=32m", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "-p", "127.0.0.1:" + str(restore_port) + ":8080", "--mount", "type=bind,source=" + str(restore_dir) + ",target=/restore", "--mount", "type=bind,source=" + str(restore_config) + ",target=/etc/registry-sync/config.yaml,readonly", "--env-file", str(WORK / ".env"), "-e", "REGISTRY_SYNC_CONFIG=/etc/registry-sync/config.yaml", IMAGE])
+    run(["docker", "run", "-d", "--name", RESTORE_CONTAINER, "--network", PROJECT + "_default", "--user", "65532:65532", "--read-only", "--tmpfs", "/tmp:mode=1777,size=32m", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "-p", "127.0.0.1:" + str(restore_port) + ":8080", "--mount", "type=bind,source=" + str(restore_dir) + ",target=/restore", "--mount", "type=bind,source=" + str(restore_config) + ",target=/etc/xfer-sync/config.yaml,readonly", "--env-file", str(WORK / ".env"), "-e", "XFER_SYNC_CONFIG=/etc/xfer-sync/config.yaml", IMAGE])
     BASE = "http://127.0.0.1:" + str(restore_port)
     wait_ready()
-    run(["docker", "exec", RESTORE_CONTAINER, "/registry-sync", "healthcheck"])
+    run(["docker", "exec", RESTORE_CONTAINER, "/xfer-sync", "healthcheck"])
     record("stopped source service, restored backup into isolated bind directory, and recovered readiness")
     verify_server_bind_compose(config)
 except Exception as exc:
@@ -471,7 +471,7 @@ finally:
     logs = run(["docker", "logs", PROJECT + "-sync-1"], check=False).stdout
     (OUT / "service.log").write_text(logs)
     run(["docker", "rm", "-f", RESTORE_CONTAINER], check=False)
-    run(["docker", "rm", "-f", "registry-sync-backup-" + RUN], check=False)
+    run(["docker", "rm", "-f", "xfer-sync-backup-" + RUN], check=False)
     run(compose + ["down", "-v", "--remove-orphans"], check=False)
     for image in PUSH_IMAGES:
         run(["docker", "image", "rm", image], check=False)

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 var retryKey = tagKey{"source", "demo", "stable"}

@@ -28,12 +28,12 @@ func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, invalid("REGISTRY_SYNC_CONFIG", "configuration file does not exist")
+			return nil, invalid("XFER_SYNC_CONFIG", "configuration file does not exist")
 		}
 		if errors.Is(err, os.ErrPermission) {
-			return nil, invalid("REGISTRY_SYNC_CONFIG", "permission denied reading configuration file")
+			return nil, invalid("XFER_SYNC_CONFIG", "permission denied reading configuration file")
 		}
-		return nil, invalid("REGISTRY_SYNC_CONFIG", "cannot read configuration file")
+		return nil, invalid("XFER_SYNC_CONFIG", "cannot read configuration file")
 	}
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	d.KnownFields(true)

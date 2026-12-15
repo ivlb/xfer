@@ -79,9 +79,9 @@ with tempfile.TemporaryDirectory(prefix='xfer-sync-public-') as directory:
         print('PASS pinned local candidate image container check; public pull not asserted', flush=True)
         compose('up', '--pull', 'never', '-d', '--wait', '--wait-timeout', '60')
         print('PASS isolated Compose startup and healthy state', flush=True)
-        compose('exec', '-T', 'xfer-sync', '/registry-sync', 'healthcheck')
+        compose('exec', '-T', 'xfer-sync', '/xfer-sync', 'healthcheck')
         for endpoint in ['live', 'ready']:
-            compose('exec', '-T', '-e', f'REGISTRY_SYNC_HEALTH_URL=http://127.0.0.1:8080/health/{endpoint}', 'xfer-sync', '/registry-sync', 'healthcheck')
+            compose('exec', '-T', '-e', f'XFER_SYNC_HEALTH_URL=http://127.0.0.1:8080/health/{endpoint}', 'xfer-sync', '/xfer-sync', 'healthcheck')
             print(f'PASS /health/{endpoint} HTTP200 via in-container healthcheck', flush=True)
         container = compose('ps', '-q', 'xfer-sync')
         details = json.loads(subprocess.check_output(['docker', 'inspect', container]))[0]

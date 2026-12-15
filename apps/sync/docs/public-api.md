@@ -1,6 +1,6 @@
 # 第三方开放 API
 
-Registry Sync 提供受认证的 HTTP JSON API，Nova Stack 和其他服务均按同一契约接入，无专用平台依赖。接口真源为 [OpenAPI 3.1](../contracts/openapi.yaml)，本次兼容新增接口，路径版本仍为 `/v1`。第三方可用该文件生成其所用语言的客户端；当前仓库尚无语言 SDK 消费方。
+Xfer Sync 提供受认证的 HTTP JSON API，Nova Stack 和其他服务均按同一契约接入，无专用平台依赖。接口真源为 [OpenAPI 3.1](../contracts/openapi.yaml)，本次兼容新增接口，路径版本仍为 `/v1`。第三方可用该文件生成其所用语言的客户端；当前仓库尚无语言 SDK 消费方。
 
 本地 `1.3.2-local.20261210.1` 候选可省略管理密钥：没有 `ADMIN_TOKEN_ENV` 且没有 `API_CLIENTS` 时，所有批次 API 路由关闭，返回普通 HTTP 404。独立配置 `API_CLIENTS` 仍会启用其权限范围内的批次 API；不自动启用 admin，也不授予未配置的权限。`METRICS_TOKEN_ENV` 独立控制 `/metrics`，省略返回 404。显式配置与此前版本保持相同鉴权，引用但缺失密钥会拒绝启动。默认只提供已鉴权 Webhook 与健康检查；旧 `1.3.1` 不支持此省略模型。
 
@@ -52,7 +52,7 @@ HTTP:
 
 ```sh
 curl -fsS -H "Authorization: Bearer $NOVA_STACK_API_TOKEN" \
-  "$API_BASE/v1/batches?limit=20&source=zot&repository=work%2Fregistry-sync-smoke"
+  "$API_BASE/v1/batches?limit=20&source=zot&repository=work%2Fxfer-sync-smoke"
 curl -fsS -H "Authorization: Bearer $NOVA_STACK_API_TOKEN" \
   "$API_BASE/v1/batches/11"
 ```
@@ -68,15 +68,15 @@ curl -fsS -H "Authorization: Bearer $NOVA_STACK_API_TOKEN" \
   "items": [{
     "id": 11,
     "source": "zot",
-    "repository": "work/registry-sync-smoke",
+    "repository": "work/xfer-sync-smoke",
     "tag": "sync-test-example",
     "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "state": "partial_failed",
     "created_at": "2026-12-02T01:00:00Z",
     "finished_at": "2026-12-02T01:00:03Z",
     "tasks": [
-      {"id": 21, "target": "acr", "repository": "ivlb/registry-sync-smoke", "state": "failed", "error": "registry_endpoint_blocked", "attempts": 1},
-      {"id": 22, "target": "tcr", "repository": "ivlb/registry-sync-smoke", "state": "succeeded", "attempts": 1}
+      {"id": 21, "target": "acr", "repository": "ivlb/xfer-sync-smoke", "state": "failed", "error": "registry_endpoint_blocked", "attempts": 1},
+      {"id": 22, "target": "tcr", "repository": "ivlb/xfer-sync-smoke", "state": "succeeded", "attempts": 1}
     ]
   }]
 }

@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/httpapi"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/httpapi"
+	"xfer-sync/internal/model"
 )
 
 type requestHook func(http.ResponseWriter, *http.Request) bool

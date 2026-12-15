@@ -26,7 +26,7 @@ import (
 	"github.com/regclient/regclient/types/ref"
 	"github.com/regclient/regclient/types/warning"
 
-	"registry-sync/internal/config"
+	"xfer-sync/internal/config"
 )
 
 type failure struct {

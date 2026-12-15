@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"registry-sync/internal/config"
-	"registry-sync/internal/model"
+	"xfer-sync/internal/config"
+	"xfer-sync/internal/model"
 )
 
 const requestTimeout = 10 * time.Second
