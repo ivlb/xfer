@@ -1,58 +1,141 @@
-name: Xfer Sync image
+name: Xfer build
 
-on:
-  pull_request:
-    branches: [main]
-    paths: ['apps/sync/**', '.github/workflows/build.yml', '.github/scripts/verify-sync.py']
+"on":
   push:
-    branches: [main]
-    tags: ['v*', 'sync-v*']
-    paths: ['apps/sync/**', '.github/workflows/build.yml', '.github/scripts/verify-sync.py']
+    branches: [main, dev]
+    tags: ['v*', 'relay-v*', 'sync-v*']
+    paths: ['apps/**', 'scripts/**', 'docs/development.md', 'Makefile', 'VERSION', 'go.mod', 'go.sum', 'install.sh', '.github/**', '.gitea/**']
+  pull_request:
+    branches: [main, dev]
+    paths: ['apps/**', 'scripts/**', 'docs/development.md', 'Makefile', 'VERSION', 'go.mod', 'go.sum', 'install.sh', '.github/**', '.gitea/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: sync-image-${{ github.workflow }}-${{ github.ref }}
+  group: xfer-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build-image:
-    name: Build candidate without publishing
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/'))
+  relay:
+    name: Relay four-platform packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: go.sum
+      - name: Build relay
+        shell: bash
+        env:
+          CI_PROVIDER: github
+        run: bash scripts/ci-build.sh relay
+      - name: Preserve relay artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: relay-${{ github.sha }}
+          path: dist/ci/relay/
+          if-no-files-found: error
+          retention-days: 7
+
+  sync:
+    name: Sync linux/amd64 image
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Checkout exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Build linux/amd64 candidate
+      - name: Check image build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tool in docker jq python3 gzip; do command -v "$tool"; done
+          docker buildx version
+          docker info > /dev/null
+      - name: Build sync
+        shell: bash
         env:
           CI_PROVIDER: github
-        run: bash apps/sync/scripts/ci-image.sh build
+        run: bash scripts/ci-build.sh sync
+      - name: Preserve sync artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sync-${{ github.sha }}
+          path: dist/ci/sync/
+          if-no-files-found: error
+          retention-days: 7
 
-  publish-image:
-    name: Publish or reuse verified GHCR image
-    if: github.repository == 'ivlb/xfer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/sync-v'))
+  web:
+    name: Web static package
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install locked Web dependencies
+        run: npm ci --ignore-scripts
+        working-directory: apps/web
+      - name: Build web
+        shell: bash
+        env:
+          CI_PROVIDER: github
+        run: bash scripts/ci-build.sh web
+      - name: Preserve web artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: web-${{ github.sha }}
+          path: dist/ci/web/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-sync:
+    name: Publish verified Sync image to GHCR
+    needs: [relay, sync, web]
+    if: github.repository == 'ivlb/xfer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/sync-v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     concurrency:
       group: xfer-sync-ghcr-publish
       cancel-in-progress: false
-    outputs:
-      digest: ${{ steps.publish.outputs.digest }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Checkout exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Publish linux/amd64 image and verify identity
-        id: publish
+      - name: Download same-run Sync image
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sync-${{ github.sha }}
+          path: dist/ci/sync
+      - name: Verify artifact checksums
+        shell: bash
+        working-directory: dist/ci/sync
+        run: sha256sum --check SHA256SUMS
+      - name: Publish image and verify remote digest
+        shell: bash
         env:
           CI_PROVIDER: github
+          XFER_SYNC_CANDIDATE_ARCHIVE: dist/ci/sync/xfer-sync-linux-amd64.tar.gz
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
         run: bash apps/sync/scripts/ci-image.sh publish

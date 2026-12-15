@@ -1,0 +1,10 @@
+# 构建契约
+
+- Both providers MUST build relay, sync and web from one exact checked-out revision.
+- Relay MUST package darwin/amd64, darwin/arm64, linux/amd64 and linux/arm64 with existing release.json and SHA256 protocol.
+- Sync MUST build linux/amd64 with module VERSION, source/revision labels, non-root runtime and /xfer-sync entrypoint. Publication MUST consume the same-run image artifact.
+- Web MUST contain only fresh Vite output and rendered installer, with fixed Relay release version.
+- Artifacts MUST record source SHA and checksums. Functional tests SHALL remain user-owned in this change.
+- PRs and dev MUST build without publishing credentials. main MAY publish revision images. Only sync-v tags matching Sync VERSION MAY publish stable Sync tags and latest.
+- Bare v tags MUST refer to root Relay VERSION. Invalid tags MUST fail before registry login.
+- No job SHALL deploy production services or change Registry visibility. Gitea checkout SHALL support its automatic job token.

@@ -1,73 +1,135 @@
-name: Xfer Sync image
+name: Xfer build
 
 "on":
-  pull_request:
-    branches: [main]
-    paths: ['apps/sync/**', '.gitea/workflows/build.yml', '.github/scripts/verify-sync.py']
   push:
-    branches: [main]
-    tags: ['v*', 'sync-v*']
-    paths: ['apps/sync/**', '.gitea/workflows/build.yml', '.github/scripts/verify-sync.py']
+    branches: [main, dev]
+    tags: ['v*', 'relay-v*', 'sync-v*']
+    paths: ['apps/**', 'scripts/**', 'docs/development.md', 'Makefile', 'VERSION', 'go.mod', 'go.sum', 'install.sh', '.github/**', '.gitea/**']
+  pull_request:
+    branches: [main, dev]
+    paths: ['apps/**', 'scripts/**', 'docs/development.md', 'Makefile', 'VERSION', 'go.mod', 'go.sum', 'install.sh', '.github/**', '.gitea/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: sync-image-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  build-image:
-    name: Build candidate without publishing
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/'))
+  relay:
+    name: Relay four-platform packages
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
-      - name: Checkout exact revision
-        shell: bash
-        env:
-          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-        run: |
-          set +x
-          set -euo pipefail
-          git init .
-          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
-          git -c http.extraHeader="Authorization: token ${GITEA_TOKEN}" fetch --depth=1 origin "${GITHUB_SHA}"
-          git checkout --detach FETCH_HEAD
-      - name: Build linux/amd64 candidate
+      - name: Checkout exact source
+        uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          token: ${{ secrets.GITEA_TOKEN || github.token }}
+      - name: Set up Go
+        uses: https://gitea.com/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: go.sum
+      - name: Build relay
         shell: bash
         env:
           CI_PROVIDER: gitea
-        run: bash apps/sync/scripts/ci-image.sh build
+        run: bash scripts/ci-build.sh relay
+      - name: Preserve relay artifact
+        uses: https://github.com/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
+        with:
+          name: relay-${{ github.sha }}
+          path: dist/ci/relay/
+          if-no-files-found: error
+          retention-days: 7
 
-  publish-image:
-    name: Publish or reuse verified Hub image
-    if: github.repository == 'hlb/xfer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/sync-v'))
+  sync:
+    name: Sync linux/amd64 image
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    concurrency:
-      group: xfer-sync-hub-publish
-      cancel-in-progress: false
-    outputs:
-      digest: ${{ steps.publish.outputs.digest }}
     steps:
-      - name: Checkout exact revision
+      - name: Checkout exact source
+        uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          token: ${{ secrets.GITEA_TOKEN || github.token }}
+      - name: Check image build prerequisites
         shell: bash
-        env:
-          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
         run: |
-          set +x
           set -euo pipefail
-          git init .
-          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
-          git -c http.extraHeader="Authorization: token ${GITEA_TOKEN}" fetch --depth=1 origin "${GITHUB_SHA}"
-          git checkout --detach FETCH_HEAD
-      - name: Publish linux/amd64 image and verify identity
-        id: publish
+          for tool in docker jq python3 gzip; do command -v "$tool"; done
+          docker buildx version
+          docker info > /dev/null
+      - name: Build sync
         shell: bash
         env:
           CI_PROVIDER: gitea
+        run: bash scripts/ci-build.sh sync
+      - name: Preserve sync artifact
+        uses: https://github.com/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
+        with:
+          name: sync-${{ github.sha }}
+          path: dist/ci/sync/
+          if-no-files-found: error
+          retention-days: 7
+
+  web:
+    name: Web static package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact source
+        uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          token: ${{ secrets.GITEA_TOKEN || github.token }}
+      - name: Set up Node
+        uses: https://gitea.com/actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install locked Web dependencies
+        run: npm ci --ignore-scripts
+        working-directory: apps/web
+      - name: Build web
+        shell: bash
+        env:
+          CI_PROVIDER: gitea
+        run: bash scripts/ci-build.sh web
+      - name: Preserve web artifact
+        uses: https://github.com/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
+        with:
+          name: web-${{ github.sha }}
+          path: dist/ci/web/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-sync:
+    name: Publish verified Sync image to Hub
+    needs: [relay, sync, web]
+    if: github.repository == 'hlb/xfer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/sync-v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact source
+        uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          token: ${{ secrets.GITEA_TOKEN || github.token }}
+      - name: Download same-run Sync image
+        uses: https://github.com/actions/download-artifact@ad191675b41f6a5b46da9a048cb6893812da158b
+        with:
+          name: sync-${{ github.sha }}
+          path: dist/ci/sync
+      - name: Verify artifact checksums
+        shell: bash
+        working-directory: dist/ci/sync
+        run: sha256sum --check SHA256SUMS
+      - name: Publish image and verify remote digest
+        shell: bash
+        env:
+          CI_PROVIDER: gitea
+          XFER_SYNC_CANDIDATE_ARCHIVE: dist/ci/sync/xfer-sync-linux-amd64.tar.gz
           HUB_HOST: ${{ vars.HUB_HOST }}
           HUB_USER: ${{ vars.HUB_USER }}
           HUB_PASSWD: ${{ secrets.HUB_PASSWD }}

@@ -14,7 +14,7 @@ image_version="$version"
 tag="dev-${GITHUB_SHA:0:7}"
 release=false
 case "${GITHUB_REF:-}" in
-  refs/tags/v*|refs/tags/sync-v*)
+  refs/tags/sync-v*)
     tag="${GITHUB_REF#refs/tags/}"
     tag="${tag#sync-}"
     [[ "$tag" == "v$version" ]] || fail 'Version tag must match apps/sync/VERSION.'
@@ -22,7 +22,7 @@ case "${GITHUB_REF:-}" in
     release=true
     ;;
   refs/heads/main) ;;
-  *) [[ "$mode" == build ]] || fail 'Publication requires main or a Sync version tag.' ;;
+  *) [[ "$mode" == build ]] || fail 'Publication requires main or a sync-v version tag.' ;;
 esac
 if [[ "$release" == false ]]; then
   image_version="$version-dev.${GITHUB_SHA:0:7}"
@@ -48,8 +48,8 @@ source_url="${GITHUB_SERVER_URL:?}/${GITHUB_REPOSITORY:?}"
 
 build_image() {
   builder="xfer-sync-$$"
-  docker buildx create --name "$builder" --driver docker-container --use > /dev/null
-  docker buildx build "$1" --platform linux/amd64 --provenance=false \
+  docker buildx create --name "$builder" --driver docker-container > /dev/null
+  docker buildx build --builder "$builder" "$1" --platform linux/amd64 --provenance=false \
     --file "$root/apps/sync/Dockerfile" \
     --build-arg "VERSION=$image_version" --build-arg "REVISION=$GITHUB_SHA" \
     --label "org.opencontainers.image.source=$source_url" \
@@ -63,6 +63,7 @@ if [[ "$mode" == build ]]; then
   build_image --load "$local_image"
   docker image inspect "$local_image" > "$work/image.json"
   python3 "$root/.github/scripts/verify-sync.py" "$work/image.json" "$GITHUB_SHA" "$image_version"
+  jq -e --arg source "$source_url" '.[0].Config.Labels."org.opencontainers.image.source" == $source' "$work/image.json" > /dev/null || fail 'Built image source mismatch.'
   summary "Built linux/amd64 Xfer Sync $image_version from $GITHUB_SHA."
   exit 0
 fi
@@ -126,7 +127,15 @@ verify() {
 reference="$repository:$tag"
 probe "$reference"
 if [[ "$image_missing" == true ]]; then
-  build_image --push "$reference"
+  archive="${XFER_SYNC_CANDIDATE_ARCHIVE:?Set the verified same-run Sync archive.}"
+  [[ -s "$archive" ]] || fail 'Sync candidate archive is missing.'
+  gzip -dc "$archive" | docker load > "$work/load.log"
+  candidate="xfer-sync:ci-${GITHUB_SHA:0:7}"
+  docker image inspect "$candidate" > "$work/image.json"
+  python3 "$root/.github/scripts/verify-sync.py" "$work/image.json" "$GITHUB_SHA" "$image_version"
+  jq -e --arg source "$source_url" '.[0].Config.Labels."org.opencontainers.image.source" == $source' "$work/image.json" > /dev/null || fail 'Candidate image source mismatch.'
+  docker tag "$candidate" "$reference"
+  docker push "$reference"
 else
   summary "Existing Xfer Sync tag $tag found; checking identity."
 fi
