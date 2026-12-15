@@ -51,12 +51,10 @@ case "$module" in
   sync)
     version="$sync_version-dev.${revision:0:7}"
     case "${GITHUB_REF:-}" in refs/tags/sync-v*) version="$sync_version" ;; esac
-    bash apps/sync/scripts/ci-image.sh build
-    docker save "xfer-sync:ci-${revision:0:7}" | gzip > "$output/xfer-sync-linux-amd64.tar.gz"
     ;;
   web)
     if [[ "${CI_PROVIDER:-}" == gitea ]]; then
-      version="$(jq -er '.version' apps/web/package.json)"
+      version="$(jq -er '.version' apps/web/package.json)-dev.${revision:0:7}"
       build_gitea_package apps/web
     else
       version="$(node -p "require('./apps/web/package.json').version")"
@@ -71,6 +69,11 @@ case "$module" in
     fi
     ;;
 esac
+
+if [[ "$module" == sync || ( "$module" == web && "${CI_PROVIDER:-}" == gitea ) ]]; then
+  bash scripts/ci-image.sh "$module" build
+  docker save "xfer-$module:ci-${revision:0:7}" | gzip > "$output/xfer-$module-linux-amd64.tar.gz"
+fi
 
 python3 - "$output" "$module" "$version" "$revision" <<'PY'
 import datetime

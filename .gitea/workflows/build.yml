@@ -38,6 +38,7 @@ jobs:
           CI_PROVIDER: gitea
           SYNC_BUILD_IMAGE: ${{ vars.SYNC_BUILD_IMAGE || 'hub.vlb.cn/public/docker/golang:1.27.4' }}
           WEB_BUILD_IMAGE: ${{ vars.WEB_BUILD_IMAGE || 'hub.vlb.cn/public/node:22-alpine' }}
+          WEB_RUNTIME_IMAGE: ${{ vars.WEB_RUNTIME_IMAGE || 'hub.vlb.cn/public/caddy:2.11.1-dns-l4' }}
           GOPROXY: ${{ vars.GOPROXY || 'https://goproxy.cn' }}
         run: |
           set -euo pipefail
@@ -114,4 +115,34 @@ jobs:
           HUB_HOST: ${{ vars.HUB_HOST || 'hub.vlb.cn' }}
           HUB_USER: ${{ vars.HUB_USER }}
           HUB_PASSWD: ${{ secrets.HUB_PASSWD }}
-        run: bash apps/sync/scripts/ci-image.sh publish
+        run: bash scripts/ci-image.sh sync publish
+
+  publish-web:
+    name: Publish verified Web image to Hub
+    needs: [package]
+    if: needs.package.result == 'success' && github.repository == 'hlb/xfer' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact source
+        uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          token: ${{ secrets.GITEA_TOKEN || github.token }}
+      - name: Download same-run Web image
+        uses: https://gitea.com/actions/download-artifact@ad191675b41f6a5b46da9a048cb6893812da158b
+        with:
+          name: web-${{ github.sha }}
+          path: dist/ci/web
+      - name: Verify artifact checksums
+        shell: bash
+        working-directory: dist/ci/web
+        run: sha256sum --check SHA256SUMS
+      - name: Publish image and verify remote digest
+        shell: bash
+        env:
+          CI_PROVIDER: gitea
+          HUB_HOST: ${{ vars.HUB_HOST || 'hub.vlb.cn' }}
+          HUB_USER: ${{ vars.HUB_USER }}
+          HUB_PASSWD: ${{ secrets.HUB_PASSWD }}
+        run: bash scripts/ci-image.sh web publish

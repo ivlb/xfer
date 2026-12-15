@@ -8,7 +8,7 @@ Gitea 以 dev 为分支推送和 PR 目标，GitHub 使用 main 和 dev。两端
 
 每个模块在 dist/ci/<module> 输出归档、SHA256 与包含完整源码 SHA 的 source.json。Web 在干净目录直接运行 Vite 与安装器渲染，防止历史 dist 或候选下载目录混入。Sync 构建一次，产出 Docker save gzip，发布 job 从同次运行 artifact 加载、复核身份并发布，不重复构建。
 
-Gitea dev 向 Hub 发布 Sync dev-SHA，GitHub main 向 GHCR 发布 Sync dev-SHA，sync-v 发布固定版本与 latest。发布凭据只传发布步骤，认证和网络失败不当作镜像缺失。发布依赖全部构建 job，失败时仍保留其他成功模块制品。生产部署、Relay 公网固定下载、Cloudflare 和包可见性保持人工授权边界。
+Gitea 在 Web 打包进程复用静态归档构建 Caddy 镜像，非 root 监听 8080。dev 向 Hub 分别发布 Sync 和 Web 的 dev-SHA，两个发布 job 各自验证同次制品和远端 digest，部分成功时保留已发布标签，重跑核对身份后复用。GitHub main 向 GHCR 发布 Sync dev-SHA，sync-v 仅发布 Sync 固定版本与 latest。发布凭据只传发布步骤，认证和网络失败不当作镜像缺失。发布依赖全部构建 job，失败时仍保留其他成功模块制品。生产部署、Relay 公网固定下载、Cloudflare 和包可见性保持人工授权边界。
 
 不依赖 Gitea 不支持的 concurrency 字段。使用唯一 revision 标签减少并发冲突，固定 release 标签须配合 Registry 不可变保护。重跑可以复用身份匹配的远端镜像，不能宣称具有跨客户端 CAS。
 
