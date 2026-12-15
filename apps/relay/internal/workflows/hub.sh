@@ -90,16 +90,12 @@ pull_and_push_to_hub() {
   log "源镜像: $source_ref"
   log "目标镜像: $target"
 
-  if docker image inspect "$source_ref" >/dev/null 2>&1; then
-    log "本地已存在镜像: $source_ref"
-  elif docker image inspect "$image" >/dev/null 2>&1; then
-    log "本地已存在镜像: $image"
-    log "补充 tag: $image -> $source_ref"
-    docker tag "$image" "$source_ref"
-  else
-    log "公网拉取镜像: $source_ref"
-    docker pull "$source_ref"
+  local platform=()
+  if [ -n "${DOCKER_DEFAULT_PLATFORM:-}" ]; then
+    platform=(--platform "$DOCKER_DEFAULT_PLATFORM")
   fi
+  log "公网拉取镜像: $source_ref"
+  docker pull ${platform[@]+"${platform[@]}"} "$source_ref"
 
   log "打 tag"
   docker tag "$source_ref" "$target"
@@ -315,5 +311,3 @@ main() {
       ;;
   esac
 }
-
-main "$@"

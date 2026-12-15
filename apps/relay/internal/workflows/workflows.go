@@ -19,6 +19,12 @@ func Script(name string) ([]byte, error) {
 		entry = "\nmain \"$@\"\n"
 	case "prepare-image":
 		name, entry = "upload", "\nprepare_relay_image \"$@\"\n"
+	case "hub":
+		entry = "\nmain \"$@\"\n"
+	case "push-loaded":
+		name, entry = "hub", "\nhub_login\nhub_loaded_image_to_hub \"$1\"\n"
+	case "load-image":
+		name, entry = "upload", "\nneed_cmd docker\nneed_cmd zstd\nzstd -dc -- \"$1\" | docker load\n"
 	}
 	body, err := Scripts.ReadFile(fmt.Sprintf("%s.sh", name))
 	if err != nil {

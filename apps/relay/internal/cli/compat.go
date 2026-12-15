@@ -130,23 +130,11 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		}
 		return 0
 	}
-	if name == "upload" && len(args) > 0 && !strings.HasPrefix(args[0], "@") && args[0] != "init" && args[0] != "login" && args[0] != "delete-prefix" {
-		if info, statErr := os.Stat(args[0]); statErr == nil && (info.IsDir() || info.Mode().IsRegular()) {
-			kind, prefix := "file", cfg.Prefix+"/files"
-			if info.IsDir() {
-				kind = "dir"
-			}
-			if len(args) > 1 && args[1] != "" {
-				prefix = args[1]
-			}
-			if err := uploadWorkflowFiles(ctx, qshell, cfg, paths.Data, []string{kind, args[0], prefix}, out, stderr); err != nil {
-				if ctx.Err() != nil {
-					return 130
-				}
-				return fail(domain.E(domain.Internal, err.Error()), false, out, stderr, "")
-			}
-			return 0
+	if name == "upload" && len(args) > 0 && args[0] != "init" && args[0] != "login" && args[0] != "delete-prefix" {
+		if err := prepareUpload(ctx, qshell, cfg, paths.Data, args, out, stderr); err != nil {
+			return fail(err, false, out, stderr, "")
 		}
+		return 0
 	}
 	if name == "download" && len(args) > 0 && args[0] != "login" && args[0] != "init" {
 		filtered := make([]string, 0, len(args))
@@ -169,29 +157,21 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		}
 		return 0
 	}
-	script, err := workflows.Script(name)
-	if err != nil {
-		return fail(domain.E(domain.Internal, "缺少工作流脚本"), false, out, stderr, "")
+	cfg.HarborProject = targetProject
+	if name == "hub" && args[0] != "login" && args[0] != "pull" {
+		input := args[0]
+		if input == "push" {
+			input = args[1]
+		}
+		_, statErr := os.Stat(input)
+		if strings.HasPrefix(input, "@") || os.IsNotExist(statErr) {
+			if err := relayImagesToHub(ctx, qshell, cfg, paths.Data, input, out, stderr); err != nil {
+				return fail(err, false, out, stderr, "")
+			}
+			return 0
+		}
 	}
-	cmd := exec.CommandContext(ctx, "bash", append([]string{"-c", string(script), "xfer " + name}, args...)...)
-	if name == "upload" {
-		cancelWorkflowTree(cmd)
-	}
-	executable, err := os.Executable()
-	if err != nil {
-		return fail(err, false, out, stderr, "")
-	}
-	cmd.Env = append(os.Environ(),
-		"XFER_EXECUTABLE="+executable,
-		"XFER_UPLOAD_CHILD=1",
-		"XFER_QSHELL="+qshell,
-		"WORKDIR="+filepath.Join(paths.Data, "workflow"),
-		"QINIU_AK="+cfg.AccessKey, "QINIU_SK="+cfg.SecretKey,
-		"QINIU_BUCKET="+cfg.Bucket, "QINIU_PREFIX="+cfg.Prefix,
-		"QINIU_ACCOUNT=xfer-"+cfg.Bucket,
-		"HARBOR_REGISTRY="+cfg.HarborRegistry, "HARBOR_PROJECT="+targetProject)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, stderr
-	if err := cmd.Run(); err != nil {
+	if err := runWorkflowScript(ctx, name, args, qshell, cfg, paths.Data, in, out, stderr); err != nil {
 		if ctx.Err() != nil {
 			return 130
 		}
@@ -199,28 +179,62 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		if errors.As(err, &exit) && exit.ExitCode() > 0 {
 			return exit.ExitCode()
 		}
-		return fail(domain.E(domain.Internal, "无法运行工作流脚本，请检查 Bash 是否可用"), false, out, stderr, "")
+		return fail(err, false, out, stderr, "")
 	}
 	return 0
 }
 
+func runWorkflowScript(ctx context.Context, name string, args []string, qshell string, cfg workflowConfig, data string, in io.Reader, out, stderr io.Writer) error {
+	script, err := workflows.Script(name)
+	if err != nil {
+		return domain.E(domain.Internal, "缺少工作流脚本")
+	}
+	cmd := exec.CommandContext(ctx, "bash", append([]string{"-c", string(script), "xfer " + name}, args...)...)
+	cancelWorkflowTree(cmd)
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	cmd.Env = append(os.Environ(),
+		"XFER_EXECUTABLE="+executable,
+		"XFER_UPLOAD_CHILD=1",
+		"XFER_QSHELL="+qshell,
+		"WORKDIR="+filepath.Join(data, "workflow"),
+		"QINIU_AK="+cfg.AccessKey, "QINIU_SK="+cfg.SecretKey,
+		"QINIU_BUCKET="+cfg.Bucket, "QINIU_PREFIX="+cfg.Prefix,
+		"QINIU_ACCOUNT=xfer-"+cfg.Bucket,
+		"HARBOR_REGISTRY="+cfg.HarborRegistry, "HARBOR_PROJECT="+cfg.HarborProject)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, stderr
+	return cmd.Run()
+}
+
 var workflowUsage = map[string]string{
-	"init":   "用法: xfer init\n",
-	"upload": "SSH: xfer upload <文件>\n七牛: xfer upload <文件|目录|镜像> [七牛前缀]\n      xfer upload @<镜像列表文件>\n      xfer upload init|login\n      xfer upload delete-prefix <七牛对象前缀>\n",
+	"init": "用法: xfer init\n",
+	"upload": `SSH: xfer upload <文件>
+七牛: xfer upload <文件|目录|HTTP(S) URL|镜像> [七牛文件前缀]
+      xfer upload @<镜像列表文件>
+      xfer upload init|login
+      xfer upload delete-prefix <七牛对象前缀>
+自动识别来源并准备到中转。URL 按路径最后一段命名；镜像和镜像列表使用配置的 images/ 前缀。
+镜像批量逐项执行，失败时显示项目并停止。可用 DOCKER_DEFAULT_PLATFORM=linux/amd64 选择拉取与打包平台。
+`,
 	"download": `SSH: xfer download <文件名>  (保存到当前目录，远端保留)
-七牛: xfer download <文件名|镜像|@镜像列表文件> [下载目录]
-      xfer download ./<本地目的目录>  (接收配置前缀/files/，拒绝覆盖)
+七牛: xfer download <文件名|镜像> [下载目录]
+      xfer download @<镜像列表文件> [下载目录]
+      xfer download ./<本地目的目录>
       xfer download prefix <七牛对象前缀> [下载目录]
       xfer download login
-七牛先查精确文件和已有镜像。镜像的归档及两个校验文件均缺失时，有明确来源的镜像会在本机拉取、上传中转，再校验下载。
-首次获取需要 Docker、zstd、Registry 网络和七牛写权限。可用 DOCKER_DEFAULT_PLATFORM=linux/amd64 指定平台。
-半套镜像会报错并保留远端。缺失普通文件和显式前缀无法推断来源。下载完成后保留远端对象。
+先查中转精确文件，文件默认写当前目录并拒绝覆盖。镜像从中转校验下载后自动导入 Docker。
+镜像列表逐项下载并导入，失败时显示项目并停止。缺失镜像请用 xfer upload 准备到中转。
+prefix 只下载指定范围并保留归档。远端对象保留。
 `,
 	"hub": `用法: xfer hub [-p|--project <项目>] <镜像|本地镜像包|@镜像列表文件>
       xfer hub <镜像|本地镜像包|@镜像列表文件> [-p|--project <项目>]
+      xfer hub @<镜像列表文件> [-p|--project <项目>]
       xfer hub pull <镜像>
       xfer hub login
-目标项目优先级：本次参数 > 已配置项目 > public。
+优先下载中转镜像并校验导入，完整缺失时从源 Registry 拉取，再推送 Hub。
+列表逐项处理，失败时显示项目并停止。目标项目优先级：本次参数 > 已配置项目 > public。
 `,
 }
 

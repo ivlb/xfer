@@ -61,7 +61,7 @@ func canFetchImage(input string) bool {
 			return false
 		}
 	}
-	return tagged || digested || explicit
+	return tagged || digested || explicit || !strings.Contains(parts[len(parts)-1], ".")
 }
 
 // A list miss is followed by an exact Stat. Only Kodo's object-not-found
@@ -125,18 +125,18 @@ func (d workflowDownload) imageObjects(archive string) ([]downloadObject, error)
 	return objects, nil
 }
 
-var errDownloadAvailable = errors.New("download became available during image preparation")
+var errRelayImageAvailable = errors.New("relay image became available during preparation")
 
-func (d workflowDownload) resolveImage(data, input, archive, fileKey string, batch bool, out io.Writer) ([]downloadObject, error) {
+func (d workflowDownload) ensureRelayImage(data, input, archive string, out io.Writer) ([]downloadObject, error) {
 	if !safeDownloadKey(archive) || strings.Contains(input, "://") {
-		return nil, domain.E(domain.NotFound, "no automatic source for this Kodo download")
+		return nil, domain.E(domain.NotFound, "invalid image source")
 	}
 	objects, err := d.imageObjects(archive)
 	if err != nil || len(objects) != 0 {
 		return objects, err
 	}
 	if !canFetchImage(input) {
-		return nil, domain.E(domain.NotFound, "Kodo object is missing and has no automatic source; use a tagged image, a digest, or an explicit registry")
+		return nil, domain.E(domain.NotFound, "invalid image reference; provide a local path, HTTP(S) URL, or image reference")
 	}
 
 	handle, err := lock.Acquire(filepath.Join(data, "workflow", "downloads", uploadID(d.cfg.Bucket, archive)+".lock"))
@@ -145,21 +145,13 @@ func (d workflowDownload) resolveImage(data, input, archive, fileKey string, bat
 	}
 	defer handle.Release()
 
-	// Check again inside the local lock and then under the upload destination locks.
-	check := func() ([]downloadObject, error) {
-		if !batch {
-			item, err := d.exactObjects(fileKey)
-			if err != nil || len(item) != 0 {
-				return item, err
-			}
-		}
-		return d.imageObjects(archive)
-	}
+	// Recheck under the image lock, then under the upload destination locks.
+	check := func() ([]downloadObject, error) { return d.imageObjects(archive) }
 	objects, err = check()
 	if err != nil || len(objects) != 0 {
 		return objects, err
 	}
-	fmt.Fprintf(d.stderr, "Kodo 中转缺少 %s，开始从 Registry 获取。\n", input)
+	fmt.Fprintf(d.stderr, "上传镜像 %s：准备获取并写入 Kodo 中转。\n", input)
 	staged, err := os.MkdirTemp(d.stage, "relay-image-")
 	if err != nil {
 		return nil, err
@@ -175,11 +167,11 @@ func (d workflowDownload) resolveImage(data, input, archive, fileKey string, bat
 			var err error
 			objects, err = check()
 			if err == nil && len(objects) != 0 {
-				return errDownloadAvailable
+				return errRelayImageAvailable
 			}
 			return err
 		}})
-	if errors.Is(err, errDownloadAvailable) {
+	if errors.Is(err, errRelayImageAvailable) {
 		return objects, nil
 	}
 	if err != nil && !errors.Is(err, errUploadObjectExists) {

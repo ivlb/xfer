@@ -107,40 +107,65 @@ curl -fsSL https://xfer.vlb.cn/install.sh | sh -s -- --uninstall
 | qshell 官方下载超时或校验失败 | 检查网络后重跑 `xfer init`；归档会保留在用户数据目录，校验通过前不会替换可用文件。普通 `xfer put/get` 不依赖 qshell。 |
 | SSH 主机身份或目录验证失败 | 核对 `known_hosts` 指纹、密钥授权和远端专用目录；Xfer 不会绕过主机校验或回退到远程 shell。 |
 
-## 上传
+## 上传到中转
+
+`xfer upload` 自动识别本地文件、目录、HTTP(S) 文件 URL 和 Docker 镜像。文件默认保存在配置的 `$QINIU_PREFIX/files/` 下，镜像使用 `$QINIU_PREFIX/images/` 下的原有归档格式。
 
 ```bash
-xfer upload /root/a.zip
-xfer upload /root/release
-xfer upload nginx:alpine
+xfer upload ./release.zip
+xfer upload ./release
+xfer upload 'https://example.com/releases/release.zip'
+DOCKER_DEFAULT_PLATFORM=linux/amd64 xfer upload bugsink/bugsink:2.7.3
 xfer upload @/root/images.txt
 ```
 
-文件和目录可额外指定七牛前缀；不指定时默认使用 `$QINIU_PREFIX/files/`；接收端运行 `xfer download ./received`，将这个配置范围内的普通文件保存到本地 `./received`（例如 `./received/hello.txt`），拒绝覆盖已有文件，不需要 Docker。带文件名的下载会先查询 `$QINIU_PREFIX/files/` 下的精确对象，即使文件名类似镜像引用也不会误请求 `images/`；只有精确普通文件不存在时才按镜像归档查找。旧日期目录对象仍可用 `download prefix` 读取；镜像与列表语法保持不变。上传镜像时，先使用本地镜像，缺失才拉取；只有上传全部成功后，才清理本次自动拉取的镜像及临时包。已有镜像、失败的产物和用户传入的源文件不会删除。设置 `DELETE_LOCAL_AFTER_UPLOAD=0` 可以保留本次产物。
+本地存在的文件和目录优先。URL 先下载到执行机器，再以 URL 路径最后一段作为文件名上传；签名 URL 请用引号包住。不存在的本地文件路径或不明确的文件来源会报错。文件和目录可以额外指定七牛前缀，例如 `xfer upload ./release relay/release`。已有完整镜像中转可以复用，部分对象存在时报告缺失项并保留现状。
 
-## 下载
+镜像首次准备的机器需要访问源 Registry 和 Kodo，拥有 Kodo 写权限，并提供 Docker、Bash、tar、zstd 和 SHA256 工具。指定 `DOCKER_DEFAULT_PLATFORM` 时，Docker 须支持按平台拉取、检查和导出（Docker API 1.49 或更新）。未指定平台时沿用 Docker 默认平台。对象键沿用旧布局，已有归档不会因选择另一平台而被替换。
 
-```bash
-xfer download nginx:alpine
-xfer download @/root/images.txt ./data/download
-xfer download prefix ovlb/mirror/images/docker/nginx/
-```
-
-已有七牛对象路径及 `.tar.zst`、`.ref`、`.sha256` 格式不变，无需迁移。下载会校验对象大小与内容摘要；镜像归档还会校验 SHA256、zstd 和 tar 完整性。下载成功后保留远端对象，不询问或执行删除；需要清理时由用户在七牛控制台确认范围后处理。
-
-使用支持自动回源的 Relay 候选时，精确普通文件优先，其次查找已有镜像归档。归档和两个配套文件均确认缺失后，带 tag、SHA256 digest 或明确 Registry 的镜像引用会在执行 `xfer download` 的机器上拉取、打包并写入已配置的七牛中转，再走同一套校验下载流程。普通文件名没有可推断的来源，`download prefix` 只读指定前缀。归档只到达一部分时会报告缺失对象并保留已有内容。
+## 从中转下载
 
 ```bash
-DOCKER_DEFAULT_PLATFORM=linux/amd64 xfer download bugsink/bugsink:2.7.3 ./received
+# 普通文件保存到当前目录
+xfer download release.zip
+
+# 镜像校验下载后自动导入本机 Docker
+xfer download bugsink/bugsink:2.7.3
+
+# 批量下载并逐个导入
+xfer download @/root/images.txt
+
+# 指定镜像归档保存位置，同时导入 Docker
+xfer download bugsink/bugsink:2.7.3 ./received
+
+# 下载 files/ 下的普通文件到指定目录
+xfer download ./received
+
+# 显式读取旧对象前缀，保留归档文件
+xfer download prefix mirror/images/docker/bugsink/bugsink/2.7.3.tar.zst ./archives
 ```
 
-首次回源的机器需要访问镜像 Registry 和 Kodo，拥有 Kodo 写权限，并提供 Docker、Bash、tar、zstd 和 SHA256 工具。指定 `DOCKER_DEFAULT_PLATFORM` 时，Docker 须支持按平台拉取、检查和导出（Docker API 1.49 或更新）。已有镜像归档的校验下载只需访问 Kodo，使用 zstd 验证归档即可，无需 Docker。若 Linux 无法连 Docker Hub，在能连通的机器执行首次回源，两端使用相同 Bucket 和前缀，随后 Linux 使用同一个镜像引用接收。平台沿用旧对象键，已有归档不会因指定另一平台而被替换。
+单个输入先查中转的精确普通文件，再查镜像归档。普通文件默认写当前目录，同名文件拒绝覆盖，接收普通文件无需 Docker。镜像从中转下载 `.tar.zst`、`.ref` 和 `.sha256`，校验对象大小、ETag、SHA256 和 zstd/tar 完整性后执行 `docker load`，需要 Docker 和 zstd。镜像默认归档保存在 Xfer 数据目录的 `workflow/download/`，导入失败会显示保留路径。显式 `prefix` 模式下载指定范围，保留归档供自行处理。
 
-### Downloading images from Kodo
+中转缺少镜像时会提示使用 `xfer upload` 准备。若 Linux 无法连接 Docker Hub，在能连通的机器执行 `xfer upload`，两端使用相同 Bucket 和前缀，Linux 再执行 `xfer download`。远端对象在接收完成后保留。
 
-With an auto-fetch-capable Relay build, `xfer download` checks for an exact file first, then for an existing image archive with its `.ref` and `.sha256` files. If all three image objects are confirmed missing, a tagged, SHA256-digest, or explicitly registry-qualified reference can be pulled on the machine running the command. Relay packages and uploads it to the configured Kodo bucket and downloads it through the normal verification path. Missing plain filenames have no inferred source. Explicit prefix mode only reads the supplied prefix.
+三个命令的 `@` 都表示镜像列表。列表每行一个镜像，忽略空行和以 `#` 开头的注释。执行前检查全列表的格式，随后按顺序处理，逐项显示结果，遇到失败显示对应镜像并停止。已完成的上传、Docker 导入或 Hub 推送保留。
 
-The first fetch needs registry access, Kodo write access, Docker, Bash, tar, zstd and a SHA256 tool. Set `DOCKER_DEFAULT_PLATFORM=linux/amd64` to choose the platform with a Docker engine that supports platform-specific inspection and export (API 1.49 or later). Existing archive downloads need Kodo access and zstd, and can run without Docker. If Linux cannot reach the registry, run the initial fetch on a machine that can. Linux can then download using the same reference, bucket and prefix. The legacy object key carries no platform. A different platform selection cannot replace an existing archive. An incomplete object set is reported and preserved.
+```text
+# images.txt
+bugsink/bugsink:2.7.3
+node:20-bookworm
+```
+
+### Upload, download and Hub workflow
+
+`xfer upload` recognizes existing local files/directories, HTTP(S) file URLs and Docker image references. URL files are fetched on the executing machine and uploaded using the final URL path component as the filename. Images are pulled, packed and uploaded to the configured Kodo relay. Use `DOCKER_DEFAULT_PLATFORM=linux/amd64` to select the platform. Platform-specific inspection and export require Docker API 1.49 or later. Existing complete image archives are reused. Incomplete object sets are reported and preserved.
+
+`xfer download filename` receives an exact relay file into the current directory and refuses local overwrites. An image reference downloads the archive and sidecars, verifies ETag, size, SHA256 and zstd/tar integrity, then loads it into local Docker. Images require Docker and zstd. Archives are retained under the Xfer data directory by default. An explicit destination keeps the archives there as well as importing them. Explicit `download prefix` mode saves objects as files.
+
+`xfer hub image` checks Kodo first, downloads and verifies an existing archive, imports it and pushes it to the configured Hub. When the complete image object set is absent, it pulls from the source registry and pushes to Hub. Authentication, network, partial-object and integrity failures stop processing. `upload @images.txt`, `download @images.txt` and `hub @images.txt` process one image per line, ignore blank/comment lines, report each result and stop at the first failure. Completed operations remain in place.
+
+A machine preparing new relay images needs registry connectivity, Kodo write access, Docker, Bash, tar, zstd and a SHA256 tool. A receiving machine can download existing images using Kodo connectivity. When Linux cannot reach the registry, run `upload` on a machine that can, then run `download` on Linux using the same bucket, prefix and image reference.
 
 ## 推送到 Harbor
 
@@ -156,7 +181,7 @@ xfer hub --project public @/root/images.txt
 xfer hub ./data/download/xxx.tar.zst --project public
 ```
 
-镜像名按本地 Docker、七牛镜像包、公网拉取的顺序查找。默认目标形如 `<Harbor 地址>/public/docker/nginx:alpine`。`-p` 和 `--project` 可放在镜像、归档或列表前后，只覆盖本次目标项目。项目优先级依次为本次参数、`workflow.json` 的 `harborProject`、`public`。项目名限 1–255 个字符，以小写字母或数字起止，分隔符 `.`、`_`、`-` 必须位于字母或数字之间。推送镜像使用 tag，digest 引用会被拒绝。运行 `xfer hub --help` 查看用法。
+镜像名优先查询七牛中转，命中后校验下载并导入，再推送 Hub。整个镜像键族缺失时，从源 Registry 拉取后推送。权限、网络、半套对象或校验错误会停止处理。默认目标形如 `<Harbor 地址>/public/docker/nginx:alpine`。`-p` 和 `--project` 可放在镜像、归档或列表前后，只覆盖本次目标项目。项目优先级依次为本次参数、`workflow.json` 的 `harborProject`、`public`。项目名限 1–255 个字符，以小写字母或数字起止，分隔符 `.`、`_`、`-` 必须位于字母或数字之间。推送镜像使用 tag，digest 引用会被拒绝。运行 `xfer hub --help` 查看用法。
 
 环境变量 `HARBOR_PROJECT` 不覆盖上述项目优先级。
 

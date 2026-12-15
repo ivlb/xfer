@@ -120,21 +120,42 @@ func downloadImageKey(prefix, image string) string {
 }
 
 func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, data string, args []string, out, stderr io.Writer) error {
+	if len(args) == 0 {
+		return domain.E(domain.InvalidConfig, workflowUsage["download"])
+	}
 	arg := args[0]
 	explicit := arg == "prefix" || arg == "object" || arg == "objects"
 	if len(args) > 3 || (!explicit && len(args) > 2) || (explicit && len(args) < 2) {
 		return domain.E(domain.InvalidConfig, workflowUsage["download"])
 	}
-	fmt.Fprintln(stderr, "当前不支持下载后删除远端对象；远端文件将保留。")
-	stage, err := os.MkdirTemp("", "xfer-receive-*")
+	var inputs []string
+	batch := strings.HasPrefix(arg, "@")
+	if batch {
+		var err error
+		inputs, err = readImageList(arg[1:])
+		if err != nil {
+			return err
+		}
+	}
+	d, cleanup, err := openWorkflowDownload(ctx, qshell, cfg, stderr)
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(stage)
-	d := workflowDownload{ctx, qshell, stage, cfg, stderr}
-	if err := d.run("account", "-w", cfg.AccessKey, cfg.SecretKey, "xfer-"+cfg.Bucket); err != nil {
-		return err
+	defer cleanup()
+	if batch {
+		for _, input := range inputs {
+			dest := ""
+			if len(args) == 2 {
+				dest = args[1]
+			}
+			if err := d.downloadImage(input, data, dest, out); err != nil {
+				return imageOperationError("download", input, err)
+			}
+			fmt.Fprintf(out, "镜像已导入 Docker：%s\n", input)
+		}
+		return nil
 	}
+
 	dest, strip := ".", cfg.Prefix+"/files/"
 	var objects []downloadObject
 	var images []string
@@ -145,7 +166,7 @@ func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, da
 		if len(args) == 3 {
 			dest = args[2]
 		} else {
-			dest = filepath.Join(data, "workflow", "download", filepath.Base(stage))
+			dest = filepath.Join(data, "workflow", "download", filepath.Base(d.stage))
 		}
 	case len(args) == 1 && (filepath.IsAbs(arg) || strings.HasPrefix(arg, "./") || strings.HasPrefix(arg, "../")):
 		dest = arg
@@ -154,70 +175,31 @@ func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, da
 		if len(args) == 2 {
 			dest = args[1]
 		}
-		batch := strings.HasPrefix(arg, "@")
-		var inputs []string
-		fileKey := ""
-		if batch {
-			b, e := os.ReadFile(arg[1:])
-			if e != nil {
-				return e
+		objects, err = d.exactObjects(strip + arg)
+		if err == nil && len(objects) == 0 {
+			if !canFetchImage(arg) {
+				return domain.E(domain.NotFound, "file not found in Kodo; no image reference to receive")
 			}
-			for _, line := range strings.Split(string(b), "\n") {
-				line = strings.TrimSpace(line)
-				if line != "" && !strings.HasPrefix(line, "#") {
-					inputs = append(inputs, line)
-				}
+			imageDest := ""
+			if len(args) == 2 {
+				imageDest = args[1]
 			}
-		} else {
-			if strings.Contains(arg, "://") {
-				return domain.E(domain.NotFound, "Kodo download has no automatic source for a URL")
+			if err := d.downloadImage(arg, data, imageDest, out); err != nil {
+				return err
 			}
-			fileKey = strip + arg
-			objects, err = d.exactObjects(fileKey)
-			if err == nil && len(objects) == 0 {
-				inputs = append(inputs, arg)
-			}
-		}
-		if err == nil && len(inputs) > 0 {
-			if len(args) == 1 {
-				dest = filepath.Join(data, "workflow", "download", filepath.Base(stage))
-			}
-			seen := make(map[string]bool)
-			for _, input := range inputs {
-				image := downloadImageKey(cfg.Prefix, input)
-				if seen[image] {
-					continue
-				}
-				item, e := d.resolveImage(data, input, image, fileKey, batch, out)
-				if e != nil {
-					if batch {
-						return domain.E(domain.Code(e), fmt.Sprintf("image %q: %v", input, e))
-					}
-					return e
-				}
-				if len(item) == 1 {
-					objects = item // A file appeared while preparing the single-reference download.
-					break
-				}
-				seen[image] = true
-				objects = append(objects, item...)
-				images = append(images, image)
-				strip = ""
-			}
+			fmt.Fprintf(out, "镜像已导入 Docker：%s\n", arg)
+			return nil
 		}
 	}
 	if err != nil {
 		return err
 	}
 	if len(objects) == 0 {
-		return domain.E(domain.NotFound, "no files under the configured Kodo files prefix")
+		return domain.E(domain.NotFound, "no files under the requested Kodo prefix")
 	}
 	if explicit {
-		isImage := func(key string) bool {
-			return strings.Contains(key, "/images/") && !strings.HasPrefix(key, cfg.Prefix+"/files/")
-		}
 		for _, object := range objects {
-			if isImage(object.key) && strings.HasSuffix(object.key, ".tar.zst") {
+			if strings.Contains(object.key, "/images/") && !strings.HasPrefix(object.key, cfg.Prefix+"/files/") && strings.HasSuffix(object.key, ".tar.zst") {
 				images = append(images, object.key)
 			}
 		}
@@ -225,7 +207,63 @@ func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, da
 	if err := receiveWorkflowObjects(d, objects, images, strip, dest, out); err != nil {
 		return err
 	}
-	fmt.Fprintln(stderr, "下载已校验并保存；远端文件保留。")
+	fmt.Fprintln(stderr, "文件已校验并保存；远端文件保留。")
+	return nil
+}
+
+func openWorkflowDownload(ctx context.Context, qshell string, cfg workflowConfig, stderr io.Writer) (workflowDownload, func(), error) {
+	stage, err := os.MkdirTemp("", "xfer-receive-*")
+	if err != nil {
+		return workflowDownload{}, nil, err
+	}
+	d := workflowDownload{ctx, qshell, stage, cfg, stderr}
+	cleanup := func() { _ = os.RemoveAll(stage) }
+	if err := d.run("account", "-w", cfg.AccessKey, cfg.SecretKey, "xfer-"+cfg.Bucket); err != nil {
+		cleanup()
+		return workflowDownload{}, nil, err
+	}
+	return d, cleanup, nil
+}
+
+func (d workflowDownload) downloadImage(input, data, dest string, out io.Writer) error {
+	archive := downloadImageKey(d.cfg.Prefix, input)
+	objects, err := d.imageObjects(archive)
+	if err != nil {
+		return err
+	}
+	if len(objects) == 0 {
+		return domain.E(domain.NotFound, "image is missing from Kodo; prepare it with xfer upload "+input)
+	}
+	return d.receiveImage(objects, archive, data, dest, out)
+}
+
+func (d workflowDownload) receiveImage(objects []downloadObject, archive, data, dest string, out io.Writer) error {
+	if dest == "" {
+		root := filepath.Join(data, "workflow", "download")
+		if err := os.MkdirAll(root, 0700); err != nil {
+			return err
+		}
+		var err error
+		dest, err = os.MkdirTemp(root, "image-")
+		if err != nil {
+			return err
+		}
+	}
+	if err := receiveWorkflowObjects(d, objects, []string{archive}, "", dest, out); err != nil {
+		return err
+	}
+	filename := filepath.Join(dest, filepath.FromSlash(archive))
+	ref, err := os.ReadFile(filename + ".ref")
+	if err != nil {
+		return err
+	}
+	image := strings.TrimSpace(string(ref))
+	if !canFetchImage(image) || downloadImageKey(d.cfg.Prefix, image) != archive {
+		return domain.E(domain.CorruptState, "image reference sidecar does not match the requested relay image")
+	}
+	if err := runWorkflowScript(d.ctx, "load-image", []string{filename}, d.qshell, d.cfg, data, nil, out, d.stderr); err != nil {
+		return fmt.Errorf("Docker import failed; verified archive retained at %s: %w", filename, err)
+	}
 	return nil
 }
 
