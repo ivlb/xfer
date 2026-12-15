@@ -10,7 +10,7 @@ COPY . ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /xfer-sync ./cmd/xfer-sync && mkdir /data
 
 FROM scratch
-ARG VERSION=1.3.2
+ARG VERSION=3.0.0
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="xfer-sync" \
       org.opencontainers.image.version=$VERSION \

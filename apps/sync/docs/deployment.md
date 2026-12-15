@@ -4,7 +4,7 @@
 
 本地候选镜像从 `apps/sync` 上下文构建，在根目录运行 `make sync-image`。默认使用 scratch、UID 65532、只读根文件系统和隔离持久卷；与现有 Zot 共用 bind 目录时 `compose.zot.yaml` 显式使用 root 与 DAC_OVERRIDE，需按实际部署的目录权限审查。不得让两个实例共用活动 SQLite 数据目录。
 
-迁移验收运行 `XFER_SYNC_TEST_IMAGE=xfer-sync:1.3.2 make sync-test-container sync-test-notification`。测试只创建本地隔离资源与随机 loopback 端口，退出时清理自己的容器和卷；证据保存到本地 `apps/sync/artifacts/`。真实云 Registry、生产资源与群通知需要单独授权及验收。
+迁移验收运行 `XFER_SYNC_TEST_IMAGE=xfer-sync:3.0.0 make sync-test-container sync-test-notification`。测试只创建本地隔离资源与随机 loopback 端口，退出时清理自己的容器和卷；证据保存到本地 `apps/sync/artifacts/`。真实云 Registry、生产资源与群通知需要单独授权及验收。
 
 ## 统一命名候选的升级
 
@@ -25,8 +25,8 @@ volumes:
 
 ```sh
 # 在当前候选源码根目录运行
-make sync-image LOCAL_IMAGE=xfer-sync:1.3.2-rename-candidate
-# 将 .env 中 XFER_SYNC_IMAGE 设置为 xfer-sync:1.3.2-rename-candidate
+make sync-image LOCAL_IMAGE=xfer-sync:3.0.0-local
+# 将 .env 中 XFER_SYNC_IMAGE 设置为 xfer-sync:3.0.0-local
 ```
 
 旧固定版本归档的容器入口与本分支不同，请搭配历史版本指南使用。回滚需先停服并使用相应版本的配置和升级前一致性备份。

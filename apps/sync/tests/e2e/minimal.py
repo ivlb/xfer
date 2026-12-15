@@ -15,7 +15,7 @@ from urllib.parse import urljoin, urlparse
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = os.environ.get('XFER_SYNC_TEST_IMAGE', 'xfer-sync:1.3.2-local.20261210.1')
+IMAGE = os.environ.get('XFER_SYNC_TEST_IMAGE', 'xfer-sync:3.0.0-local.20261210.1')
 OUT = Path(os.environ['XFER_SYNC_EVIDENCE_DIR']).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 project = 'xfer-minimal-' + uuid.uuid4().hex[:10]

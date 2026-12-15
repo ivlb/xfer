@@ -1,6 +1,6 @@
 SHELL := /bin/sh
 APP := .
-LOCAL_IMAGE ?= xfer-sync:1.3.2
+LOCAL_IMAGE ?= xfer-sync:$(VERSION)
 VERSION := $(shell cat VERSION)
 REVISION ?= $(shell git rev-parse HEAD)
 BUILD_IMAGE ?= golang:1.27.3-bookworm

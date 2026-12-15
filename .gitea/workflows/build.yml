@@ -1,0 +1,74 @@
+name: Xfer Sync image
+
+"on":
+  pull_request:
+    branches: [main]
+    paths: ['apps/sync/**', '.gitea/workflows/build.yml', '.github/scripts/verify-sync.py']
+  push:
+    branches: [main]
+    tags: ['v*', 'sync-v*']
+    paths: ['apps/sync/**', '.gitea/workflows/build.yml', '.github/scripts/verify-sync.py']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-image-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-image:
+    name: Build candidate without publishing
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout exact revision
+        shell: bash
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: |
+          set +x
+          set -euo pipefail
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git -c http.extraHeader="Authorization: token ${GITEA_TOKEN}" fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - name: Build linux/amd64 candidate
+        shell: bash
+        env:
+          CI_PROVIDER: gitea
+        run: bash apps/sync/scripts/ci-image.sh build
+
+  publish-image:
+    name: Publish or reuse verified Hub image
+    if: github.repository == 'hlb/qiniu-kit' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/sync-v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: xfer-sync-hub-publish
+      cancel-in-progress: false
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - name: Checkout exact revision
+        shell: bash
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: |
+          set +x
+          set -euo pipefail
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git -c http.extraHeader="Authorization: token ${GITEA_TOKEN}" fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - name: Publish linux/amd64 image and verify identity
+        id: publish
+        shell: bash
+        env:
+          CI_PROVIDER: gitea
+          HUB_HOST: ${{ vars.HUB_HOST }}
+          HUB_USER: ${{ vars.HUB_USER }}
+          HUB_PASSWD: ${{ secrets.HUB_PASSWD }}
+        run: bash apps/sync/scripts/ci-image.sh publish

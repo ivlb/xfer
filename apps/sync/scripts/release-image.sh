@@ -28,7 +28,7 @@ export DOCKER_CONFIG
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 trap 'exit 1' HUP INT TERM
 printf '%s' "$DOCKER_PASSWORD" | docker login "$REGISTRY" --username "$DOCKER_USER" --password-stdin
-docker tag "${LOCAL_IMAGE:-xfer-sync:1.3.2}" "$image"
+docker tag "${LOCAL_IMAGE:-xfer-sync:3.0.0}" "$image"
 docker push "$image"
 case "$IMAGE_TAG" in
   dev-*) ;;

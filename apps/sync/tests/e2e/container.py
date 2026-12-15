@@ -16,7 +16,7 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = os.environ.get("XFER_SYNC_TEST_IMAGE", "xfer-sync:1.3.2")
+IMAGE = os.environ.get("XFER_SYNC_TEST_IMAGE", "xfer-sync:3.0.0")
 ZOT_IMAGE = os.environ.get("ZOT_TEST_IMAGE", "ghcr.io/project-zot/zot-linux-amd64:v2.1.23")
 ROLLBACK_IMAGE = os.environ.get("XFER_SYNC_ROLLBACK_IMAGE")
 RUN = uuid.uuid4().hex[:10]

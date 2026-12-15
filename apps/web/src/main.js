@@ -1,8 +1,8 @@
 import './style.css'
 
 const repository = 'https://github.com/helibin/xfer'
-const syncVersion = '1.3.2'
-const syncImage = `xfer-sync:${syncVersion}-rename-candidate`
+const syncVersion = '3.0.0'
+const syncImage = `ghcr.io/ivlb/xfer-sync:${syncVersion}`
 const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.3.0'
 const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
 const installerURL = new URL('/install.sh', location.origin).href

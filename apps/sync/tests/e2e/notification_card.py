@@ -26,7 +26,7 @@ WORK = Path(tempfile.mkdtemp(prefix="xfer-sync-notice-"))
 RUN = "xfer-sync-notice-" + uuid.uuid4().hex[:8]
 ZOT = os.environ.get("ZOT_TEST_IMAGE", "ghcr.io/project-zot/zot-linux-amd64:v2.1.23")
 MEDIA = "application/vnd.oci.image.manifest.v1+json"
-IMAGES = {"fixed": os.environ.get("XFER_SYNC_TEST_IMAGE", "xfer-sync:1.3.2")}
+IMAGES = {"fixed": os.environ.get("XFER_SYNC_TEST_IMAGE", "xfer-sync:3.0.0")}
 assert not sys.argv[1:], "local capture only; no external send mode"
 TEST_TAG = "sync-test-notification-card"
 containers, volumes, captures, results = [], [], {}, {}

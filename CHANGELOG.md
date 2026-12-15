@@ -1,5 +1,11 @@
 # Changelog
 
+## Sync 3.0.0 - Unreleased
+
+- Unify Sync naming and runtime paths under xfer-sync, with XFER_SYNC_ environment variables and xfer_sync_ metrics.
+- Add GitHub GHCR and Gitea Hub image build workflows with SHA-bound development and fixed-version tags.
+- Include opt-in dot flattening and last-write-wins ownership with persistent repository protection in SQLite schema 6.
+
 ## Relay 0.3.0 - 2026-12-14
 
 - Breaking change: replace `xfer harbor` with `xfer hub`. Update scripts and aliases before upgrading.

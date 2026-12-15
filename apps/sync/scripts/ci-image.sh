@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+
+fail() { printf '%s\n' "$1" >&2; exit 1; }
+summary() { printf '%s\n' "$1" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+version="$(cat "$root/apps/sync/VERSION")"
+[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail 'Invalid Sync VERSION.'
+[[ "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ ]] || fail 'Expected the full source revision.'
+mode="${1:?build|publish}"
+[[ "$mode" == build || "$mode" == publish ]] || fail 'Expected build or publish mode.'
+image_version="$version"
+tag="dev-${GITHUB_SHA:0:7}"
+release=false
+case "${GITHUB_REF:-}" in
+  refs/tags/v*|refs/tags/sync-v*)
+    tag="${GITHUB_REF#refs/tags/}"
+    tag="${tag#sync-}"
+    [[ "$tag" == "v$version" ]] || fail 'Version tag must match apps/sync/VERSION.'
+    tag="$version"
+    release=true
+    ;;
+  refs/heads/main) ;;
+  *) [[ "$mode" == build ]] || fail 'Publication requires main or a Sync version tag.' ;;
+esac
+if [[ "$release" == false ]]; then
+  image_version="$version-dev.${GITHUB_SHA:0:7}"
+fi
+
+umask 077
+work="$(mktemp -d)"
+builder=''
+cleanup() {
+  if [[ -n "$builder" ]]; then
+    docker buildx rm "$builder" > /dev/null 2>&1 || true
+  fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+export DOCKER_CONFIG="$work/auth"
+mkdir -m 700 "$DOCKER_CONFIG"
+command -v docker > /dev/null || fail 'Docker is required.'
+command -v jq > /dev/null || fail 'jq is required.'
+source_url="${GITHUB_SERVER_URL:?}/${GITHUB_REPOSITORY:?}"
+
+build_image() {
+  builder="xfer-sync-$$"
+  docker buildx create --name "$builder" --driver docker-container --use > /dev/null
+  docker buildx build "$1" --platform linux/amd64 --provenance=false \
+    --file "$root/apps/sync/Dockerfile" \
+    --build-arg "VERSION=$image_version" --build-arg "REVISION=$GITHUB_SHA" \
+    --label "org.opencontainers.image.source=$source_url" \
+    --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+    --label "org.opencontainers.image.version=$image_version" \
+    --tag "$2" "$root/apps/sync"
+}
+
+if [[ "$mode" == build ]]; then
+  local_image="xfer-sync:ci-${GITHUB_SHA:0:7}"
+  build_image --load "$local_image"
+  docker image inspect "$local_image" > "$work/image.json"
+  python3 "$root/.github/scripts/verify-sync.py" "$work/image.json" "$GITHUB_SHA" "$image_version"
+  summary "Built linux/amd64 Xfer Sync $image_version from $GITHUB_SHA."
+  exit 0
+fi
+
+case "${CI_PROVIDER:?}" in
+  github)
+    [[ "${GITHUB_REPOSITORY,,}" == ivlb/xfer ]] || fail 'Expected GitHub repository ivlb/xfer.'
+    registry=ghcr.io
+    repository=ghcr.io/ivlb/xfer-sync
+    username="${GITHUB_ACTOR:?}"
+    token="${GHCR_TOKEN:?}"
+    ;;
+  gitea)
+    [[ "${GITHUB_REPOSITORY,,}" == hlb/qiniu-kit ]] || fail 'Expected the configured Gitea repository hlb/qiniu-kit.'
+    registry="${HUB_HOST:?Set the HUB_HOST Actions variable.}"
+    [[ "$registry" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?$ ]] || fail 'HUB_HOST must be a registry hostname with optional port.'
+    repository="$registry/public/xfer-sync"
+    username="${HUB_USER:?Set the HUB_USER Actions variable.}"
+    token="${HUB_PASSWD:?Set the HUB_PASSWD Actions secret.}"
+    ;;
+  *) fail 'Expected github or gitea CI provider.' ;;
+esac
+if ! printf '%s' "$token" | docker login "$registry" --username "$username" --password-stdin > "$work/login.log" 2>&1; then
+  fail 'Registry login failed; check credentials, permissions and connectivity.'
+fi
+unset token GHCR_TOKEN HUB_PASSWD
+
+probe() {
+  local reference="$1" status message
+  image_missing=false
+  if docker buildx imagetools inspect "$reference" --raw > "$work/probe.log" 2>&1; then
+    return
+  else
+    status=$?
+  fi
+  message="$(cat "$work/probe.log")"
+  case "$status:$message" in
+    "1:$reference: not found"|"1:ERROR: $reference: not found"|\
+    "1:ERROR: manifest unknown: manifest unknown"|\
+    "1:ERROR: name unknown: repository name not known to registry") image_missing=true ;;
+    *) fail 'Registry inspection failed; absence was not confirmed.' ;;
+  esac
+}
+
+verify() {
+  local reference="$1" digest
+  if ! docker buildx imagetools inspect "$reference" --format '{{json .Manifest}}' > "$work/manifest.json" 2> "$work/verify.log"; then
+    fail 'Cannot inspect the published manifest.'
+  fi
+  digest="$(jq -er 'select(.manifests == null) | .digest' "$work/manifest.json")" || fail 'Expected one platform manifest.'
+  [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || fail 'Invalid manifest digest.'
+  if ! docker buildx imagetools inspect "$repository@$digest" --format '{{json .Image}}' > "$work/config.json" 2> "$work/verify.log"; then
+    fail 'Cannot inspect the image configuration.'
+  fi
+  jq -e --arg revision "$GITHUB_SHA" --arg version "$image_version" --arg source "$source_url" \
+    '.os == "linux" and .architecture == "amd64" and .config.User == "65532:65532" and .config.Entrypoint == ["/xfer-sync"] and .config.Labels."org.opencontainers.image.revision" == $revision and .config.Labels."org.opencontainers.image.version" == $version and .config.Labels."org.opencontainers.image.source" == $source' \
+    "$work/config.json" > /dev/null || fail 'Published image identity mismatch.'
+  printf '%s\n' "$digest"
+}
+
+reference="$repository:$tag"
+probe "$reference"
+if [[ "$image_missing" == true ]]; then
+  build_image --push "$reference"
+else
+  summary "Existing Xfer Sync tag $tag found; checking identity."
+fi
+digest="$(verify "$reference")"
+if [[ "$release" == true ]]; then
+  docker buildx imagetools create --prefer-index=false --tag "$repository:latest" "$repository@$digest"
+  latest_digest="$(verify "$repository:latest")"
+  [[ "$latest_digest" == "$digest" ]] || fail 'latest does not match the verified release digest.'
+fi
+printf 'digest=%s\n' "$digest" >> "${GITHUB_OUTPUT:?}"
+summary "Published Xfer Sync $image_version from $GITHUB_SHA; verified linux/amd64 digest $digest."

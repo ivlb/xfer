@@ -1,6 +1,6 @@
 # Xfer Sync 公开部署指南
 
-本页示例使用当前 `xfer-sync` 命令、环境变量和容器路径，适用于统一命名候选。先在当前源码根目录构建 `make sync-image LOCAL_IMAGE=xfer-sync:1.3.2-rename-candidate`，再将该镜像导入部署主机。更名前的固定版本请使用其历史 revision 中的配置和入口。
+本页示例使用当前 `xfer-sync` 命令、环境变量和容器路径，适用于统一命名候选。先在当前源码根目录构建 `make sync-image LOCAL_IMAGE=xfer-sync:3.0.0-local`，再将该镜像导入部署主机。更名前的固定版本请使用其历史 revision 中的配置和入口。
 
 Xfer Sync 接收 Hub 的 Zot Events 或 Harbor Webhook，按策略复制到第三方 OCI Registry，并将通知写入 SQLite outbox。服务使用独占 SQLite 数据目录，升级步骤见[部署入口](deployment.md)。
 
@@ -17,7 +17,7 @@ Xfer Relay 是另一条独立入口：中转机上传七牛 Kodo，本机取回�
 ## 最小部署
 
 ```sh
-export XFER_SYNC_IMAGE='xfer-sync:1.3.2-rename-candidate'
+export XFER_SYNC_IMAGE='xfer-sync:3.0.0-local'
 mkdir -p xfer-sync
 cd xfer-sync
 ```
@@ -71,7 +71,7 @@ PROVIDERS:
 创建未提交的 `.env`：
 
 ```dotenv
-XFER_SYNC_IMAGE=xfer-sync:1.3.2-rename-candidate
+XFER_SYNC_IMAGE=xfer-sync:3.0.0-local
 METRICS_TOKEN=CHANGE_ME_METRICS_TOKEN
 ADMIN_TOKEN=CHANGE_ME_ADMIN_TOKEN
 HUB_TOKEN=CHANGE_ME_HUB_TOKEN
