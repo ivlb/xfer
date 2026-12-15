@@ -43,7 +43,7 @@ jobs:
 
   publish-image:
     name: Publish or reuse verified Hub image
-    if: github.repository == 'hlb/qiniu-kit' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/sync-v'))
+    if: github.repository == 'hlb/xfer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/sync-v'))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency:

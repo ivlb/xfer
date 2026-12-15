@@ -76,7 +76,7 @@ case "${CI_PROVIDER:?}" in
     token="${GHCR_TOKEN:?}"
     ;;
   gitea)
-    [[ "${GITHUB_REPOSITORY,,}" == hlb/qiniu-kit ]] || fail 'Expected the configured Gitea repository hlb/qiniu-kit.'
+    [[ "${GITHUB_REPOSITORY,,}" == hlb/xfer ]] || fail 'Expected the configured Gitea repository hlb/xfer.'
     registry="${HUB_HOST:?Set the HUB_HOST Actions variable.}"
     [[ "$registry" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?$ ]] || fail 'HUB_HOST must be a registry hostname with optional port.'
     repository="$registry/public/xfer-sync"

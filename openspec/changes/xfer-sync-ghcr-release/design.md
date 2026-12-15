@@ -4,6 +4,6 @@
 
 脚本共享构建与远端核验逻辑。只有明确缺失 manifest 才构建，不将认证、超时或网络失败解释为缺失。已有标签只有平台、完整 revision 和版本匹配才能复用。构建后按 digest 验证，正式 latest 指向已验证 digest。Registry 没有通用 tag CAS，CI 序列化只覆盖本平台工作流，跨平台或外部发布者仍依赖 Registry 不可变标签保护。
 
-所有登录使用私有临时 Docker 配置，日志不暴露 token。GitHub 校验仓库 ivlb/xfer，Gitea 校验当前仓库 hlb/qiniu-kit，迁移仓库时需同步更新边界。Gitea checkout 参考 Lumimax，只为当前 SHA fetch，认证 header 不持久化。
+所有登录使用私有临时 Docker 配置，日志不暴露 token。GitHub 校验仓库 ivlb/xfer，Gitea 校验当前仓库 hlb/xfer，迁移仓库时需同步更新边界。Gitea checkout 参考 Lumimax，只为当前 SHA fetch，认证 header 不持久化。
 
 更名、环境变量、指标和数据卷的 3.0 升级约束沿用统一命名说明。功能测试交给用户；现有 verify 工作流独立保留。本轮不推送源码、不触发远端构建、不部署。
