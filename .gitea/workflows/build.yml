@@ -14,27 +14,52 @@ permissions:
   contents: read
 
 jobs:
-  relay:
-    name: Relay four-platform packages
+  package:
+    name: Package Relay, Sync and Web in parallel
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout exact source
         uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
           token: ${{ secrets.GITEA_TOKEN || github.token }}
-      - name: Set up Go
-        uses: https://gitea.com/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
-        with:
-          go-version: '1.27.4'
-          cache-dependency-path: go.sum
-      - name: Build relay
+      - name: Check packaging prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tool in git docker jq python3 gzip; do command -v "$tool"; done
+          docker buildx version
+          docker info > /dev/null
+      - name: Build all three packages
+        id: pack
         shell: bash
         env:
           CI_PROVIDER: gitea
-        run: bash scripts/ci-build.sh relay
+          SYNC_BUILD_IMAGE: ${{ vars.SYNC_BUILD_IMAGE || 'hub.vlb.cn/public/docker/golang:1.27.4' }}
+          WEB_BUILD_IMAGE: ${{ vars.WEB_BUILD_IMAGE || 'hub.vlb.cn/public/node:22-alpine' }}
+          GOPROXY: ${{ vars.GOPROXY || 'https://goproxy.cn' }}
+        run: |
+          set -euo pipefail
+          modules=(relay sync web)
+          pids=()
+          for module in "${modules[@]}"; do
+            (bash scripts/ci-build.sh "$module" 2>&1 | sed -u "s/^/[$module] /") &
+            pids+=("$!")
+          done
+          failed=0
+          for index in "${!modules[@]}"; do
+            module="${modules[$index]}"
+            if wait "${pids[$index]}"; then
+              echo "$module=success" >> "$GITHUB_OUTPUT"
+            else
+              echo "[$module] Packaging failed with exit code $?" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: Preserve relay artifact
+        if: always() && steps.pack.outputs.relay == 'success'
         uses: https://gitea.com/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
         with:
           name: relay-${{ github.sha }}
@@ -42,30 +67,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  sync:
-    name: Sync linux/amd64 image
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - name: Checkout exact source
-        uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          token: ${{ secrets.GITEA_TOKEN || github.token }}
-      - name: Check image build prerequisites
-        shell: bash
-        run: |
-          set -euo pipefail
-          for tool in docker jq python3 gzip; do command -v "$tool"; done
-          docker buildx version
-          docker info > /dev/null
-      - name: Build sync
-        shell: bash
-        env:
-          CI_PROVIDER: gitea
-          SYNC_BUILD_IMAGE: ${{ vars.SYNC_BUILD_IMAGE || 'hub.vlb.cn/public/docker/golang:1.27.4' }}
-        run: bash scripts/ci-build.sh sync
       - name: Preserve sync artifact
+        if: always() && steps.pack.outputs.sync == 'success'
         uses: https://gitea.com/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
         with:
           name: sync-${{ github.sha }}
@@ -73,31 +76,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  web:
-    name: Web static package
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout exact source
-        uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          token: ${{ secrets.GITEA_TOKEN || github.token }}
-      - name: Set up Node
-        uses: https://gitea.com/actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-      - name: Install locked Web dependencies
-        run: npm ci --ignore-scripts
-        working-directory: apps/web
-      - name: Build web
-        shell: bash
-        env:
-          CI_PROVIDER: gitea
-        run: bash scripts/ci-build.sh web
       - name: Preserve web artifact
+        if: always() && steps.pack.outputs.web == 'success'
         uses: https://gitea.com/actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de
         with:
           name: web-${{ github.sha }}
@@ -107,8 +87,8 @@ jobs:
 
   publish-sync:
     name: Publish verified Sync image to Hub
-    needs: [relay, sync, web]
-    if: github.repository == 'hlb/xfer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/sync-v'))
+    needs: [package]
+    if: needs.package.result == 'success' && github.repository == 'hlb/xfer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/sync-v'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -131,7 +111,7 @@ jobs:
         env:
           CI_PROVIDER: gitea
           XFER_SYNC_CANDIDATE_ARCHIVE: dist/ci/sync/xfer-sync-linux-amd64.tar.gz
-          HUB_HOST: ${{ vars.HUB_HOST }}
+          HUB_HOST: ${{ vars.HUB_HOST || 'hub.vlb.cn' }}
           HUB_USER: ${{ vars.HUB_USER }}
           HUB_PASSWD: ${{ secrets.HUB_PASSWD }}
         run: bash apps/sync/scripts/ci-image.sh publish

@@ -23,15 +23,30 @@ esac
 output="$root/dist/ci/$module"
 rm -rf -- "$output"
 mkdir -p "$output"
+
+# Stream committed sources to BuildKit even when the daemon runs outside the runner.
+build_gitea_package() {
+  git archive "$revision" scripts/ci-pack.Dockerfile "$@" |
+    docker buildx build --builder default --platform linux/amd64 --target "$module" \
+      --file scripts/ci-pack.Dockerfile --output "type=local,dest=$output" \
+      --build-arg "GO_IMAGE=${SYNC_BUILD_IMAGE:?}" --build-arg "NODE_IMAGE=${WEB_BUILD_IMAGE:?}" \
+      --build-arg "GOPROXY=${GOPROXY:?}" --build-arg "REVISION=$revision" \
+      --build-arg "RELAY_VERSION=$relay_version" --build-arg "VERSION=$version" -
+}
+
 case "$module" in
   relay)
     version="$relay_version-dev.${revision:0:7}"
     case "${GITHUB_REF:-}" in refs/tags/v*|refs/tags/relay-v*) version="$relay_version" ;; esac
-    VERSION="$version" PLATFORMS='darwin/amd64 darwin/arm64 linux/amd64 linux/arm64' \
-      XFER_RELEASE_DIR="$output/packages" sh apps/web/scripts/package-release.sh
-    # The packaging entrypoint also emits latest for local use. CI keeps only the fixed set.
-    mv "$output/packages/$version/"* "$output/"
-    rm -rf -- "$output/packages"
+    if [[ "${CI_PROVIDER:-}" == gitea ]]; then
+      build_gitea_package go.mod go.sum apps/relay apps/web/scripts/package-release.sh
+    else
+      VERSION="$version" PLATFORMS='darwin/amd64 darwin/arm64 linux/amd64 linux/arm64' \
+        XFER_RELEASE_DIR="$output/packages" sh apps/web/scripts/package-release.sh
+      # The packaging entrypoint also emits latest for local use. CI keeps only the fixed set.
+      mv "$output/packages/$version/"* "$output/"
+      rm -rf -- "$output/packages"
+    fi
     ;;
   sync)
     version="$sync_version-dev.${revision:0:7}"
@@ -40,15 +55,20 @@ case "$module" in
     docker save "xfer-sync:ci-${revision:0:7}" | gzip > "$output/xfer-sync-linux-amd64.tar.gz"
     ;;
   web)
-    version="$(node -p "require('./apps/web/package.json').version")"
-    # Build directly to avoid Makefile's optional copy of local dist/releases/latest.
-    rm -rf -- apps/web/dist
-    (
-      cd apps/web
-      VITE_XFER_RELEASE_BASE_URL=/releases VITE_XFER_VERSION="$relay_version" npm run build
-      XFER_VERSION="$relay_version" sh scripts/render-install.sh
-    )
-    tar -czf "$output/xfer-web.tar.gz" -C apps/web/dist .
+    if [[ "${CI_PROVIDER:-}" == gitea ]]; then
+      version="$(jq -er '.version' apps/web/package.json)"
+      build_gitea_package apps/web
+    else
+      version="$(node -p "require('./apps/web/package.json').version")"
+      # Build directly to avoid Makefile's optional copy of local dist/releases/latest.
+      rm -rf -- apps/web/dist
+      (
+        cd apps/web
+        VITE_XFER_RELEASE_BASE_URL=/releases VITE_XFER_VERSION="$relay_version" npm run build
+        XFER_VERSION="$relay_version" sh scripts/render-install.sh
+      )
+      tar -czf "$output/xfer-web.tar.gz" -C apps/web/dist .
+    fi
     ;;
 esac
 

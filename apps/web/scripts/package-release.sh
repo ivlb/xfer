@@ -8,7 +8,15 @@ esac
 
 go="${GO:-go}"
 platforms="${PLATFORMS:-$("$go" env GOOS)/$("$go" env GOARCH)}"
-commit="$(git -C "$(dirname "$0")/../../.." rev-parse HEAD)"
+root="$(dirname "$0")/../../.."
+if [ -e "$root/.git" ] || [ -z "${XFER_ARCHIVE_REVISION:-}" ]; then
+  commit="$(git -C "$root" rev-parse HEAD)"
+else
+  # Gitea streams an exact git archive without .git into the build container.
+  commit="$XFER_ARCHIVE_REVISION"
+  case "$commit" in *[!0-9a-f]*) exit 2 ;; esac
+  [ "${#commit}" -eq 40 ] || exit 2
+fi
 build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 release_dir="${XFER_RELEASE_DIR:-dist/releases}"
 

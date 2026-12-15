@@ -1,6 +1,7 @@
 # 构建契约
 
 - Both providers MUST build relay, sync and web from one exact checked-out revision.
+- Gitea MUST launch all three packages concurrently within one runner slot using Hub toolchain images by default. A failed package MUST block publication while other completed packages remain available.
 - Relay MUST package darwin/amd64, darwin/arm64, linux/amd64 and linux/arm64 with existing release.json and SHA256 protocol.
 - Sync MUST build linux/amd64 with module VERSION, source/revision labels, non-root runtime and /xfer-sync entrypoint. Publication MUST consume the same-run image artifact.
 - Web MUST contain only fresh Vite output and rendered installer, with fixed Relay release version.

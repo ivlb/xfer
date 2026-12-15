@@ -49,7 +49,8 @@ source_url="${GITHUB_SERVER_URL:?}/${GITHUB_REPOSITORY:?}"
 build_image() {
   local -a build_options
   if [[ "${CI_PROVIDER:-}" == gitea ]]; then
-    build_options=(--builder default --build-arg "BUILD_IMAGE=${SYNC_BUILD_IMAGE:?Set the Gitea Sync build image.}")
+    build_options=(--builder default --build-arg "BUILD_IMAGE=${SYNC_BUILD_IMAGE:?Set the Gitea Sync build image.}"
+      --build-arg "GOPROXY=${GOPROXY:-https://goproxy.cn}")
   else
     builder="xfer-sync-$(basename "$work")"
     docker buildx create --name "$builder" --driver docker-container > /dev/null

@@ -1,6 +1,6 @@
 # 项目流水线
 
-GitHub 和 Gitea 均以 `.github/workflows/build.yml`、`.gitea/workflows/build.yml` 为入口，共用 `scripts/ci-build.sh` 和 `apps/sync/scripts/ci-image.sh`。每次运行的三个构建 job 互相独立，成功产物保存 7 天。Sync 发布依赖三个 job 全部成功。
+GitHub 和 Gitea 分别以 `.github/workflows/build.yml`、`.gitea/workflows/build.yml` 为入口，共用 `scripts/ci-build.sh` 和 `apps/sync/scripts/ci-image.sh`。GitHub 使用三个构建 job。Gitea 的 `package` job 检出一次源码，在同一个 Runner 执行槽中同时启动三路打包，日志按 `[relay]`、`[sync]`、`[web]` 标识。每路独立收集退出状态，成功制品分别保存 7 天。三路打包及制品上传全部成功后才允许发布 Sync。
 
 | 模块 | 构建内容 | Artifact 名称 | 内容 |
 | --- | --- | --- | --- |
@@ -29,26 +29,37 @@ push 和 PR 只在产品、构建入口或构建文档变化时运行。版本�
 
 ## Runner 与凭据
 
-GitHub 使用 ubuntu-24.04，自动准备 Go 1.27.4 与 Node 22。Gitea 使用现有 ubuntu-latest runner 标签，其运行环境必须支持 JavaScript Actions、Go/Node setup Actions，以及 Bash、Git、Python 3、tar/gzip、jq、Docker CLI、Buildx 和可用的 Docker daemon。构建依赖下载需访问 Go proxy、npm、工具链和 Docker 基础镜像。镜像 job 在开始时输出缺失工具或 daemon 错误。
+GitHub 使用 ubuntu-24.04，自动准备 Go 1.27.4 与 Node 22。Gitea 使用现有 ubuntu-latest Runner 标签，需要支持 JavaScript Actions、Bash、Git、Python 3、GNU sed、gzip、sha256sum、jq、Docker CLI、Buildx 和 Docker daemon。默认构建器需要支持 linux/amd64 和本地文件导出。三路打包共享该构建器的 CPU、内存和磁盘，实际并发度受其资源限制。
 
 Gitea checkout 默认使用自动 job token，可用既有只读 Secret `GITEA_TOKEN` 覆盖。凭据交由 checkout action 处理，关闭持久化。Gitea 从 `gitea.com/actions` 获取所有工作流 Action，包括 v3 Node 20 版制品上传与下载。GitHub 制品使用 v4。两端均固定完整 commit。
 
 ### Gitea 构建镜像准备
 
-Sync 使用 Docker 默认构建器内置的 BuildKit，编译阶段从 `hub.vlb.cn/public/docker/golang:1.27.4` 读取 Go 镜像。运行阶段使用 `scratch`。在可访问 Docker Hub 的机器上，将 Xfer 的 Hub 地址配置为 `hub.vlb.cn`，手动执行一次以下命令。
+三路均使用 Docker 默认构建器内置的 BuildKit。Relay 和 Web 通过 `git archive` 传入当前提交的构建文件，直接导出安装包和静态包。Sync 最终镜像基于 `scratch`。Runner 需要能匿名拉取以下 linux/amd64 基础镜像，完整引用可用 Gitea Actions Variables 覆盖，也可固定到 digest。
+
+| 变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `SYNC_BUILD_IMAGE` | `hub.vlb.cn/public/docker/golang:1.27.4` | Relay、Sync 共用 Go 1.27.4 和 CA 证书 |
+| `WEB_BUILD_IMAGE` | `hub.vlb.cn/public/node:22-alpine` | Web 使用 Node 22 和 npm |
+| `GOPROXY` | `https://goproxy.cn` | Relay、Sync 的 Go 模块代理 |
+
+Web 通过 `npm ci --ignore-scripts` 按 `package-lock.json` 从 `https://mirrors.tencent.com/npm/` 获取锁定依赖。Go 模块保留 `go.sum` 和 `go mod verify` 校验。Runner 还需访问 Gitea 和 `gitea.com/actions`。
+
+需要补充工具链镜像时，在可访问 Docker Hub 的机器上将 Xfer 的 Hub 地址配置为 `hub.vlb.cn`，按需执行以下命令。
 
 ```sh
 DOCKER_DEFAULT_PLATFORM=linux/amd64 xfer hub -p public golang:1.27.4
+DOCKER_DEFAULT_PLATFORM=linux/amd64 xfer hub -p public node:22-alpine
 ```
 
-如已有其他镜像路径，在 Gitea Actions Variables 中将 `SYNC_BUILD_IMAGE` 设置为完整引用，支持固定 digest。镜像需提供 Linux amd64、Go 1.27.4 和 `/etc/ssl/certs/ca-certificates.crt`。构建 job 使用独立的空 Docker 认证目录，基础镜像须允许 runner 匿名拉取。构建仍需访问 Go 模块源，Relay 与 Web 的工具链和依赖下载也需各自可达。
+第二条命令写入 `hub.vlb.cn/public/docker/node:22-alpine`。采用此路径时将 `WEB_BUILD_IMAGE` 设为该完整引用。工作流默认读取现有的 `public/node:22-alpine` 路径。
 
 | 平台 | 镜像目标 | 发布身份 |
 | --- | --- | --- |
 | GitHub `ivlb/xfer` | `ghcr.io/ivlb/xfer-sync` | 自动 GITHUB_TOKEN，仅发布 job 有 packages write |
 | Gitea `hlb/xfer` | `<HUB_HOST>/public/xfer-sync` | Variables HUB_HOST、HUB_USER，Secret HUB_PASSWD |
 
-HUB_HOST 填 Registry hostname，可含端口，不含 scheme 或项目路径。所有发布凭据仅传发布步骤，Docker 使用私有临时认证目录并在退出时清理。缺凭据会使发布 job 明确失败，已成功构建的三个模块 artifact 仍可取用。平台仓库迁移时须同步工作流与脚本的身份校验。
+HUB_HOST 默认 `hub.vlb.cn`，可填 Registry hostname 和可选端口，不含 scheme 或项目路径。所有发布凭据仅传发布步骤，Docker 使用私有临时认证目录并在退出时清理。缺凭据会使发布 job 明确失败，已成功构建的三个模块 artifact 仍可取用。平台仓库迁移时须同步工作流与脚本的身份校验。
 
 只有明确的 manifest 缺失才允许创建镜像。已有标签仅在 source、完整 revision、版本与平台都匹配时复用，认证、网络或未知失败均中止。GitHub 使用发布 job 排队，Gitea 不依赖 concurrency 支持。两个平台独立 Registry 和 source label，固定版本需配合 Registry 标签不可变保护，流水线没有跨客户端 CAS 能力。
 
