@@ -13,16 +13,16 @@ mode="${1:?build|publish}"
 image_version="$version"
 tag="dev-${GITHUB_SHA:0:7}"
 release=false
-case "${GITHUB_REF:-}" in
-  refs/tags/sync-v*)
+case "${CI_PROVIDER:-}:${GITHUB_REF:-}" in
+  *:refs/tags/sync-v*)
     tag="${GITHUB_REF#refs/tags/}"
     tag="${tag#sync-}"
     [[ "$tag" == "v$version" ]] || fail 'Version tag must match apps/sync/VERSION.'
     tag="$version"
     release=true
     ;;
-  refs/heads/main) ;;
-  *) [[ "$mode" == build ]] || fail 'Publication requires main or a sync-v version tag.' ;;
+  gitea:refs/heads/dev|github:refs/heads/main) ;;
+  *) [[ "$mode" == build ]] || fail 'Publication requires Gitea dev, GitHub main or a sync-v version tag.' ;;
 esac
 if [[ "$release" == false ]]; then
   image_version="$version-dev.${GITHUB_SHA:0:7}"
@@ -47,9 +47,15 @@ command -v jq > /dev/null || fail 'jq is required.'
 source_url="${GITHUB_SERVER_URL:?}/${GITHUB_REPOSITORY:?}"
 
 build_image() {
-  builder="xfer-sync-$(basename "$work")"
-  docker buildx create --name "$builder" --driver docker-container > /dev/null
-  docker buildx build --builder "$builder" "$1" --platform linux/amd64 --provenance=false \
+  local -a build_options
+  if [[ "${CI_PROVIDER:-}" == gitea ]]; then
+    build_options=(--builder default --build-arg "BUILD_IMAGE=${SYNC_BUILD_IMAGE:?Set the Gitea Sync build image.}")
+  else
+    builder="xfer-sync-$(basename "$work")"
+    docker buildx create --name "$builder" --driver docker-container > /dev/null
+    build_options=(--builder "$builder")
+  fi
+  docker buildx build "${build_options[@]}" "$1" --platform linux/amd64 --provenance=false \
     --file "$root/apps/sync/Dockerfile" \
     --build-arg "VERSION=$image_version" --build-arg "REVISION=$GITHUB_SHA" \
     --label "org.opencontainers.image.source=$source_url" \

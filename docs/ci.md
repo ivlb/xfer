@@ -14,9 +14,11 @@ GitHub 和 Gitea 均以 `.github/workflows/build.yml`、`.gitea/workflows/build.
 
 | 事件 | 三模块构建 | Sync 镜像发布 |
 | --- | --- | --- |
-| main/dev 的 PR | 是，不提供发布凭据 | 无 |
-| dev push 或 dev 手动运行 | 是 | 无 |
-| main push 或 main 手动运行 | 是 | `dev-<7位SHA>` |
+| Gitea 目标为 `dev` 的 PR，GitHub 目标为 `main` 或 `dev` 的 PR | 是，不提供发布凭据 | 无 |
+| Gitea `dev` 推送或手动运行 | 是 | Hub `dev-<7位SHA>` |
+| Gitea `main` 推送 | 否 | 无 |
+| GitHub `dev` 推送或手动运行 | 是 | 无 |
+| GitHub `main` 推送或手动运行 | 是 | GHCR `dev-<7位SHA>` |
 | `v0.3.0` 或 `relay-v0.3.0` | 是，版本必须匹配根 VERSION | 无 |
 | `sync-v3.0.0` | 是，版本必须匹配 apps/sync/VERSION | `3.0.0`，成功后更新 latest |
 | 其他分支手动运行 | 是 | 无 |
@@ -29,7 +31,17 @@ push 和 PR 只在产品、构建入口或构建文档变化时运行。版本�
 
 GitHub 使用 ubuntu-24.04，自动准备 Go 1.27.4 与 Node 22。Gitea 使用现有 ubuntu-latest runner 标签，其运行环境必须支持 JavaScript Actions、Go/Node setup Actions，以及 Bash、Git、Python 3、tar/gzip、jq、Docker CLI、Buildx 和可用的 Docker daemon。构建依赖下载需访问 Go proxy、npm、工具链和 Docker 基础镜像。镜像 job 在开始时输出缺失工具或 daemon 错误。
 
-Gitea checkout 默认使用自动 job token，可用既有只读 Secret `GITEA_TOKEN` 覆盖。凭据交由 checkout action 处理，关闭持久化，不手写认证 header。Gitea 制品使用官方 v3 Node 20 上传/下载 Actions，GitHub 使用 v4，所有 Actions 都固定完整 commit。Gitea runner 还需能获取 github.com 上的这两个 artifact Actions。
+Gitea checkout 默认使用自动 job token，可用既有只读 Secret `GITEA_TOKEN` 覆盖。凭据交由 checkout action 处理，关闭持久化。Gitea 从 `gitea.com/actions` 获取所有工作流 Action，包括 v3 Node 20 版制品上传与下载。GitHub 制品使用 v4。两端均固定完整 commit。
+
+### Gitea 构建镜像准备
+
+Sync 使用 Docker 默认构建器内置的 BuildKit，编译阶段从 `hub.vlb.cn/public/docker/golang:1.27.4` 读取 Go 镜像。运行阶段使用 `scratch`。在可访问 Docker Hub 的机器上，将 Xfer 的 Hub 地址配置为 `hub.vlb.cn`，手动执行一次以下命令。
+
+```sh
+DOCKER_DEFAULT_PLATFORM=linux/amd64 xfer hub -p public golang:1.27.4
+```
+
+如已有其他镜像路径，在 Gitea Actions Variables 中将 `SYNC_BUILD_IMAGE` 设置为完整引用，支持固定 digest。镜像需提供 Linux amd64、Go 1.27.4 和 `/etc/ssl/certs/ca-certificates.crt`。构建 job 使用独立的空 Docker 认证目录，基础镜像须允许 runner 匿名拉取。构建仍需访问 Go 模块源，Relay 与 Web 的工具链和依赖下载也需各自可达。
 
 | 平台 | 镜像目标 | 发布身份 |
 | --- | --- | --- |
@@ -46,4 +58,4 @@ HUB_HOST 填 Registry hostname，可含端口，不含 scheme 或项目路径。
 
 Web 包在独立目录解压，用于已授权的人工发布。正式网站的 releases 目录、旧固定安装包和 Sync 下载资源须由部署者完整保留，不能将该静态包直接覆盖后删除历史资源。流水线不修改 Cloudflare、生产服务或 Registry 可见性，不上传 Relay 正式 release 或推送新的 Git 标签。
 
-这次改写尚未完成远端执行验收。先前失败截图只有 job 汇总，缺具体 step 日志，不能据此认定旧构建的根因。故障定位时保留失败 SHA、job、具体 step 和脱敏原始日志。回滚工作流采用正常 revert 提交，保留已发布镜像和历史制品。
+故障定位时保留失败 SHA、job、具体 step 和脱敏原始日志。更新工作流后请在新提交上运行，旧任务重跑仍使用旧版工作流。回滚工作流采用正常 revert 提交，保留已发布镜像和历史制品。
