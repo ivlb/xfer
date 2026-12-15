@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
 )
 
 func readImageList(filename string) ([]string, error) {

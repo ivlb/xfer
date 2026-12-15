@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
 )
 
 // Stage only validated keys, then publish beneath an opened destination without overwriting.

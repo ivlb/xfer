@@ -13,9 +13,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/config"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/workflows"
+	"github.com/ivlb/xfer/apps/relay/internal/config"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/workflows"
 )
 
 type workflowConfig struct {

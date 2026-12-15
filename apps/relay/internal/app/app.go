@@ -7,9 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/artifact"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/state"
+	"github.com/ivlb/xfer/apps/relay/internal/artifact"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/state"
 )
 
 type App struct {

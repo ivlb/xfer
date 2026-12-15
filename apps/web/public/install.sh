@@ -16,7 +16,7 @@ fail() {
 is_xfer() {
   # Match Go's embedded main package path without running an existing executable.
   [ -f "$1" ] && [ -x "$1" ] && [ ! -L "$1" ] &&
-    LC_ALL=C grep -aEq 'path[[:blank:]]+github\.com/qiniu-kit/xfer/(apps/relay|apps/xfer|cmd/xfer)$' "$1"
+    LC_ALL=C grep -aEq 'path[[:blank:]]+github\.com/(ivlb|qiniu-kit)/xfer/(apps/relay|apps/xfer|cmd/xfer)$' "$1"
 }
 
 destination="$INSTALL_DIR/xfer"

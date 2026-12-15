@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
 	"github.com/qiniu/go-sdk/v7/auth"
 	"github.com/qiniu/go-sdk/v7/client"
 	"github.com/qiniu/go-sdk/v7/storage"

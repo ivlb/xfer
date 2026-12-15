@@ -1,6 +1,6 @@
 # Xfer 开发与发布
 
-Relay 位于 `apps/relay`，使用根 Go module；Sync 位于 `apps/sync`，保留独立 Go module、VERSION 与 CHANGELOG；官网位于 `apps/web`。Relay 正式版本由根 VERSION 记录，四个平台共用同一源码 revision。
+Relay 位于 `apps/relay`，使用根 Go module `github.com/ivlb/xfer`；Sync 位于 `apps/sync`，保留独立 Go module、VERSION 与 CHANGELOG；官网位于 `apps/web`。Relay 正式版本由根 VERSION 记录，四个平台共用同一源码 revision。安装器兼容历史 `github.com/qiniu-kit/xfer` 二进制，支持原位升级与卸载。
 
 ```sh
 make check build

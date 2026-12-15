@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/state"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/storage/local"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/state"
+	"github.com/ivlb/xfer/apps/relay/internal/storage/local"
 )
 
 func testApp(t *testing.T) (App, string) {

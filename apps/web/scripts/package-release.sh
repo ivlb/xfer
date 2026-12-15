@@ -33,7 +33,7 @@ for platform in $platforms; do
 os="${platform%/*}"
 arch="${platform#*/}"
 archive="xfer-$os-$arch.tar.gz"
-GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 "$go" build -trimpath -ldflags "-X github.com/qiniu-kit/xfer/apps/relay/internal/cli.Version=$version -X github.com/qiniu-kit/xfer/apps/relay/internal/cli.Commit=$commit -X github.com/qiniu-kit/xfer/apps/relay/internal/cli.BuildTime=$build_time" -o "$tmp/xfer" ./apps/relay
+GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 "$go" build -trimpath -ldflags "-X github.com/ivlb/xfer/apps/relay/internal/cli.Version=$version -X github.com/ivlb/xfer/apps/relay/internal/cli.Commit=$commit -X github.com/ivlb/xfer/apps/relay/internal/cli.BuildTime=$build_time" -o "$tmp/xfer" ./apps/relay
 printf '{"version":"%s","commit":"%s","buildTime":"%s","os":"%s","arch":"%s"}\n' "$version" "$commit" "$build_time" "$os" "$arch" > "$tmp/release.json"
 COPYFILE_DISABLE=1 tar -czf "$tmp/$archive" -C "$tmp" xfer release.json
 (

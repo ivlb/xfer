@@ -6,7 +6,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/cli"
+	"github.com/ivlb/xfer/apps/relay/internal/cli"
 )
 
 func main() {

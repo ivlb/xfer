@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ivlb/xfer/apps/relay/internal/config"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
 	files "github.com/pkg/sftp"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/config"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 	"golang.org/x/crypto/ssh/knownhosts"

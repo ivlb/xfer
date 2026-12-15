@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/config"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/storage/kodo"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp"
+	"github.com/ivlb/xfer/apps/relay/internal/config"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/storage/kodo"
+	"github.com/ivlb/xfer/apps/relay/internal/storage/sftp"
 )
 
 const connectionTimeout = 15 * time.Second

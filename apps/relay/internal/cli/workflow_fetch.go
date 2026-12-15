@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/lock"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/workflows"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/lock"
+	"github.com/ivlb/xfer/apps/relay/internal/workflows"
 	"github.com/qiniu/go-sdk/v7/auth"
 	"github.com/qiniu/go-sdk/v7/client"
 	"github.com/qiniu/go-sdk/v7/storagev2/apis"

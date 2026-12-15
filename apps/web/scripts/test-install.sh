@@ -18,7 +18,7 @@ printf 'keep\n' > "$XFER_HOME/workflow.json"
 pack() {
   dir="$tmp/releases/$1"
   mkdir -p "$dir"
-  CGO_ENABLED=0 "$go" build -ldflags "-X github.com/qiniu-kit/xfer/apps/relay/internal/cli.Version=$2" -o "$tmp/build/xfer" ./apps/relay
+  CGO_ENABLED=0 "$go" build -ldflags "-X github.com/ivlb/xfer/apps/relay/internal/cli.Version=$2" -o "$tmp/build/xfer" ./apps/relay
   tar -czf "$dir/$archive" -C "$tmp/build" xfer
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum "$dir/$archive" > "$dir/$archive.sha256"
@@ -38,6 +38,17 @@ pack 1.0.0 1.0.0
 pack latest 1.1.0
 fixed_version="$(cat VERSION)"
 pack "$fixed_version" "$fixed_version"
+mkdir -p "$tmp/legacy/apps/relay" "$XFER_INSTALL_DIR"
+printf 'module github.com/qiniu-kit/xfer\n\ngo 1.24.0\n' > "$tmp/legacy/go.mod"
+printf 'package main\nfunc main() {}\n' > "$tmp/legacy/apps/relay/main.go"
+(cd "$tmp/legacy" && CGO_ENABLED=0 "$go" build -o "$destination" ./apps/relay)
+XFER_VERSION=1.0.0 sh "$installer" | grep '^updated '
+"$destination" version | grep '^xfer 1\.0\.0 '
+sh "$installer" --uninstall
+test ! -e "$destination"
+(cd "$tmp/legacy" && CGO_ENABLED=0 "$go" build -o "$destination" ./apps/relay)
+sh "$installer" --uninstall
+test ! -e "$destination"
 XFER_VERSION=1.0.0 sh "$installer"
 XFER_VERSION=latest sh "$installer" | grep '^updated '
 "$destination" version | grep '^xfer 1\.1\.0 '

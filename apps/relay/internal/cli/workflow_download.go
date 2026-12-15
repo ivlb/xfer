@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
 )
 
 type downloadObject struct {

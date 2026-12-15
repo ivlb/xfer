@@ -14,7 +14,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
 )
 
 const QshellVersion = "2.22.1"

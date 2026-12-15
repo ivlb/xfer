@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/lock"
+	"github.com/ivlb/xfer/apps/relay/internal/lock"
 	"github.com/qiniu/go-sdk/v7/storage"
 	"golang.org/x/sync/errgroup"
 )

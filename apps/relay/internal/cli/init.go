@@ -11,10 +11,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/config"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/storage/sftp"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/tools"
+	"github.com/ivlb/xfer/apps/relay/internal/config"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/storage/sftp"
+	"github.com/ivlb/xfer/apps/relay/internal/tools"
 	"golang.org/x/term"
 	"gopkg.in/yaml.v3"
 )

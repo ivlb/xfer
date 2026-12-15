@@ -9,8 +9,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/qiniu-kit/xfer/apps/relay/internal/artifact"
-	"github.com/qiniu-kit/xfer/apps/relay/internal/domain"
+	"github.com/ivlb/xfer/apps/relay/internal/artifact"
+	"github.com/ivlb/xfer/apps/relay/internal/domain"
 )
 
 const MaxSize = 64 << 20

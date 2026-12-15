@@ -1,4 +1,4 @@
-module github.com/qiniu-kit/xfer
+module github.com/ivlb/xfer
 
 go 1.24.0
 
