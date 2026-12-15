@@ -168,5 +168,5 @@ jobs:
       - name: Verify and publish fixed release assets
         env:
           CI_PROVIDER: gitea
-          RELEASE_TOKEN: ${{ secrets.XFER_RELEASE_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: python3 scripts/ci-release.py

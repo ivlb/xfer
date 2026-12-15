@@ -24,7 +24,7 @@ GitHub 和 Gitea 分别以 `.github/workflows/build.yml`、`.gitea/workflows/bui
 | `web-v0.1.0` | 匹配 apps/web/package.json | 双端 Web Release；国内额外发布 Web `0.1.0` 镜像，不移动 `latest` |
 | 其他分支手动运行 | 是 | 无 |
 
-模块标签由维护者推送到各自仓库。两侧均从同次工作流读取相应制品，核对版本、提交、SHA256 和 Relay 包内元数据，创建草稿、上传附件，再公开并匿名读回。分支候选不作为正式下载。GitHub 使用发布 job 的 `contents: write`；Gitea 需要仅能写入目标仓库 Release 的 Secret `XFER_RELEASE_TOKEN`，与只读 checkout 凭据分离。两个仓库的正式附件均须允许目标用户匿名读取。限制正式标签和 main 的写权限；Gitea 应串行执行正式发布以防旧任务倒推 latest。
+模块标签由维护者推送到各自仓库。两侧均从同次工作流读取相应制品，核对版本、提交、SHA256 和 Relay 包内元数据，创建草稿、上传附件，再公开并匿名读回。分支候选不作为正式下载。GitHub 使用发布 job 的 `contents: write`；Gitea 使用仓库 Secret `RELEASE_TOKEN` 创建 Release 和上传附件，建议使用仅有 Xfer 仓库写权限的专用账号。此凭据与只读 checkout、Harbor 推送和服务器部署凭据分离。两个仓库的正式附件均须允许目标用户匿名读取。限制正式标签和 main 的写权限；Gitea 应串行执行正式发布以防旧任务倒推 latest。
 
 push 和 PR 按工作流 paths 过滤，标签独立触发。版本不符时构建失败。发生部分失败时，只重跑失败的发布 job，保留同次构建制品；重建会改变时间戳和 SHA256。已有附件校验冲突时停止，不删除历史版本。若平台不提供按标签查询草稿，须先人工核对残留草稿和附件再续传。已发布镜像不会因另一项目失败而自动删除。
 
@@ -89,11 +89,13 @@ curl -fsS http://127.0.0.1:8080/site-config.json
 
 同一镜像可覆盖 `XFER_SITE_URL`、`XFER_REPOSITORY_URL`、`XFER_RELEASE_BASE_URL`（截止 `/releases/download`）、`XFER_VERSION`、`XFER_RELAY_TAG`、`XFER_SYNC_VERSION` 和 `XFER_SYNC_IMAGE`（含标签或 digest）。默认使用镜像内版本。所有参数会公开，不能含凭据。`XFER_VERSION=0.3.0` 对应 `relay-v0.3.0`，仅在旧标签确实存在时设置 `XFER_RELAY_TAG=v0.3.0`。安装客户端显式覆盖 `XFER_RELEASE_BASE_URL` 时仍走旧式 `<base>/<版本>/`。国内运行不依赖公网官网，完全离线构建还需自行镜像 Actions、Go、npm 和基础镜像依赖。
 
+Mac mini 复用现有内网穿透即可，无需向 Gitea 添加 SSH 凭据。穿透客户端在 macOS 宿主机运行时，将 `xfer.helibin.com` 转发至 `http://127.0.0.1:8080`；若客户端也运行在容器里，让它和 Web 服务加入同一 Docker 网络，转发至 `http://xfer-web:8080`。当前 Web 镜像仅提供 `linux/amd64`，Apple Silicon 需启用 amd64 仿真。上线前从外网分别验证官网、`git.vlb.cn` 的附件下载和 `hub.vlb.cn` 的镜像拉取。
+
 ### 公网 Workers
 
 1. 在 `github.com/ivlb/xfer` 先发布两个模块的正式 Release，验证 GHCR 正式镜像可拉取。沿用 `xfer.vlb.cn` 对应的 `xfer-web`，不创建 R2。GitHub `production` 环境限制为 `main`，设置 `CLOUDFLARE_ACCOUNT_ID` 变量及最小权限 `CLOUDFLARE_API_TOKEN` Secret。
-2. 用历史可信清单确认所有旧下载，在 `XFER_LEGACY_SHA256SUMS` 多行变量中按 `SHA256  相对路径` 填入现网 `install.sh`、`releases/latest/...`、固定版本、旧 Sync 及其校验文件。不能靠猜测目录生成清单。切换安装器前审阅同次静态包的 `install.sh`，将其新 SHA256 设为 `XFER_INSTALLER_SHA256`。上线后更新清单中的安装器散列并清空临时批准值。
-3. `main` 发布核对正式下载、旧文件和同次静态包，备份旧文件为 `previous-web-*`，再 dry-run、记录活动版本并部署。缺失、冲突或未经批准的安装器变化会阻止切换。禁止直接上传裸 Web 包覆盖历史目录。
+2. 在 GitHub 为 `main` 启用合并审查，为 `production` 配置 Required reviewers（需在仓库设置中启用，工作流引用环境本身不会强制审批）。审查安装脚本、渲染逻辑和版本变更，无须配置散列变量。CI 从同一提交独立渲染公网安装器和站点配置，与构建包逐字节比对。
+3. `scripts/legacy-web.sha256` 来自 Relay 0.3.0 已发布清单，固定保留历史 Relay、latest 和 Sync 文件。新版本只进 Releases，不需更新此文件。仅当确需补录历史文件时，用 `python3 scripts/stage-web.py --import-legacy <可信的 staged-manifest.json>` 生成并审查差异，禁止删除或替换原条目。`main` 校验正式下载和旧文件，备份现网安装器及旧下载为 `previous-web-*`，再 dry-run、记录活动版本并部署。缺失或校验失败会阻止切换。禁止直接上传裸 Web 包覆盖历史目录。
 4. 公网逐文件校验持续失败时，若活动版本仍属于本次发布，脚本回滚并复核旧清单。遇到并发变更、无法确认版本或发布命令中断时，检查 Actions 摘要和 Workers 历史，在 `apps/web` 用 `pnpx wrangler@4.165.0 rollback <旧版本ID> --name xfer-web --yes` 人工恢复。另行核对中英文、桌面和 390px 复制、HTTPS 安装与版本。
 
 故障定位时保留失败 SHA、job、具体 step 和脱敏原始日志。更新工作流后请在新提交上运行，旧任务重跑仍使用旧版工作流。回滚工作流采用正常 revert 提交，保留已发布镜像和历史制品。

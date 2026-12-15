@@ -4,8 +4,10 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 
 
@@ -13,6 +15,7 @@ site = 'https://xfer.vlb.cn'
 downloads = 'https://github.com/ivlb/xfer/releases/download'
 output = Path('apps/web/dist')
 backup = Path('dist/previous-web')
+manifest = Path('scripts/legacy-web.sha256')
 
 
 def fetch(url, digest=None):
@@ -28,16 +31,38 @@ def legacy_inventory(text):
     for line in text.splitlines():
         digest, name = line.split()
         if not re.fullmatch(r'[0-9a-f]{64}', digest) or name in inventory or not re.fullmatch(
-                r'install\.sh|releases/(?:[a-zA-Z0-9][a-zA-Z0-9_.-]*/)+[a-zA-Z0-9][a-zA-Z0-9_.-]*', name):
+                r'releases/(?:[a-zA-Z0-9][a-zA-Z0-9_.-]*/)+[a-zA-Z0-9][a-zA-Z0-9_.-]*', name):
             raise ValueError(f'Invalid historical file: {name}')
         inventory[name] = digest
-    if ('install.sh' not in inventory or not any(name.startswith('releases/latest/') for name in inventory)
+    if (not any(name.startswith('releases/latest/') for name in inventory)
+            or not any(name.startswith('releases/xfer-sync/') for name in inventory)
             or not any(re.match(r'releases/\d', name) for name in inventory)):
-        raise ValueError('Set XFER_LEGACY_SHA256SUMS with the reviewed installer, latest and fixed release inventory')
+        raise ValueError('Missing historical latest, Sync or fixed release inventory')
     for name in inventory:
         if name.endswith('.tar.gz') and name + '.sha256' not in inventory:
             raise ValueError(f'Missing legacy checksum: {name}')
     return inventory
+
+
+def import_inventory(source):
+    entries = json.loads(source.read_text())
+    text = ''.join(f"{item['sha256']}  {item['path']}\n" for item in entries
+                   if item['path'].startswith('releases/'))
+    inventory = legacy_inventory(text)
+    if manifest.exists() and not legacy_inventory(manifest.read_text()).items() <= inventory.items():
+        raise ValueError('Refusing to drop or replace historical files')
+    manifest.write_text(text)
+
+
+def verify_installer():
+    with tempfile.TemporaryDirectory() as directory:
+        subprocess.run(['sh', 'scripts/entrypoint.sh', '--render', directory, 'public/install.sh'],
+                       cwd='apps/web', check=True, env={'PATH': os.environ['PATH'], 'XFER_PROFILE': 'github',
+                       'XFER_VERSION': Path('VERSION').read_text().strip(),
+                       'XFER_SYNC_VERSION': Path('apps/sync/VERSION').read_text().strip()})
+        for name in ('install.sh', 'site-config.json'):
+            if (output / name).read_bytes() != (Path(directory) / name).read_bytes():
+                raise ValueError(f'Web artifact differs from checked-out source: {name}')
 
 
 def verify_downloads():
@@ -58,7 +83,7 @@ def verify_downloads():
 
 
 def stage():
-    inventory = legacy_inventory(os.environ.get('XFER_LEGACY_SHA256SUMS', ''))
+    inventory = legacy_inventory(manifest.read_text())
     package = Path('dist/ci/web')
     source = json.loads((package / 'source.json').read_text())
     if source['module'] != 'web' or source['revision'] != os.environ['GITHUB_SHA']:
@@ -73,17 +98,20 @@ def stage():
         if any(not (entry.isdir() or entry.isfile()) for entry in bundle):
             raise ValueError('Expected static files only')
         bundle.extractall(output, filter='data')
+    verify_installer()
     backup.mkdir(exist_ok=False)
+    previous_installer = fetch(f'{site}/install.sh')
+    if not previous_installer.startswith(b'#!'):
+        raise ValueError('Expected a live installer for rollback')
+    (backup / 'install.sh').write_bytes(previous_installer)
+    for directory in (backup, output):
+        digest = hashlib.sha256((directory / 'install.sh').read_bytes()).hexdigest()
+        print(f'{directory}/install.sh SHA256: {digest}')
     for name, digest in inventory.items():
         data = fetch(f'{site}/{name}', digest)
         previous = backup / name
         previous.parent.mkdir(parents=True, exist_ok=True)
         previous.write_bytes(data)
-        if name == 'install.sh':
-            candidate = hashlib.sha256((output / name).read_bytes()).hexdigest()
-            if candidate != digest and candidate != os.environ.get('XFER_INSTALLER_SHA256'):
-                raise ValueError(f'Installer change requires approval of SHA256 {candidate}')
-            continue
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open('xb') as destination:
@@ -101,9 +129,13 @@ def verify_site(directory):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['--verify']:
+    if len(sys.argv) == 3 and sys.argv[1] == '--import-legacy':
+        import_inventory(Path(sys.argv[2]))
+    elif sys.argv[1:] == ['--verify']:
         verify_site(output)
     elif sys.argv[1:] == ['--verify-rollback']:
         verify_site(backup)
-    else:
+    elif len(sys.argv) == 1:
         stage()
+    else:
+        raise SystemExit('Expected --verify, --verify-rollback or --import-legacy <staged-manifest.json>')

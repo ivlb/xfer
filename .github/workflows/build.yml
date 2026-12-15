@@ -183,9 +183,6 @@ jobs:
           name: web-${{ github.sha }}
           path: dist/ci/web
       - name: Check public downloads and preserve old releases
-        env:
-          XFER_LEGACY_SHA256SUMS: ${{ vars.XFER_LEGACY_SHA256SUMS }}
-          XFER_INSTALLER_SHA256: ${{ vars.XFER_INSTALLER_SHA256 }}
         run: python3 scripts/stage-web.py
       - name: Preserve rollback inventory
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
