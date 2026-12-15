@@ -24,8 +24,8 @@ COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund --registry=https://mirrors.tencent.com/npm/
 COPY apps/web/ ./
 ARG RELAY_VERSION
-RUN VITE_XFER_RELEASE_BASE_URL=https://xfer.vlb.cn/releases VITE_XFER_VERSION="$RELAY_VERSION" npm run build \
-    && XFER_VERSION="$RELAY_VERSION" sh scripts/render-install.sh \
+ARG SYNC_VERSION
+RUN XFER_VERSION="$RELAY_VERSION" XFER_SYNC_VERSION="$SYNC_VERSION" XFER_PROFILE=gitea sh scripts/build-site.sh \
     && tar -czf /xfer-web.tar.gz -C dist .
 
 FROM scratch AS web

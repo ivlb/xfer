@@ -14,7 +14,7 @@ case "$module" in
   web)
     [[ "${CI_PROVIDER:-}" == gitea ]] || fail 'Web image publication requires Gitea.'
     version="$(jq -er '.version' "$root/apps/web/package.json")"
-    entrypoint='["caddy","file-server","--root","/site","--listen",":8080"]'
+    entrypoint='["/bin/sh","/entrypoint.sh"]'
     ;;
   *) fail 'Expected sync or web.' ;;
 esac
@@ -22,23 +22,38 @@ esac
 [[ "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ ]] || fail 'Expected the full source revision.'
 mode="${2:?build|publish}"
 [[ "$mode" == build || "$mode" == publish ]] || fail 'Expected build or publish mode.'
-image_version="$version"
+image_version="$version-dev.${GITHUB_SHA:0:7}"
 tag="dev-${GITHUB_SHA:0:7}"
-release=false
+promote_latest=false
 case "$module:${CI_PROVIDER:-}:${GITHUB_REF:-}" in
   sync:*:refs/tags/sync-v*)
     tag="${GITHUB_REF#refs/tags/}"
     tag="${tag#sync-}"
     [[ "$tag" == "v$version" ]] || fail 'Version tag must match apps/sync/VERSION.'
     tag="$version"
-    release=true
+    image_version="$version"
+    promote_latest=true
+    ;;
+  web:gitea:refs/heads/main)
+    tag="main-${GITHUB_SHA:0:7}"
+    image_version="$version"
+    promote_latest=true
+    ;;
+  web:gitea:refs/tags/web-v*)
+    [[ "${GITHUB_REF#refs/tags/web-v}" == "$version" ]] || fail 'Web tag must match apps/web/package.json.'
+    tag="$version"
+    image_version="$version"
     ;;
   *:gitea:refs/heads/dev|sync:github:refs/heads/main) ;;
-  *) [[ "$mode" == build ]] || fail 'Publication requires Gitea dev, GitHub main or a sync-v version tag.' ;;
+  *)
+    if [[ "$mode" == publish ]]; then
+      if [[ "$module" == web ]]; then
+        fail 'Web publication requires Gitea dev, main or a web-v version tag.'
+      fi
+      fail 'Publication requires Gitea dev, GitHub main or a sync-v version tag.'
+    fi
+    ;;
 esac
-if [[ "$release" == false ]]; then
-  image_version="$version-dev.${GITHUB_SHA:0:7}"
-fi
 
 umask 077
 work="$(mktemp -d)"
@@ -62,8 +77,11 @@ build_image() {
   local context="$root/apps/sync"
   local -a build_options
   if [[ "$module" == web ]]; then
-    context="$root/dist/ci/web"
-    [[ -s "$context/xfer-web.tar.gz" ]] || fail 'Web static archive is missing.'
+    [[ -s "$root/dist/ci/web/xfer-web.tar.gz" ]] || fail 'Web static archive is missing.'
+    context="$work/web-context"
+    mkdir "$context"
+    cp "$root/dist/ci/web/xfer-web.tar.gz" "$context/"
+    install -m 0644 "$root/apps/web/scripts/entrypoint.sh" "$context/entrypoint.sh"
     build_options=(--builder default --build-arg "RUNTIME_IMAGE=${WEB_RUNTIME_IMAGE:?Set the Web runtime image.}")
   elif [[ "${CI_PROVIDER:-}" == gitea ]]; then
     build_options=(--builder default --build-arg "BUILD_IMAGE=${SYNC_BUILD_IMAGE:?Set the Gitea Sync build image.}"
@@ -175,7 +193,7 @@ else
   summary "Existing xfer-$module tag $tag found; checking identity."
 fi
 digest="$(verify "$reference")"
-if [[ "$release" == true ]]; then
+if [[ "$promote_latest" == true ]]; then
   docker buildx imagetools create --prefer-index=false --tag "$repository:latest" "$repository@$digest"
   latest_digest="$(verify "$repository:latest")"
   [[ "$latest_digest" == "$digest" ]] || fail 'latest does not match the verified release digest.'

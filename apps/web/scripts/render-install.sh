@@ -1,9 +1,11 @@
-#!/usr/bin/env sh
+#!/bin/sh
 set -eu
 
-base="${XFER_RELEASE_BASE_URL:-https://xfer.vlb.cn/releases}"
-escaped_base=$(printf '%s' "${base%/}" | sed 's/[\\&|]/\\&/g')
-version="${XFER_VERSION:-0.3.0}"
-case "$version" in ''|[!0-9]*|*[!a-zA-Z0-9._-]*) printf 'Invalid fixed release version\n' >&2; exit 2 ;; esac
-sed -e "s|DEFAULT_RELEASE_BASE_URL=\"[^\"]*\"|DEFAULT_RELEASE_BASE_URL=\"$escaped_base\"|" -e "s|DEFAULT_VERSION=\"[^\"]*\"|DEFAULT_VERSION=\"$version\"|" public/install.sh > dist/install.sh
-chmod +x dist/install.sh
+# Compatibility for local callers that still render the bare-version installer.
+generated=$(mktemp -d)
+trap 'rm -rf "$generated"' 0
+trap 'exit 1' HUP INT TERM
+XFER_RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-https://xfer.vlb.cn/releases}" \
+  sh scripts/entrypoint.sh --render "$generated" public/install.sh
+cp "$generated/site-config.json" "$generated/install.sh" dist/
+chmod 755 dist/install.sh

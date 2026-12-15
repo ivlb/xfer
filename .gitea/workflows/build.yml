@@ -2,11 +2,11 @@ name: Xfer build
 
 "on":
   push:
-    branches: [dev]
-    tags: ['v*', 'relay-v*', 'sync-v*']
+    branches: [dev, main]
+    tags: ['v*', 'relay-v*', 'sync-v*', 'web-v*']
     paths: ['apps/**', 'scripts/**', 'docs/development.md', 'Makefile', 'VERSION', 'go.mod', 'go.sum', 'install.sh', '.github/**', '.gitea/**']
   pull_request:
-    branches: [dev]
+    branches: [dev, main]
     paths: ['apps/**', 'scripts/**', 'docs/development.md', 'Makefile', 'VERSION', 'go.mod', 'go.sum', 'install.sh', '.github/**', '.gitea/**']
   workflow_dispatch:
 
@@ -120,7 +120,7 @@ jobs:
   publish-web:
     name: Publish verified Web image to Hub
     needs: [package]
-    if: needs.package.result == 'success' && github.repository == 'hlb/xfer' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    if: needs.package.result == 'success' && github.repository == 'hlb/xfer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/web-v'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -146,3 +146,27 @@ jobs:
           HUB_USER: ${{ vars.HUB_USER }}
           HUB_PASSWD: ${{ secrets.HUB_PASSWD }}
         run: bash scripts/ci-image.sh web publish
+
+  release:
+    needs: [package, publish-sync, publish-web]
+    if: >-
+      always() && !cancelled() && github.repository == 'hlb/xfer' && github.event_name != 'pull_request' &&
+      needs.package.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/relay-v') ||
+      (startsWith(github.ref, 'refs/tags/sync-v') && needs.publish-sync.result == 'success') ||
+      (startsWith(github.ref, 'refs/tags/web-v') && needs.publish-web.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: https://gitea.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          token: ${{ secrets.GITEA_TOKEN || github.token }}
+      - uses: https://gitea.com/actions/download-artifact@ad191675b41f6a5b46da9a048cb6893812da158b
+        with:
+          name: ${{ startsWith(github.ref, 'refs/tags/sync-v') && 'sync' || startsWith(github.ref, 'refs/tags/web-v') && 'web' || 'relay' }}-${{ github.sha }}
+          path: dist/release
+      - name: Verify and publish fixed release assets
+        env:
+          CI_PROVIDER: gitea
+          RELEASE_TOKEN: ${{ secrets.XFER_RELEASE_TOKEN }}
+        run: python3 scripts/ci-release.py

@@ -127,3 +127,37 @@ grep 'No shell file was changed' "$tmp/path-unknown"
 test ! -e "$tmp/unknown-shell/.zshrc"
 printf 'PATH existing/missing, persistent new shell, idempotence and unknown shell checks passed\n'
 printf 'Installer lifecycle checks passed\n'
+
+# Exercise the rendered installer with a real host archive and its checksum.
+mkdir "$tmp/tagged" "$tmp/fake-curl"
+cp -R "$tmp/releases/$fixed_version" "$tmp/releases/relay-v$fixed_version"
+cp -R "$tmp/releases/$fixed_version" "$tmp/releases/v$fixed_version"
+cp -R "$tmp/releases/1.0.0" "$tmp/releases/relay-v1.0.0"
+REAL_CURL=$(command -v curl)
+export REAL_CURL FIXTURE_RELEASES="$tmp/releases"
+cat > "$tmp/fake-curl/curl" <<'MOCK'
+#!/bin/sh
+set -eu
+base=https://git.vlb.cn/hlb/xfer/releases/download/
+case "$2" in "$base"*) ;; *) exit 1 ;; esac
+exec "$REAL_CURL" "$1" "file://$FIXTURE_RELEASES/${2#"$base"}" "$3" "$4"
+MOCK
+chmod +x "$tmp/fake-curl/curl"
+tagged_install() (
+  unset XFER_RELEASE_BASE_URL
+  export XFER_VERSION="$fixed_version" XFER_PROFILE=gitea
+  sh apps/web/scripts/entrypoint.sh --render "$tmp/tagged" "$installer"
+  unset XFER_VERSION
+  PATH="$tmp/fake-curl:$PATH" sh "$tmp/tagged/install.sh"
+  "$destination" version | grep -F "xfer $fixed_version "
+)
+tagged_install
+XFER_RELAY_TAG="v$fixed_version" tagged_install
+(
+  unset XFER_RELEASE_BASE_URL
+  for selected in 1.0.0 relay-v1.0.0 "v$fixed_version"; do
+    PATH="$tmp/fake-curl:$PATH" XFER_VERSION="$selected" sh "$tmp/tagged/install.sh"
+  done
+)
+XFER_VERSION=1.0.0 sh "$tmp/tagged/install.sh"
+"$destination" version | grep -F 'xfer 1.0.0 '

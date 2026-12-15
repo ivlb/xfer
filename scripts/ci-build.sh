@@ -10,7 +10,14 @@ revision="$(git rev-parse HEAD)"
 export GITHUB_SHA="$revision"
 relay_version="$(cat VERSION)"
 sync_version="$(cat apps/sync/VERSION)"
-case "${GITHUB_REF:-}" in
+ref="${GITHUB_REF:-}"
+if [[ "$module" == web || "$ref" == refs/tags/web-v* ]]; then
+  web_version="$(python3 -c 'import json; print(json.load(open("apps/web/package.json"))["version"])')"
+  [[ "$web_version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo 'Invalid Web version in apps/web/package.json.' >&2; exit 1; }
+fi
+case "$ref" in
+  refs/tags/web-v*)
+    [[ "${ref#refs/tags/web-v}" == "$web_version" ]] || { echo 'Web tag must match apps/web/package.json.' >&2; exit 1; } ;;
   refs/tags/sync-v*)
     [[ "${GITHUB_REF#refs/tags/sync-v}" == "$sync_version" ]] || { echo 'Sync tag must match apps/sync/VERSION.' >&2; exit 1; } ;;
   refs/tags/relay-v*)
@@ -31,7 +38,8 @@ build_gitea_package() {
       --file scripts/ci-pack.Dockerfile --output "type=local,dest=$output" \
       --build-arg "GO_IMAGE=${SYNC_BUILD_IMAGE:?}" --build-arg "NODE_IMAGE=${WEB_BUILD_IMAGE:?}" \
       --build-arg "GOPROXY=${GOPROXY:?}" --build-arg "REVISION=$revision" \
-      --build-arg "RELAY_VERSION=$relay_version" --build-arg "VERSION=$version" -
+      --build-arg "RELAY_VERSION=$relay_version" --build-arg "SYNC_VERSION=$sync_version" \
+      --build-arg "VERSION=$version" -
 }
 
 case "$module" in
@@ -53,17 +61,18 @@ case "$module" in
     case "${GITHUB_REF:-}" in refs/tags/sync-v*) version="$sync_version" ;; esac
     ;;
   web)
+    version="$web_version"
     if [[ "${CI_PROVIDER:-}" == gitea ]]; then
-      version="$(jq -er '.version' apps/web/package.json)-dev.${revision:0:7}"
+      case "$ref" in
+        refs/heads/main|refs/tags/web-v*) ;;
+        *) version="$web_version-dev.${revision:0:7}" ;;
+      esac
       build_gitea_package apps/web
     else
-      version="$(node -p "require('./apps/web/package.json').version")"
-      # Build directly to avoid Makefile's optional copy of local dist/releases/latest.
       rm -rf -- apps/web/dist
       (
         cd apps/web
-        VITE_XFER_RELEASE_BASE_URL=/releases VITE_XFER_VERSION="$relay_version" npm run build
-        XFER_VERSION="$relay_version" sh scripts/render-install.sh
+        XFER_VERSION="$relay_version" XFER_SYNC_VERSION="$sync_version" XFER_PROFILE=github sh scripts/build-site.sh
       )
       tar -czf "$output/xfer-web.tar.gz" -C apps/web/dist .
     fi
@@ -72,7 +81,16 @@ esac
 
 if [[ "$module" == sync || ( "$module" == web && "${CI_PROVIDER:-}" == gitea ) ]]; then
   bash scripts/ci-image.sh "$module" build
-  docker save "xfer-$module:ci-${revision:0:7}" | gzip > "$output/xfer-$module-linux-amd64.tar.gz"
+  images=("xfer-$module:ci-${revision:0:7}")
+  if [[ "$module" == sync && "$ref" == refs/tags/sync-v* ]]; then
+    release_image="ghcr.io/ivlb/xfer-sync:$sync_version"
+    if [[ "${CI_PROVIDER:-}" == gitea ]]; then
+      release_image="hub.vlb.cn/public/vlb/xfer-sync:$sync_version"
+    fi
+    docker tag "${images[0]}" "$release_image"
+    images+=("$release_image")
+  fi
+  docker save "${images[@]}" | gzip > "$output/xfer-$module-linux-amd64.tar.gz"
 fi
 
 python3 - "$output" "$module" "$version" "$revision" <<'PY'

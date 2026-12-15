@@ -3,7 +3,7 @@ name: Xfer build
 "on":
   push:
     branches: [main, dev]
-    tags: ['v*', 'relay-v*', 'sync-v*']
+    tags: ['v*', 'relay-v*', 'sync-v*', 'web-v*']
     paths: ['apps/**', 'scripts/**', 'docs/development.md', 'Makefile', 'VERSION', 'go.mod', 'go.sum', 'install.sh', '.github/**', '.gitea/**']
   pull_request:
     branches: [main, dev]
@@ -139,3 +139,63 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
         run: bash apps/sync/scripts/ci-image.sh publish
+
+  release:
+    needs: [relay, sync, web, publish-sync]
+    if: >-
+      always() && !cancelled() && github.repository == 'ivlb/xfer' && github.event_name != 'pull_request' &&
+      needs.relay.result == 'success' && needs.sync.result == 'success' && needs.web.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/relay-v') || startsWith(github.ref, 'refs/tags/web-v') ||
+      (startsWith(github.ref, 'refs/tags/sync-v') && needs.publish-sync.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ startsWith(github.ref, 'refs/tags/sync-v') && 'sync' || startsWith(github.ref, 'refs/tags/web-v') && 'web' || 'relay' }}-${{ github.sha }}
+          path: dist/release
+      - name: Verify and publish fixed release assets
+        env:
+          CI_PROVIDER: github
+          RELEASE_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-release.py
+
+  deploy-web:
+    needs: [relay, sync, web]
+    if: github.repository == 'ivlb/xfer' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-${{ github.sha }}
+          path: dist/ci/web
+      - name: Check public downloads and preserve old releases
+        env:
+          XFER_LEGACY_SHA256SUMS: ${{ vars.XFER_LEGACY_SHA256SUMS }}
+          XFER_INSTALLER_SHA256: ${{ vars.XFER_INSTALLER_SHA256 }}
+        run: python3 scripts/stage-web.py
+      - name: Preserve rollback inventory
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: previous-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/previous-web/
+          if-no-files-found: error
+      - name: Deploy verified static assets
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bash ../../scripts/deploy-web.sh

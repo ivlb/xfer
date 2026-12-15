@@ -6,7 +6,7 @@
   "scripts": {
     "install": "npm install",
     "dev": "vite",
-    "build": "vite build",
+    "build": "sh scripts/build-site.sh",
     "preview": "vite preview"
   },
   "devDependencies": {

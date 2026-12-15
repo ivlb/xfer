@@ -20,7 +20,7 @@ XFER_SYNC_TEST_IMAGE=xfer-sync:3.0.0 make sync-test-container sync-test-notifica
 ```sh
 PLATFORMS="darwin/amd64 darwin/arm64 linux/amd64 linux/arm64" make web-release
 python3 .github/scripts/verify-relay.py "dist/releases/$(cat VERSION)" "$(cat VERSION)" "$(git rev-parse HEAD)"
-XFER_RELEASE_BASE_URL=https://xfer.vlb.cn/releases XFER_VERSION="$(cat VERSION)" make web-build
+XFER_PROFILE=github XFER_VERSION="$(cat VERSION)" XFER_SYNC_VERSION="$(cat apps/sync/VERSION)" make web-build
 ```
 
 固定归档与同名 SHA256 位于 `dist/releases/<version>/`；`latest/` 为安装兼容别名。安装脚本固定正式版本，单行入口是 `curl -fsSL https://xfer.vlb.cn/install.sh | sh`。安装失败保留原程序；缺 PATH 时只处理默认 Bash/Zsh 的普通启动文件，当前终端使用安装器打印的完整路径。未知 Shell、ZDOTDIR、自定义安装目录与符号链接配置由用户配置。
@@ -29,9 +29,9 @@ Sync 使用 Docker build context `apps/sync`。镜像 OCI labels 的 version 来
 
 ## 官网部署与回滚
 
-官网使用既有 Cloudflare Workers Static Assets，配置为 `apps/web/wrangler.jsonc`，目标 Worker 为 `xfer-web`，自定义域名为 `xfer.vlb.cn`。`make web-deploy` 使用已有授权账户的 Wrangler OAuth 执行构建与部署。部署前须保存活动 deployment ID、version ID，以及官网旧安装器和全部可下载旧固定版本的字节与 SHA256。
+公网官网使用 Cloudflare Workers Static Assets，配置为 `apps/web/wrangler.jsonc`，目标 Worker 为 `xfer-web`，自定义域名为 `xfer.vlb.cn`。正式发布使用 GitHub `main` 的 `production` 环境和[历史制品保护流程](ci.md#公网-workers)。`make web-deploy` 仅上传准备好的目录，不构建、不补齐历史下载，不能用于直接上线裸静态包。
 
-Workers 静态部署只服务本次目录中的文件。每次从空构建目录开始，恢复已发布的旧固定版本归档，再加入当前正式版本、四平台包及校验、Sync 归档；不要部署测试日志、截图、配置或源码。先 dry-run，再部署并从公网复核中英文、桌面/390px、复制、HTTPS 安装、版本与 SHA256。失败时用已记录旧 version ID 执行 `wrangler rollback <version-id> --name xfer-web --yes`，确认旧入口恢复后继续修复。
+Workers 只服务本次目录中的文件。旧版下载按清单恢复，新版 Relay 和 Sync 从 GitHub Releases 下载。国内使用 `XFER_PROFILE=gitea make web-build`，运行时从 `xfer.helibin.com` 引导到 Gitea Releases 和 Harbor；自建部署见 [Compose 与域名配置](ci.md#国内自建站)。
 
 ## 本地开发与功能边界
 
@@ -45,8 +45,8 @@ SSH 使用密钥或已有 agent、已验证 known_hosts 和专用远端目录，
 
 ## 双平台镜像流水线
 
-GitHub 与 Gitea 的 `build.yml` 均构建 Relay、Sync、Web，使用共享 `scripts/ci-build.sh`，替代原先重复的 GitHub check 工作流。三项构建均成功后才允许发布镜像。当前仓库身份为 GitHub `ivlb/xfer` 和 Gitea `hlb/xfer`。
+GitHub 与 Gitea 的 `build.yml` 均构建 Relay、Sync、Web，使用共享 `scripts/ci-build.sh`。三项构建均成功后才允许发布镜像。当前仓库身份为 GitHub `ivlb/xfer` 和 Gitea `hlb/xfer`。
 
-Relay 四平台包、Sync 镜像归档、Web 静态包各自记录完整 revision、模块版本和 SHA256。PR 只构建。Gitea 还将 Web 静态包封装为 linux/amd64 镜像，`dev` 分支向 Hub 发布 `public/vlb/xfer-sync` 和 `public/vlb/xfer-web` 开发镜像。GitHub 从 `main` 发布 Sync 到 GHCR。`sync-v3.0.0` 发布 Sync 固定版本。根 `v0.3.0` 或 `relay-v0.3.0` 对应 Relay 的 VERSION。用户执行功能测试，流水线不运行功能测试或自动部署。
+Relay 四平台包、Sync 镜像归档、Web 静态包各自记录完整 revision、模块版本和 SHA256。PR 只构建。Gitea `dev` 发布 `public/vlb/xfer-sync` 和 `public/vlb/xfer-web` 开发镜像，`main` 发布 Web 正式镜像。GitHub `main` 部署公网官网并发布 Sync revision 镜像。`relay-v`、`sync-v`、`web-v` 标签在两侧独立创建 Release。国内更新运行中的容器需要另行授权。
 
 详细触发矩阵、runner 依赖、凭据与制品取用见 [项目流水线](ci.md)。旧 check.yml 已由统一 build.yml 替代。

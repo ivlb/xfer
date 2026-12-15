@@ -12,20 +12,21 @@ GitHub 和 Gitea 分别以 `.github/workflows/build.yml`、`.gitea/workflows/bui
 
 ## 触发与版本
 
-| 事件 | 三模块构建 | 镜像发布 |
+| 事件 | 三模块构建 | 发布目标 |
 | --- | --- | --- |
-| Gitea 目标为 `dev` 的 PR，GitHub 目标为 `main` 或 `dev` 的 PR | 是，不提供发布凭据 | 无 |
+| 两端目标为 `main` 或 `dev` 的 PR | 是，不提供发布凭据 | 无 |
 | Gitea `dev` 推送或手动运行 | 是 | Hub 的 Sync 和 Web，均为 `dev-<7位SHA>` |
-| Gitea `main` 推送 | 否 | 无 |
+| Gitea `main` 推送或手动运行 | 是 | Hub Web `main-<7位SHA>`，验证后更新 `latest`，不重启容器 |
 | GitHub `dev` 推送或手动运行 | 是 | 无 |
-| GitHub `main` 推送或手动运行 | 是 | GHCR 的 Sync `dev-<7位SHA>` |
-| `v0.3.0` 或 `relay-v0.3.0` | 是，版本必须匹配根 VERSION | 无 |
-| `sync-v3.0.0` | 是，版本必须匹配 apps/sync/VERSION | 仅 Sync `3.0.0`，成功后更新 latest |
+| GitHub `main` 推送或手动运行 | 是 | GHCR Sync `dev-<7位SHA>`，独立部署公网 Workers |
+| `relay-v0.3.0` 或历史 `v0.3.0` | 匹配根 VERSION | 各自的 Relay Release，新站默认使用 `relay-v` |
+| `sync-v3.0.0` | 匹配 apps/sync/VERSION | Sync `3.0.0` 和 `latest`，发布成功再创建离线包 Release |
+| `web-v0.1.0` | 匹配 apps/web/package.json | 双端 Web Release；国内额外发布 Web `0.1.0` 镜像，不移动 `latest` |
 | 其他分支手动运行 | 是 | 无 |
 
-分支构建的 Relay 和 Sync 版本形如 `<模块版本>-dev.<7位SHA>`。Sync 发布标签必须有 `sync-` 前缀，避免混淆根目录 Relay 版本。Web 包版本来自 package.json，Gitea 增加相同的开发版本后缀。网页与安装器的 Relay 固定版本来自根 VERSION，Gitea Web 包和镜像的下载链接指向 `https://xfer.vlb.cn/releases`。构建 Web 不复制历史 dist 和本地 releases/latest，候选 Relay 包不会变成网站的正式下载。
+模块标签由维护者推送到各自仓库。两侧均从同次工作流读取相应制品，核对版本、提交、SHA256 和 Relay 包内元数据，创建草稿、上传附件，再公开并匿名读回。分支候选不作为正式下载。GitHub 使用发布 job 的 `contents: write`；Gitea 需要仅能写入目标仓库 Release 的 Secret `XFER_RELEASE_TOKEN`，与只读 checkout 凭据分离。两个仓库的正式附件均须允许目标用户匿名读取。限制正式标签和 main 的写权限；Gitea 应串行执行正式发布以防旧任务倒推 latest。
 
-push 和 PR 只在产品、构建入口或构建文档变化时运行。版本标签独立触发，无须修改文件。源码版本标签与 VERSION 不一致会在构建中失败，不能登录 Registry。功能测试由用户执行，统一工作流只构建与核对制品身份。
+push 和 PR 按工作流 paths 过滤，标签独立触发。版本不符时构建失败。发生部分失败时，只重跑失败的发布 job，保留同次构建制品；重建会改变时间戳和 SHA256。已有附件校验冲突时停止，不删除历史版本。若平台不提供按标签查询草稿，须先人工核对残留草稿和附件再续传。已发布镜像不会因另一项目失败而自动删除。
 
 ## Runner 与凭据
 
@@ -74,6 +75,25 @@ Gitea Web 镜像由 `apps/web/Dockerfile` 直接解包同次 `xfer-web.tar.gz`�
 docker run --rm -p 127.0.0.1:8080:8080 hub.vlb.cn/public/vlb/xfer-web:dev-SHA7
 ```
 
-Web 静态包可在独立目录解压，用于已授权的人工发布。正式网站的 releases 目录、旧固定安装包和 Sync 下载资源须由部署者完整保留，不能将该静态包直接覆盖后删除历史资源。流水线不修改 Cloudflare、生产服务或 Registry 可见性，不上传 Relay 正式 release 或推送新的 Git 标签。
+### 国内自建站
+
+先在 `git.vlb.cn/hlb/xfer` 发布 `relay-v<版本>` 和 `sync-v<版本>`，验证 `/releases/download/<标签>/<文件>` 匿名下载、SHA256 及 `hub.vlb.cn/public/vlb/xfer-sync:<版本>` 拉取。再选择 `main-<SHA7>` 或固定版本 Web 镜像，以通过回读的 digest 部署。下面命令需在仓库根目录、已授权的部署主机执行：
+
+```sh
+export XFER_WEB_IMAGE="hub.vlb.cn/public/vlb/xfer-web@sha256:${VERIFIED_SHA256:?请设置已核对的64位摘要}"
+docker compose -f deploy/web.compose.yml up -d
+curl -fsS http://127.0.0.1:8080/site-config.json
+```
+
+将 `xfer.helibin.com` 解析至自建网关，配置 TLS 并反代到同机 `127.0.0.1:8080`。使用前核对公网 HTTPS、安装命令、四平台归档和 Sync 下载。回滚时用上一版 digest 和配置重新运行 Compose。不要把站点域名指向 Cloudflare Worker。镜像需要 `/bin/sh`、常用 POSIX 工具和 Caddy，运行用户 `65532:65532`，仅 `/tmp` 需要可写。
+
+同一镜像可覆盖 `XFER_SITE_URL`、`XFER_REPOSITORY_URL`、`XFER_RELEASE_BASE_URL`（截止 `/releases/download`）、`XFER_VERSION`、`XFER_RELAY_TAG`、`XFER_SYNC_VERSION` 和 `XFER_SYNC_IMAGE`（含标签或 digest）。默认使用镜像内版本。所有参数会公开，不能含凭据。`XFER_VERSION=0.3.0` 对应 `relay-v0.3.0`，仅在旧标签确实存在时设置 `XFER_RELAY_TAG=v0.3.0`。安装客户端显式覆盖 `XFER_RELEASE_BASE_URL` 时仍走旧式 `<base>/<版本>/`。国内运行不依赖公网官网，完全离线构建还需自行镜像 Actions、Go、npm 和基础镜像依赖。
+
+### 公网 Workers
+
+1. 在 `github.com/ivlb/xfer` 先发布两个模块的正式 Release，验证 GHCR 正式镜像可拉取。沿用 `xfer.vlb.cn` 对应的 `xfer-web`，不创建 R2。GitHub `production` 环境限制为 `main`，设置 `CLOUDFLARE_ACCOUNT_ID` 变量及最小权限 `CLOUDFLARE_API_TOKEN` Secret。
+2. 用历史可信清单确认所有旧下载，在 `XFER_LEGACY_SHA256SUMS` 多行变量中按 `SHA256  相对路径` 填入现网 `install.sh`、`releases/latest/...`、固定版本、旧 Sync 及其校验文件。不能靠猜测目录生成清单。切换安装器前审阅同次静态包的 `install.sh`，将其新 SHA256 设为 `XFER_INSTALLER_SHA256`。上线后更新清单中的安装器散列并清空临时批准值。
+3. `main` 发布核对正式下载、旧文件和同次静态包，备份旧文件为 `previous-web-*`，再 dry-run、记录活动版本并部署。缺失、冲突或未经批准的安装器变化会阻止切换。禁止直接上传裸 Web 包覆盖历史目录。
+4. 公网逐文件校验持续失败时，若活动版本仍属于本次发布，脚本回滚并复核旧清单。遇到并发变更、无法确认版本或发布命令中断时，检查 Actions 摘要和 Workers 历史，在 `apps/web` 用 `pnpx wrangler@4.165.0 rollback <旧版本ID> --name xfer-web --yes` 人工恢复。另行核对中英文、桌面和 390px 复制、HTTPS 安装与版本。
 
 故障定位时保留失败 SHA、job、具体 step 和脱敏原始日志。更新工作流后请在新提交上运行，旧任务重跑仍使用旧版工作流。回滚工作流采用正常 revert 提交，保留已发布镜像和历史制品。

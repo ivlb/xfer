@@ -1,11 +1,46 @@
 import './style.css'
 
-const repository = 'https://github.com/helibin/xfer'
-const syncVersion = '3.0.0'
-const syncImage = `ghcr.io/ivlb/xfer-sync:${syncVersion}`
-const releaseVersion = import.meta.env.VITE_XFER_VERSION || '0.3.0'
-const releaseBase = (import.meta.env.VITE_XFER_RELEASE_BASE_URL || '/releases').replace(/\/$/, '')
-const installerURL = new URL('/install.sh', location.origin).href
+async function loadSiteConfig() {
+  if (import.meta.env.DEV) {
+    return {
+      profile: 'github',
+      siteURL: location.origin,
+      repositoryURL: 'https://github.com/ivlb/xfer',
+      releaseBase: '/releases',
+      releaseMode: 'bare',
+      relayVersion: '0.3.0',
+      syncVersion: '3.0.0',
+      syncImage: 'ghcr.io/ivlb/xfer-sync:3.0.0',
+    }
+  }
+
+  try {
+    const response = await fetch('/site-config.json', { cache: 'no-store' })
+    if (!response.ok) throw new Error(`Site configuration returned HTTP ${response.status}`)
+    const config = await response.json()
+    const required = ['siteURL', 'repositoryURL', 'releaseBase', 'relayVersion', 'relayTag', 'syncVersion', 'syncImage']
+    if (!config || required.some(key => typeof config[key] !== 'string' || !config[key]) ||
+        !['github', 'gitea'].includes(config.profile) || !['bare', 'tagged'].includes(config.releaseMode)) {
+      throw new Error('Invalid site configuration')
+    }
+    return config
+  } catch (error) {
+    const app = document.querySelector('#app')
+    app.setAttribute('role', 'alert')
+    app.textContent = navigator.language.startsWith('zh')
+      ? '无法载入站点配置，请刷新后重试。'
+      : 'Could not load the site configuration. Refresh to try again.'
+    throw error
+  }
+}
+
+const site = await loadSiteConfig()
+const { repositoryURL: repository, relayVersion: releaseVersion, syncImage, syncVersion } = site
+const sourceTree = site.profile === 'gitea' ? 'src/branch/main' : 'blob/main'
+const relayDownloads = `${site.releaseBase}/${site.releaseMode === 'bare' ? releaseVersion : site.relayTag}`
+const syncReleaseBase = site.releaseMode === 'bare' ? `${repository}/releases/download` : site.releaseBase
+const syncDownloads = `${syncReleaseBase}/sync-v${syncVersion}`
+const installerURL = new URL('/install.sh', site.siteURL).href
 const install = `curl -fsSL ${installerURL} | sh`
 const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const snippet = (id, label, text, kind = 'sh') => `
@@ -172,7 +207,7 @@ document.querySelector('#app').innerHTML = `
       <ol class="steps">
         <li id="install"><div class="step-label">两台设备 · 终端</div><h3>下载 xfer</h3><p>选择平台下载 Relay，或用下方 HTTPS 命令自动选包并校验安装。无需 Go 或 sudo。</p>
           <div class="inline-links downloads">${[['darwin-amd64', 'macOS Intel'], ['darwin-arm64', 'macOS Apple Silicon'], ['linux-amd64', 'Linux amd64'], ['linux-arm64', 'Linux arm64']].map(([platform, label]) => {
-            const url = `${escapeHTML(releaseBase)}/${escapeHTML(releaseVersion)}/xfer-${platform}.tar.gz`
+            const url = `${escapeHTML(relayDownloads)}/xfer-${platform}.tar.gz`
             return `<span><a download href="${url}">${label} ↓</a> <a download href="${url}.sha256" aria-label="${label} SHA256">SHA256</a></span>`
           }).join('')}</div>
           <p class="note">默认安装到 <code>~/.local/bin</code>。已有 PATH 可直接运行；缺少时安装器为默认 Bash/Zsh 保存配置，打开新终端后生效。当前终端可使用安装器打印的完整路径；其他 Shell 按提示自行配置。</p>
@@ -213,15 +248,16 @@ document.querySelector('#app').innerHTML = `
     <section class="guide sync-section section-pad" id="sync">
       <div class="guide-heading"><p class="eyebrow">02 / Xfer Sync</p><h2>镜像推到 Hub，<br><span>再分发到 ACR / TCR。</span></h2><p>Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。</p></div>
       <ol class="flow" aria-label="Sync 镜像分发流程"><li><strong>Hub · Harbor / Zot</strong><span>接收 docker push · 发送 Webhook</span></li><li><strong>Xfer Sync</strong><span>Linux Docker 服务 · 持久队列</span></li><li><strong>ACR / TCR</strong><span>目标仓库 · 核对相同 digest</span></li></ol>
-      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>当前统一命名候选仅需 HUB_TOKEN，管理与指标默认关闭。</li></ul></div>
+      <div class="prepare"><h3>先准备好</h3><ul><li>源 Hub 的读取权限、目标仓库的写入权限，以及已创建的命名空间；本例匹配 public/**，保留 public/。</li><li>Docker Compose 主机可访问源与目标；Hub 可通过受信任 HTTPS 地址投递到 Sync 的事件路径。仅代理该路径，不开放管理接口和 metrics。</li><li>最小配置仅需 HUB_TOKEN，管理与指标默认关闭。</li></ul></div>
       <ol class="steps">
-        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>准备 Sync 候选镜像</h3>
-          <details class="legacy" id="sync-local" open><summary>统一命名候选与兼容说明</summary>
-          <p><strong>当前源码候选：</strong>当前示例使用新的命令、环境变量和容器路径。请从当前候选源码构建镜像，再使用下方 .env 和配置。</p>
-          ${snippet('sync-build', '构建与检查 Sync 候选', `# 在已取得的当前候选源码根目录执行
-make sync-image LOCAL_IMAGE=${syncImage} &&
-  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}'
-mkdir -p xfer-sync && cd xfer-sync`)}
+        <li><div class="step-label">Docker 主机 · 任意工作目录</div><h3>准备 Sync 镜像</h3>
+          <details class="legacy" id="sync-local" open><summary>拉取镜像与下载离线包</summary>
+          <p>在 Linux amd64 Docker 主机拉取固定版本镜像，或下载归档和 SHA256SUMS，校验后用 docker load 导入。</p>
+          ${snippet('sync-build', '拉取与检查 Sync 镜像', `docker pull ${syncImage} &&
+  docker image inspect ${syncImage} --format '{{.Os}}/{{.Architecture}}' &&
+  mkdir -p xfer-sync && cd xfer-sync`)}
+          <div class="inline-links downloads"><span><a download href="${escapeHTML(syncDownloads)}/xfer-sync-linux-amd64.tar.gz">Sync Linux amd64 ↓</a> <a download href="${escapeHTML(syncDownloads)}/SHA256SUMS" aria-label="Sync Linux amd64 SHA256SUMS">SHA256SUMS</a></span></div>
+          <p class="note"><span>发布版本：</span><code>${escapeHTML(syncVersion)}</code></p>
           <p class="note">后续命令都在此主机的 <code>xfer-sync</code> 目录运行。Sync 是独立容器，不使用 Relay 安装器。</p>
           <p class="note">已有固定版本的用户请使用该版本的配置与入口，升级时显式复用旧数据卷。</p><a href="/guides/sync-1.3.1.md">历史版本配置与兼容说明 ↗</a>
           </details>
@@ -281,9 +317,9 @@ mkdir -p xfer-sync && cd xfer-sync`)}
       </ol>
     </section>
 
-    <section class="docs-section section-pad" id="docs"><p class="eyebrow">继续查阅</p><h2>需要细节时，回到指南。</h2><div class="docs-links"><a href="${repository}/blob/main/README.md">Relay 快速开始 <span>安装、配置与常见报错 ↗</span></a><a href="${repository}/blob/main/docs/xfer-kodo-test.md">Kodo 验收 <span>两台设备的真实环境检查 ↗</span></a><a href="#sync">Sync 部署 <span>本页公开镜像部署与运行边界 ↑</span></a><a href="#sync-config">Sync 配置 <span>本页 Harbor 与双目标示例 ↑</span></a></div></section>
+    <section class="docs-section section-pad" id="docs"><p class="eyebrow">继续查阅</p><h2>需要细节时，回到指南。</h2><div class="docs-links"><a href="${repository}/${sourceTree}/README.md">Relay 快速开始 <span>安装、配置与常见报错 ↗</span></a><a href="${repository}/${sourceTree}/docs/xfer-kodo-test.md">Kodo 验收 <span>两台设备的真实环境检查 ↗</span></a><a href="#sync">Sync 部署 <span>本页公开镜像部署与运行边界 ↑</span></a><a href="#sync-config">Sync 配置 <span>本页 Harbor 与双目标示例 ↑</span></a></div></section>
   </main>
-  <footer class="site-footer"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">↗</span>Xfer</a><span>你的网络，你的存储。</span><a href="${repository}">GitHub ↗</a></footer>
+  <footer class="site-footer"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">↗</span>Xfer</a><span>你的网络，你的存储。</span><a href="${repository}">项目源码 ↗</a></footer>
 `
 
 const timers = new WeakMap()
@@ -350,22 +386,22 @@ const localeText = {
   "验证 ACR": "Verify ACR",
   "每块打印 PASS 且退出 0，表示查询时两个标签指向完全相同的顶层 manifest / index 字节；还需在日志确认该目标任务成功。202 accepted 只代表入队。相同 digest 不证明所有平台可运行、镜像可信或复制由 Sync 完成；本页示例不是实际云验收证据。": "PASS with exit 0 means the two tags resolved to identical top-level manifest / index bytes at query time. Also confirm that target task succeeded in the logs. 202 accepted means queued only. Equal digests do not prove every platform runs, the image is trusted, or Sync performed the copy; these examples are not actual cloud acceptance evidence.",
   "登录、读取或摘要格式错误会非零退出，FAIL 表示顶层摘要不一致：先查任务结果、标签变动和目标是否改写清单。多架构必须两边都比较完整 index，不能拿平台子 manifest 或 docker image inspect 的多条 RepoDigests 混比；单平台清单与 index 也不能混比。验证期间勿改标签，必要时用已记录 digest 复查；目标不支持多架构或发生格式转换时，本检查不判为一致。真实 ACR/TCR 权限、Webhook 和各平台拉取运行仍需另验。": "Login, read or digest format errors exit nonzero. FAIL means different top-level digests: check task results, tag changes and target manifest rewriting. For multi-arch images, compare the complete index on both sides, never a platform child manifest or multiple RepoDigests from docker image inspect; a single-platform manifest and an index are different levels too. Keep tags stable during verification and recheck recorded digests if needed. Unsupported multi-arch targets or format conversion do not pass this equality check. Real ACR/TCR permissions, webhooks and per-platform pull/run still need separate verification.",
-  "构建与检查 Sync 候选": "Build and inspect the Sync candidate",
-  "准备 Sync 候选镜像": "Prepare the Sync candidate image",
+  "拉取与检查 Sync 镜像": "Pull and inspect the Sync image",
+  "准备 Sync 镜像": "Prepare the Sync image",
+  "项目源码 ↗": "Source code ↗",
   "先将 REPLACE_WITH_PUBLISHED_VERSION 换成已发布版本；该占位标签不可直接拉取。": "Replace REPLACE_WITH_PUBLISHED_VERSION with a published version first; this placeholder tag cannot be pulled as written.",
   "公开镜像地址": "Public image address",
-  "统一命名候选与兼容说明": "Unified-name candidate and compatibility",
+  "拉取镜像与下载离线包": "Pull the image or download the archive",
   "先在上传端准备 hello.txt。两端沿用已配置的 Bucket 与前缀；./received 是接收方的本地目的目录，文件保存为 ./received/hello.txt，同名文件拒绝覆盖。普通文件无需 Docker。": "Prepare hello.txt on the sending machine first. Both machines use the configured bucket and prefix; ./received is the receiver’s local destination directory, saving ./received/hello.txt without overwriting existing files. Plain files need no Docker.",
   "Harbor 2.14 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Harbor 2.14 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Zot 2.1.23 配置示意图，非产品截图。小屏可左右滑动查看完整图。": "Zot 2.1.23 configuration diagram; not a product screenshot. On small screens, swipe horizontally to see the complete diagram.",
   "Sync 接收推送事件，按策略从 Hub 读取镜像并写入目标仓库。它使用独立的 Docker 镜像与配置，不使用 Relay CLI 或 Kodo。": "Sync receives push events, reads images from Hub and writes them to target registries according to policy. It uses an independent Docker image and configuration, without the Relay CLI or Kodo.",
-  "当前统一命名候选仅需 HUB_TOKEN，管理与指标默认关闭。": "The unified-name candidate requires only HUB_TOKEN. Administration and metrics are disabled by default.",
+  "最小配置仅需 HUB_TOKEN，管理与指标默认关闭。": "The minimal configuration requires only HUB_TOKEN. Administration and metrics are disabled by default.",
   "选择 Sync 镜像来源": "Choose a Sync image source",
   "已发布镜像：": "Published image: ",
   "将 VERSION 占位值换成发布方确认的版本。当前尚未证实新名称有可匿名拉取的标签；公开镜像请按对应版本文档配置。": "Replace the VERSION placeholder with a publisher-confirmed version. Anonymous pull access to a tag under the new name is unconfirmed; follow that release's configuration documentation.",
   "公开镜像地址 · 先替换 VERSION": "Public image address · replace VERSION first",
-  "当前源码候选：": "Current source candidate: ",
-  "当前示例使用新的命令、环境变量和容器路径。请从当前候选源码构建镜像，再使用下方 .env 和配置。": "These examples use the renamed command, environment variables and container paths. Build the image from the current candidate source, then use the .env and configuration below.",
+  "在 Linux amd64 Docker 主机拉取固定版本镜像，或下载归档和 SHA256SUMS，校验后用 docker load 导入。": "Pull the pinned image on a Linux amd64 Docker host, or download the archive and SHA256SUMS. Verify the archive before importing it with docker load.",
   "加载与检查 Sync 镜像": "Load and inspect the Sync image",
   "已有固定版本的用户请使用该版本的配置与入口，升级时显式复用旧数据卷。": "Use the configuration and entrypoint matching your existing fixed version. Explicitly reuse the previous data volume when upgrading.",
   "历史版本配置与兼容说明 ↗": "Historical configuration and compatibility ↗",
@@ -580,7 +616,6 @@ const localeText = {
   "。自定义上传前缀是完整对象前缀，不会自动再拼接 init 中的前缀。": ". The custom upload prefix is the complete object prefix; the init prefix is not added to it.",
   "本机 · 终端": "Receiving machine · terminal",
   "Docker 主机 · 任意工作目录": "Docker host · any working directory",
-  "拉取与检查 Sync 镜像": "Pull and inspect the Sync image",
   "Docker 主机 · xfer-sync": "Docker host · xfer-sync",
   "启动与健康检查": "Start and check health",
   "推送测试镜像": "Push the test image",
@@ -643,3 +678,8 @@ document.querySelector('.locale-toggle').addEventListener('click', () => setLoca
 let savedLocale
 try { savedLocale = localStorage.getItem('xfer-locale') } catch { /* Default to Chinese when storage is blocked. */ }
 setLocale(savedLocale === 'en' ? 'en' : 'zh')
+
+// The browser can resolve the initial fragment before async configuration renders its target.
+if (location.hash && window.scrollY === 0) {
+  document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+}

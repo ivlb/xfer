@@ -3,6 +3,8 @@ set -eu
 
 DEFAULT_RELEASE_BASE_URL="https://xfer.vlb.cn/releases"
 DEFAULT_VERSION="0.3.0"
+DEFAULT_RELEASE_TAG="relay-v0.3.0"
+DEFAULT_RELEASE_MODE="bare"
 RELEASE_BASE_URL="${XFER_RELEASE_BASE_URL:-$DEFAULT_RELEASE_BASE_URL}"
 VERSION="${XFER_VERSION:-$DEFAULT_VERSION}"
 INSTALL_DIR="${XFER_INSTALL_DIR:-$HOME/.local/bin}"
@@ -74,7 +76,17 @@ fetch_release() {
   case "$VERSION" in
     ''|.|..|*[!a-zA-Z0-9._-]*) fail "invalid release version" ;;
   esac
-  base="${RELEASE_BASE_URL%/}/${VERSION}"
+  release_path="$VERSION"
+  if [ "$DEFAULT_RELEASE_MODE" = tagged ] && [ -z "${XFER_RELEASE_BASE_URL:-}" ]; then
+    case "$VERSION" in
+      relay-v*) VERSION="${VERSION#relay-v}" ;;
+      v[0-9]*) VERSION="${VERSION#v}" ;;
+      "$DEFAULT_VERSION") release_path="$DEFAULT_RELEASE_TAG" ;;
+      *) release_path="relay-v$VERSION" ;;
+    esac
+    case "$VERSION" in ''|.|..) fail "invalid release version" ;; esac
+  fi
+  base="${RELEASE_BASE_URL%/}/$release_path"
   tmp="$(mktemp -d 2>/dev/null || mktemp -d -t xfer-install)"
 
   curl -fsSL "$base/$archive" -o "$tmp/$archive" || fail "release not found: $base/$archive"
