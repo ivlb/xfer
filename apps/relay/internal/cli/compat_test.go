@@ -4,11 +4,20 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+
+	"github.com/qiniu/go-sdk/v7/client"
 )
 
 func TestWorkflowInit(t *testing.T) {
@@ -78,24 +87,15 @@ func TestWorkflowDirectoryPreparesQshell(t *testing.T) {
 }
 
 func TestHubProject(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("Bash compatibility backend required")
-	}
-	home := t.TempDir()
-	t.Setenv("XFER_HOME", home)
-	t.Setenv("XFER_QSHELL", filepath.Join(home, "qshell"))
-	t.Setenv("PATH", home+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("TRACE", filepath.Join(home, "trace"))
+	cfg := workflowConfig{Provider: "qiniu", AccessKey: "fixture-ak", SecretKey: "fixture-sk", Bucket: "fixture", Prefix: "xfer", HarborRegistry: "hub.invalid"}
+	home := setupCompatWorkflow(t, cfg.Bucket, "")
+	stats := stubCompatStat(t, cfg, "xfer/images/docker/org/team/image/v1.tar.zst", 612)
 	t.Setenv("HARBOR_PROJECT", "ambient-project")
 	t.Setenv("HARBOR_USERNAME", "fixture-user")
 	t.Setenv("HARBOR_PASSWORD", "fixture-only")
-	for _, tool := range []string{"docker", "qshell"} {
-		if err := os.WriteFile(filepath.Join(home, tool), []byte(`#!/bin/sh
+	writeCompatFixture(t, home, "docker", `#!/bin/sh
 printf '%s\n' "$*" >> "$TRACE"
-`), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
+`)
 	for _, tc := range []struct {
 		name, configured, project string
 		args                      []string
@@ -116,7 +116,7 @@ printf '%s\n' "$*" >> "$TRACE"
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(home, "workflow.json")
-			cfg := workflowConfig{Provider: "qiniu", AccessKey: "fixture-ak", SecretKey: "fixture-sk", Bucket: "fixture", Prefix: "xfer", HarborRegistry: "hub.invalid", HarborProject: tc.configured}
+			cfg.HarborProject = tc.configured
 			if err := writeWorkflowConfig(path, cfg); err != nil {
 				t.Fatal(err)
 			}
@@ -125,6 +125,7 @@ printf '%s\n' "$*" >> "$TRACE"
 				t.Fatal(err)
 			}
 			var out, stderr bytes.Buffer
+			before := stats.Load()
 			if code := Run(context.Background(), tc.args, &out, &stderr); code != tc.code {
 				t.Fatalf("exit %d, want %d: %s%s", code, tc.code, out.String(), stderr.String())
 			}
@@ -134,11 +135,14 @@ printf '%s\n' "$*" >> "$TRACE"
 			}
 			if tc.code == 0 {
 				want := "push hub.invalid/" + tc.project + "/docker/org/team/image:v1\n"
-				if !strings.HasSuffix(string(trace), want) {
-					t.Fatalf("want push %q, got %s", want, trace)
+				if !strings.Contains(string(trace), "pull docker.io/org/team/image:v1\n") || !strings.HasSuffix(string(trace), want) {
+					t.Fatalf("want source pull and push %q, got %s", want, trace)
 				}
-			} else if len(trace) != 0 {
-				t.Fatalf("rejected invocation called an external tool: %s", trace)
+				if stats.Load()-before != 3 {
+					t.Fatalf("Hub fallback did not stat all three keys: %s", trace)
+				}
+			} else if len(trace) != 0 || stats.Load() != before {
+				t.Fatalf("rejected invocation called an external tool or Kodo: %s", trace)
 			}
 			if got, err := readWorkflowConfig(path); err != nil || got != cfg {
 				t.Fatal("invocation changed workflow config", err)
@@ -148,127 +152,255 @@ printf '%s\n' "$*" >> "$TRACE"
 }
 
 func TestWorkflowCleanup(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("Bash compatibility backend required")
-	}
-	binary := filepath.Join(t.TempDir(), "xfer")
-	if output, err := exec.Command("go", "build", "-o", binary, "../..").CombinedOutput(); err != nil {
-		t.Fatalf("build workflow executable: %v: %s", err, output)
-	}
-	runCLI := func(args []string, out, stderr *bytes.Buffer) int {
-		cmd := exec.Command(binary, args...)
-		cmd.Stdout, cmd.Stderr = out, stderr
-		if err := cmd.Run(); err != nil {
-			if exit, ok := err.(*exec.ExitError); ok {
-				return exit.ExitCode()
-			}
-			return 1
-		}
-		return 0
+	const image = "nginx:alpine"
+	const archive = "mirror/images/docker/nginx/alpine.tar.zst"
+	keys := []string{archive, archive + ".ref", archive + ".sha256"}
+	cfg := workflowConfig{
+		Provider: "qiniu", AccessKey: "fake-ak", SecretKey: "fake-sk", Bucket: "test", Prefix: "mirror",
+		HarborRegistry: "harbor.invalid", HarborProject: "relay",
 	}
 	for _, tc := range []struct {
-		mode         string
-		code         int
-		pull, remove bool
-	}{{"downloaded", 0, true, true}, {"cached", 0, false, false}, {"partial", 1, true, false}, {"failed", 1, true, false}, {"keep", 0, true, false}, {"retagged", 0, true, false}} {
+		mode, stderr           string
+		statStatus, code, puts int
+		keepState              bool
+	}{
+		{mode: "uploaded", statStatus: 612, puts: 3},
+		{mode: "keep", statStatus: 612, puts: 3, keepState: true},
+		{mode: "partial", statStatus: 612, code: 1, puts: 2, keepState: true, stderr: "Kodo upload failed"},
+		{mode: "failed", statStatus: 612, code: 1, puts: 1, keepState: true, stderr: "Kodo upload failed"},
+		{mode: "denied", statStatus: http.StatusForbidden, code: 1, stderr: "AUTH_FAILED"},
+	} {
 		t.Run(tc.mode, func(t *testing.T) {
-			home := t.TempDir()
-			t.Setenv("XFER_HOME", home)
-			t.Setenv("TEST_MODE", tc.mode)
-			t.Setenv("TRACE", filepath.Join(home, "trace"))
-			t.Setenv("PATH", home+string(os.PathListSeparator)+os.Getenv("PATH"))
-			write := func(name, body string) {
-				t.Helper()
-				if err := os.WriteFile(filepath.Join(home, name), []byte(body), 0700); err != nil {
-					t.Fatal(err)
-				}
-			}
+			home := setupCompatWorkflow(t, cfg.Bucket, tc.mode)
+			stats := stubCompatStat(t, cfg, archive, tc.statStatus)
 			t.Chdir(home)
-			write(".env", "exit 99\n")
+			writeCompatFixture(t, home, ".env", "exit 99\n")
 			t.Setenv("DELETE_LOCAL_AFTER_UPLOAD", "1")
 			if tc.mode == "keep" {
 				t.Setenv("DELETE_LOCAL_AFTER_UPLOAD", "0")
 			}
-			write("docker", `#!/usr/bin/env bash
-case "$1 $2" in
-  'image inspect')
-    if [ "$3" = --format ]; then
-      if [ "$TEST_MODE" = retagged ] && [ -f "$TRACE.newtag" ]; then echo sha256:new; else echo sha256:original; fi
-    else
-      [ "$TEST_MODE" = cached ]
-    fi ;;
-  'image rm') printf 'remove %s\n' "$*" >> "$TRACE" ;;
-  'save -o') touch "$3" ;;
-  'push harbor.invalid/relay/docker/nginx:alpine') echo harbor-ok >> "$TRACE" ;;
-  *) if [ "$1" = pull ]; then echo pull >> "$TRACE"; elif [ "$1" = load ]; then if [ $# = 1 ]; then cat >/dev/null; fi; fi ;;
-esac
-`)
-			write("qshell", `#!/usr/bin/env bash
-if [ "$1" = --local ]; then shift; fi
+			t.Setenv("OVERWRITE", "1")
+			t.Setenv("THREAD_COUNT", "4")
+			t.Setenv("HARBOR_USERNAME", "")
+			t.Setenv("HARBOR_PASSWORD", "")
+			writeCompatFixture(t, home, "layer", "fixture layer\n")
+			writeCompatFixture(t, home, "docker", `#!/bin/bash
+set -e
+printf '%s\n' "$*" >> "$TRACE"
 case "$1" in
-  listbucket2)
-    while [ $# -gt 0 ]; do
-      case "$1" in
-        --prefix) shift; [ "$1" = mirror/images/docker/nginx/ ] && echo download-ok >> "$TRACE" ;;
-        -o) shift; printf 'mirror/images/docker/nginx/a.bin\tFto5o-5ea0sNMlW_75VgGJCv2AcJ\t0\n' > "$1" ;;
-      esac
-      shift
-    done ;;
-  qdownload2)
-    for arg in "$@"; do
-      case "$arg" in
-        --prefix=mirror/images/docker/nginx/) echo download-ok >> "$TRACE" ;;
-        --dest-dir=*) dest="${arg#*=}"; mkdir -p "$dest/mirror/images/docker/nginx"; touch "$dest/mirror/images/docker/nginx/a.bin" ;;
-      esac
-    done ;;
-  fput|rput)
-    echo upload >> "$TRACE"
-    if [ "$TEST_MODE" = failed ]; then exit 1; fi
-    if [ "$TEST_MODE" = retagged ]; then touch "$TRACE.newtag"; fi
-    case "$3" in mirror/images/*) echo prefix-ok >> "$TRACE" ;; esac
-    if [ "$TEST_MODE" = partial ]; then exit 0; fi
-    echo 'File FlowInfo'
-    echo 'Hash: fixture-etag' ;;
+  save) tar -cf "$3" -C "$XFER_HOME" layer ;;
+  load) if [ "$#" = 1 ]; then cat >/dev/null; fi ;;
 esac
-exit 0
 `)
-			write("tar", "#!/bin/sh\nexit 0\n")
-			write("zstd", `#!/usr/bin/env bash
-for arg in "$@"; do
-  if [ "${output:-}" = 1 ]; then touch "$arg"; exit; fi
-  if [ "$arg" = -o ]; then output=1; fi
-done
-exit 0
+			// Pass tar bytes through so the real receive path still validates the archive.
+			writeCompatFixture(t, home, "zstd", `#!/bin/bash
+case "$1" in
+  -t) test -s "$2" ;;
+  -dc) cat "${!#}" ;;
+  *) cp "$4" "$6" ;;
+esac
 `)
-			var out, stderr bytes.Buffer
-			if err := writeWorkflowConfig(filepath.Join(home, "workflow.json"), workflowConfig{
-				Provider: "qiniu", AccessKey: "fake-ak", SecretKey: "fake-sk", Bucket: "test", Prefix: "mirror",
-				HarborRegistry: "harbor.invalid", HarborProject: "relay",
-			}); err != nil {
+			if err := writeWorkflowConfig(filepath.Join(home, "workflow.json"), cfg); err != nil {
 				t.Fatal(err)
 			}
-			stderr.Reset()
-			if code := runCLI([]string{"upload", "nginx:alpine"}, &out, &stderr); code != tc.code {
-				t.Fatalf("upload %d, want %d: %s\n%s", code, tc.code, out.String(), stderr.String())
-			}
-			trace, err := os.ReadFile(filepath.Join(home, "trace"))
-			if err != nil || bytes.Contains(trace, []byte("pull\n")) != tc.pull || bytes.Contains(trace, []byte("remove image rm --no-prune docker.io/library/nginx:alpine\n")) != tc.remove {
-				t.Fatalf("unexpected trace: %s (%v)", trace, err)
-			}
-			if tc.mode != "failed" && !bytes.Contains(trace, []byte("prefix-ok\n")) {
-				t.Fatalf("old key prefix not used: %s", trace)
-			}
-			if tc.mode == "cached" {
-				for _, args := range [][]string{{"download", "prefix", "mirror/images/docker/nginx/", filepath.Join(home, "download here")}, {"hub", "nginx:alpine"}} {
-					if code := runCLI(args, &out, &stderr); code != 0 {
-						t.Fatalf("%v: exit %d: %s", args, code, stderr.String())
-					}
+			run := func(code int, stderrContains string, args ...string) {
+				t.Helper()
+				var out, stderr bytes.Buffer
+				if got := Run(context.Background(), args, &out, &stderr); got != code || !strings.Contains(stderr.String(), stderrContains) {
+					t.Fatalf("%v: exit %d, want %d and stderr containing %q: %s\n%s", args, got, code, stderrContains, out.String(), stderr.String())
 				}
-				trace, err := os.ReadFile(filepath.Join(home, "trace"))
-				if err != nil || !bytes.Contains(trace, []byte("download-ok\n")) || !bytes.Contains(trace, []byte("harbor-ok\n")) {
-					t.Fatalf("download prefix and Harbor target not preserved: %s, %v", trace, err)
+			}
+			run(tc.code, tc.stderr, "upload", image)
+			wantStats := int32(9)
+			if tc.mode == "denied" {
+				wantStats = 1
+			}
+			if stats.Load() != wantStats {
+				t.Fatalf("got %d exact Stat requests, want %d", stats.Load(), wantStats)
+			}
+
+			tracePath := filepath.Join(home, "trace")
+			trace, err := os.ReadFile(tracePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var puts []string
+			for _, line := range strings.Split(string(trace), "\n") {
+				if key, ok := strings.CutPrefix(line, "put "); ok {
+					puts = append(puts, key)
+				}
+			}
+			if !slices.Equal(puts, keys[:tc.puts]) || strings.Contains(string(trace), "image rm ") {
+				t.Fatalf("unexpected upload operations:\n%s", trace)
+			}
+			pull := "pull docker.io/library/" + image + "\n"
+			if got := strings.Count(string(trace), pull); got != min(tc.puts, 1) {
+				t.Fatalf("unexpected Docker pulls:\n%s", trace)
+			}
+
+			wantManifests := 0
+			if tc.keepState {
+				wantManifests = 1
+			}
+			manifests, err := filepath.Glob(filepath.Join(home, "workflow", "uploads", "*", "manifest.json"))
+			if err != nil || len(manifests) != wantManifests {
+				t.Fatalf("want %d upload state manifests, got %v: %v", wantManifests, manifests, err)
+			}
+
+			switch tc.mode {
+			case "uploaded":
+				run(0, "", "upload", image)
+				run(0, "", "hub", image)
+				after, err := os.ReadFile(tracePath)
+				if err != nil || !bytes.HasPrefix(after, trace) {
+					t.Fatalf("cannot read appended Hub trace: %s (%v)", after, err)
+				}
+				hubTrace := string(after[len(trace):])
+				wantPush := "push harbor.invalid/relay/docker/" + image + "\n"
+				if !strings.Contains(hubTrace, "qshell qdownload2\nload\n") || !strings.HasSuffix(hubTrace, wantPush) {
+					t.Fatalf("expected Hub to download, load and push relay image:\n%s", hubTrace)
+				}
+				if stats.Load() != wantStats || strings.Contains(hubTrace, "pull ") || strings.Contains(hubTrace, "put ") {
+					t.Fatalf("complete relay was not reused:\n%s", hubTrace)
+				}
+			case "partial":
+				run(1, "incomplete Kodo image", "upload", image)
+				after, err := os.ReadFile(tracePath)
+				if err != nil || !bytes.HasPrefix(after, trace) || strings.Contains(string(after[len(trace):]), "pull ") || strings.Contains(string(after[len(trace):]), "put ") {
+					t.Fatalf("partial relay must block further writes:\n%s (%v)", after, err)
 				}
 			}
 		})
 	}
+}
+
+func writeCompatFixture(t *testing.T, home, name, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(home, name), []byte(body), 0700); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func setupCompatWorkflow(t *testing.T, bucket, mode string) string {
+	t.Helper()
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("Bash compatibility backend required")
+	}
+	home := t.TempDir()
+	t.Setenv("XFER_HOME", home)
+	t.Setenv("XFER_QSHELL", filepath.Join(home, "qshell"))
+	t.Setenv("PATH", home+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TRACE", filepath.Join(home, "trace"))
+	t.Setenv("DOCKER_DEFAULT_PLATFORM", "")
+	t.Setenv("XFER_COMPAT_BUCKET", bucket)
+	t.Setenv("XFER_COMPAT_MODE", mode)
+	writeCompatFixture(t, home, "metadata", "")
+	writeCompatFixture(t, home, "qshell", `#!/bin/bash
+set -euo pipefail
+[ "$1" = --local ]
+shift
+printf 'qshell %s\n' "$1" >> "$TRACE"
+case "$1" in
+  account) ;;
+  listbucket2)
+    [ "$2" = "$XFER_COMPAT_BUCKET" ]
+    shift 2
+    limit=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --show-fields) [ "$2" = Key,Hash,FileSize ] ;;
+        --prefix) prefix="$2" ;;
+        --max-retry) [ "$2" = 0 ] ;;
+        -o) output="$2" ;;
+        --limit) limit="$2"; [ "$limit" = 1 ] ;;
+        --api-limit) [ "$2" = 1 ] ;;
+        *) exit 2 ;;
+      esac
+      shift 2
+    done
+    LC_ALL=C sort "$XFER_HOME/metadata" |
+      awk -F '\t' -v prefix="$prefix" -v limit="$limit" \
+        'index($1, prefix) == 1 { print; if (limit && ++n == limit) exit }' > "$output"
+    ;;
+  fput)
+    [ "$2" = "$XFER_COMPAT_BUCKET" ] && [ "$#" = 5 ] && [ "$5" = --silence ] || exit 2
+    key="$3"
+    printf 'put %s\n' "$key" >> "$TRACE"
+    if [ "$XFER_COMPAT_MODE" = failed ]; then
+      echo 'status code: 403'
+      exit 1
+    fi
+    if [ "$XFER_COMPAT_MODE" = partial ] && [[ "$key" == *.ref ]]; then
+      exit 0
+    fi
+    object="$XFER_HOME/remote/$key"
+    [ ! -e "$object" ]
+    mkdir -p "$(dirname "$object")"
+    cp "$4" "$object"
+    # The fixtures are smaller than one Kodo ETag block.
+    size=$(wc -c < "$object")
+    [ "$size" -lt 4194304 ]
+    hash=$({ printf '\026'; openssl dgst -sha1 -binary < "$object" || exit; } | base64 | tr '/+' '_-')
+    printf '%s\t%s\t%d\n' "$key" "$hash" "$size" >> "$XFER_HOME/metadata"
+    printf 'File FlowInfo\nHash: %s\n' "$hash"
+    ;;
+  qdownload2)
+    [ "$2" = "--bucket=$XFER_COMPAT_BUCKET" ]
+    for arg in "$@"; do
+      case "$arg" in
+        --key-file=*) list="${arg#*=}" ;;
+        --dest-dir=*) dest="${arg#*=}" ;;
+      esac
+    done
+    while IFS= read -r key; do
+      mkdir -p "$(dirname "$dest/$key")"
+      cp "$XFER_HOME/remote/$key" "$dest/$key"
+    done < "$list"
+    ;;
+  *) exit 2 ;;
+esac
+`)
+	return home
+}
+
+func stubCompatStat(t *testing.T, cfg workflowConfig, archive string, status int) *atomic.Int32 {
+	t.Helper()
+	stats := new(atomic.Int32)
+	want := map[string]bool{}
+	for _, key := range []string{archive, archive + ".ref", archive + ".sha256"} {
+		want["/stat/"+base64.URLEncoding.EncodeToString([]byte(cfg.Bucket+":"+key))] = true
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Reqid", "compat-stat-fixture")
+		if r.Method == http.MethodGet && r.URL.Path == "/v4/query" &&
+			r.URL.Query().Get("ak") == cfg.AccessKey && r.URL.Query().Get("bucket") == cfg.Bucket {
+			fmt.Fprintf(w, `{"hosts":[{"region":"z0","ttl":1,"rs":{"domains":[%q]}}]}`, r.Host)
+			return
+		}
+		if r.Method == http.MethodGet && want[r.URL.Path] &&
+			strings.HasPrefix(r.Header.Get("Authorization"), "Qiniu "+cfg.AccessKey+":") {
+			stats.Add(1)
+			w.WriteHeader(status)
+			fmt.Fprint(w, `{"error":"fixture object unavailable"}`)
+			return
+		}
+		t.Errorf("unexpected Kodo request: %s %s", r.Method, r.URL)
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(server.Close)
+	target, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Run serially and route even cached SDK region endpoints to this fixture.
+	base := &http.Transport{}
+	t.Cleanup(base.CloseIdleConnections)
+	previous, previousSDK := http.DefaultTransport, client.DefaultClient.Client
+	http.DefaultTransport = connectionTransport{target, base}
+	client.DefaultClient.Client = &http.Client{Transport: http.DefaultTransport}
+	t.Cleanup(func() {
+		http.DefaultTransport, client.DefaultClient.Client = previous, previousSDK
+	})
+	return stats
 }

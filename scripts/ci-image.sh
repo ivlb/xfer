@@ -114,7 +114,7 @@ case "${CI_PROVIDER:?}" in
     [[ "${GITHUB_REPOSITORY,,}" == hlb/xfer ]] || fail 'Expected the configured Gitea repository hlb/xfer.'
     registry="${HUB_HOST:?Set the HUB_HOST Actions variable.}"
     [[ "$registry" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?$ ]] || fail 'HUB_HOST must be a registry hostname with optional port.'
-    repository="$registry/public/xfer-$module"
+    repository="$registry/public/vlb/xfer-$module"
     username="${HUB_USER:?Set the HUB_USER Actions variable.}"
     token="${HUB_PASSWD:?Set the HUB_PASSWD Actions secret.}"
     ;;

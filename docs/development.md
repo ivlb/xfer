@@ -47,6 +47,6 @@ SSH 使用密钥或已有 agent、已验证 known_hosts 和专用远端目录，
 
 GitHub 与 Gitea 的 `build.yml` 均构建 Relay、Sync、Web，使用共享 `scripts/ci-build.sh`，替代原先重复的 GitHub check 工作流。三项构建均成功后才允许发布镜像。当前仓库身份为 GitHub `ivlb/xfer` 和 Gitea `hlb/xfer`。
 
-Relay 四平台包、Sync 镜像归档、Web 静态包各自记录完整 revision、模块版本和 SHA256。PR 只构建。Gitea 还将 Web 静态包封装为 linux/amd64 镜像，`dev` 分支向 Hub 发布 `public/xfer-sync` 和 `public/xfer-web` 开发镜像。GitHub 从 `main` 发布 Sync 到 GHCR。`sync-v3.0.0` 发布 Sync 固定版本。根 `v0.3.0` 或 `relay-v0.3.0` 对应 Relay 的 VERSION。用户执行功能测试，流水线不运行功能测试或自动部署。
+Relay 四平台包、Sync 镜像归档、Web 静态包各自记录完整 revision、模块版本和 SHA256。PR 只构建。Gitea 还将 Web 静态包封装为 linux/amd64 镜像，`dev` 分支向 Hub 发布 `public/vlb/xfer-sync` 和 `public/vlb/xfer-web` 开发镜像。GitHub 从 `main` 发布 Sync 到 GHCR。`sync-v3.0.0` 发布 Sync 固定版本。根 `v0.3.0` 或 `relay-v0.3.0` 对应 Relay 的 VERSION。用户执行功能测试，流水线不运行功能测试或自动部署。
 
 详细触发矩阵、runner 依赖、凭据与制品取用见 [项目流水线](ci.md)。旧 check.yml 已由统一 build.yml 替代。

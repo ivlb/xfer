@@ -58,7 +58,7 @@ DOCKER_DEFAULT_PLATFORM=linux/amd64 xfer hub -p public node:22-alpine
 | 平台 | 镜像目标 | 发布身份 |
 | --- | --- | --- |
 | GitHub `ivlb/xfer` | `ghcr.io/ivlb/xfer-sync` | 自动 GITHUB_TOKEN，仅发布 job 有 packages write |
-| Gitea `hlb/xfer` | `<HUB_HOST>/public/xfer-sync` 和 `<HUB_HOST>/public/xfer-web` | Variables HUB_HOST、HUB_USER，Secret HUB_PASSWD |
+| Gitea `hlb/xfer` | `<HUB_HOST>/public/vlb/xfer-sync` 和 `<HUB_HOST>/public/vlb/xfer-web` | Variables HUB_HOST、HUB_USER，Secret HUB_PASSWD |
 
 HUB_HOST 默认 `hub.vlb.cn`，可填 Registry hostname 和可选端口，不含 scheme 或项目路径。所有发布凭据仅传发布步骤，Docker 使用私有临时认证目录并在退出时清理。缺凭据会使发布 job 明确失败，已成功构建的三个模块 artifact 仍可取用。平台仓库迁移时须同步工作流与脚本的身份校验。
 
@@ -71,7 +71,7 @@ HUB_HOST 默认 `hub.vlb.cn`，可填 Registry hostname 和可选端口，不含
 Gitea Web 镜像由 `apps/web/Dockerfile` 直接解包同次 `xfer-web.tar.gz`，以 `65532:65532` 运行。将下方的 `SHA7` 替换为已发布的七位提交号，即可在 `http://127.0.0.1:8080` 预览。
 
 ```sh
-docker run --rm -p 127.0.0.1:8080:8080 hub.vlb.cn/public/xfer-web:dev-SHA7
+docker run --rm -p 127.0.0.1:8080:8080 hub.vlb.cn/public/vlb/xfer-web:dev-SHA7
 ```
 
 Web 静态包可在独立目录解压，用于已授权的人工发布。正式网站的 releases 目录、旧固定安装包和 Sync 下载资源须由部署者完整保留，不能将该静态包直接覆盖后删除历史资源。流水线不修改 Cloudflare、生产服务或 Registry 可见性，不上传 Relay 正式 release 或推送新的 Git 标签。
