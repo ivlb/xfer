@@ -145,6 +145,6 @@ qiniu_login() {
   [ -n "${QINIU_SK:-}" ] || die "缺少 QINIU_SK"
   [ -n "${QINIU_ACCOUNT:-}" ] || die "缺少 QINIU_ACCOUNT"
 
-  log "登录七牛账号: $QINIU_ACCOUNT"
+  log "登录七牛账号: $QINIU_ACCOUNT" >&2
   qshell account -w "$QINIU_AK" "$QINIU_SK" "$QINIU_ACCOUNT" >/dev/null
 }
