@@ -47,7 +47,7 @@ command -v jq > /dev/null || fail 'jq is required.'
 source_url="${GITHUB_SERVER_URL:?}/${GITHUB_REPOSITORY:?}"
 
 build_image() {
-  builder="xfer-sync-$$"
+  builder="xfer-sync-$(basename "$work")"
   docker buildx create --name "$builder" --driver docker-container > /dev/null
   docker buildx build --builder "$builder" "$1" --platform linux/amd64 --provenance=false \
     --file "$root/apps/sync/Dockerfile" \
