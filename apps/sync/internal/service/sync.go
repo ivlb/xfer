@@ -734,6 +734,11 @@ func (s *Service) finishTask(ctx context.Context, t task, out outcome) error {
 				}
 			}
 		}
+		if out.applied || (t.eventID == 0 && out.state == "succeeded") {
+			if err := execute(ctx, tx, `UPDATE destinations SET reconcile_failures=0,reconcile_next_at=0 WHERE `+currentDestination, t.ownerArgs()...); err != nil {
+				return err
+			}
+		}
 		if out.next != 0 {
 			out.state = "retry_wait"
 			return execute(ctx, tx, `UPDATE target_tasks SET state='retry_wait',attempts=attempts-1,next_at=? WHERE id=?`, out.next, t.id)
@@ -762,6 +767,17 @@ func (s *Service) finishTask(ctx context.Context, t task, out outcome) error {
 			if err := execute(ctx, tx, `UPDATE destinations SET cooldown_until=? WHERE `+currentDestination,
 				append([]any{cooldown}, t.ownerArgs()...)...); err != nil {
 				return err
+			}
+			if t.eventID == 0 {
+				var failures int
+				if err := tx.QueryRowContext(ctx, `SELECT reconcile_failures FROM destinations WHERE `+currentDestination, t.ownerArgs()...).Scan(&failures); err != nil {
+					return err
+				}
+				failures++
+				if err := execute(ctx, tx, `UPDATE destinations SET reconcile_failures=?,reconcile_next_at=? WHERE `+currentDestination,
+					append([]any{failures, now() + s.reconcileDelay(failures).Milliseconds()}, t.ownerArgs()...)...); err != nil {
+					return err
+				}
 			}
 		}
 		return s.finishBatch(ctx, tx, t.batch)

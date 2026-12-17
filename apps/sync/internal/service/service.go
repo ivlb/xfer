@@ -43,7 +43,10 @@ var destinationOwnershipSchema string
 //go:embed 006.sql
 var repositoryProtectionSchema string
 
-var migrations = []string{initialSchema, channelFailureSchema, notificationTimingSchema, eventProviderSchema, destinationOwnershipSchema, repositoryProtectionSchema}
+//go:embed 007.sql
+var reconcileBackoffSchema string
+
+var migrations = []string{initialSchema, channelFailureSchema, notificationTimingSchema, eventProviderSchema, destinationOwnershipSchema, repositoryProtectionSchema, reconcileBackoffSchema}
 
 var (
 	errNotReady = errors.New("scheduler_unavailable")

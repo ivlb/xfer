@@ -7,6 +7,42 @@ import (
 	"time"
 )
 
+type automaticReconcileKey struct{}
+
+func automaticReconcile(ctx context.Context) context.Context {
+	return context.WithValue(ctx, automaticReconcileKey{}, true)
+}
+
+func isAutomaticReconcile(ctx context.Context) bool {
+	value, _ := ctx.Value(automaticReconcileKey{}).(bool)
+	return value
+}
+
+func (s *Service) reconcileMaxFailures() int {
+	if s.cfg.Reconcile.MaxFailures > 0 {
+		return s.cfg.Reconcile.MaxFailures
+	}
+	return 5
+}
+
+func (s *Service) reconcileDelay(failures int) time.Duration {
+	base, cap := s.cfg.Reconcile.RetryBase, s.cfg.Reconcile.RetryMax
+	if base <= 0 {
+		base = 5 * time.Minute
+	}
+	if cap <= 0 {
+		cap = time.Hour
+	}
+	delay := base
+	for step := 1; step < failures && delay < cap; step++ {
+		if delay > cap/2 {
+			return cap
+		}
+		delay *= 2
+	}
+	return min(delay, cap)
+}
+
 func (s *Service) reconcileLoop(ctx context.Context) {
 	for ctx.Err() == nil {
 		if err := s.Reconcile(ctx); err != nil && ctx.Err() == nil {
@@ -43,7 +79,7 @@ func (s *Service) reconcileSource(ctx context.Context, id string) error {
 	err := reg.list(ctx, "", func(repo string) error {
 		if err := reg.list(ctx, repo, func(tag string) error {
 			count++
-			job, cancel := context.WithTimeout(ctx, s.cfg.Workers.TaskTimeout)
+			job, cancel := context.WithTimeout(automaticReconcile(ctx), s.cfg.Workers.TaskTimeout)
 			err := s.queueObservation(job, tagKey{id, repo, tag}, true)
 			cancel()
 			if err != nil && !errors.Is(err, sourceMissing) {
@@ -99,7 +135,7 @@ func (s *Service) checkVanishedTags(ctx context.Context, id string, started int6
 			return nil
 		}
 		for _, key := range keys {
-			job, cancel := context.WithTimeout(ctx, s.cfg.Workers.TaskTimeout)
+			job, cancel := context.WithTimeout(automaticReconcile(ctx), s.cfg.Workers.TaskTimeout)
 			err := s.queueObservation(job, key, false)
 			cancel()
 			if err != nil && !errors.Is(err, sourceMissing) {
@@ -130,10 +166,12 @@ func (s *Service) probe(ctx context.Context, key tagKey, obs observation) error 
 	var probeErr error
 	for _, m := range obs.matches {
 		var cooldown, until int64
+		var reconcileFailures int
+		var reconcileNext int64
 		t := task{source: key, destination: tagKey{m.Target, m.Repository, key.tag},
 			generation: obs.generation, revision: s.revision, digest: obs.digest, eventID: m.eventID}
-		err := s.db.QueryRowContext(ctx, `SELECT cooldown_until,unknown_until FROM destinations WHERE `+currentDestination+` AND conflict_revision<>revision`,
-			t.ownerArgs()...).Scan(&cooldown, &until)
+		err := s.db.QueryRowContext(ctx, `SELECT cooldown_until,unknown_until,reconcile_failures,reconcile_next_at FROM destinations WHERE `+currentDestination+` AND conflict_revision<>revision`,
+			t.ownerArgs()...).Scan(&cooldown, &until, &reconcileFailures, &reconcileNext)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -147,7 +185,8 @@ func (s *Service) probe(ctx context.Context, key tagKey, obs observation) error 
 		if blocked {
 			continue
 		}
-		if max(cooldown, until) > now() {
+		if max(cooldown, until) > now() || (isAutomaticReconcile(ctx) &&
+			(max(reconcileNext, until) > now() || reconcileFailures >= s.reconcileMaxFailures())) {
 			continue
 		}
 		dst := s.targets[m.Target]

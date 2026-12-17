@@ -43,8 +43,11 @@ type Workers struct {
 	RetryMax    time.Duration `yaml:"RETRY_MAX"`
 }
 type Reconcile struct {
-	Enabled  bool          `yaml:"ENABLED"`
-	Interval time.Duration `yaml:"INTERVAL"`
+	Enabled     bool          `yaml:"ENABLED"`
+	Interval    time.Duration `yaml:"INTERVAL"`
+	MaxFailures int           `yaml:"MAX_FAILURES"`
+	RetryBase   time.Duration `yaml:"RETRY_BASE"`
+	RetryMax    time.Duration `yaml:"RETRY_MAX"`
 }
 type Registry struct {
 	ID           string   `yaml:"ID"`

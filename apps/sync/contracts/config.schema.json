@@ -109,6 +109,20 @@
         },
         "INTERVAL": {
           "$ref": "#/$defs/duration"
+        },
+        "MAX_FAILURES": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5,
+          "description": "Maximum consecutive automatic reconcile failures per destination before pausing repair batches."
+        },
+        "RETRY_BASE": {
+          "$ref": "#/$defs/duration",
+          "default": "5m"
+        },
+        "RETRY_MAX": {
+          "$ref": "#/$defs/duration",
+          "default": "1h"
         }
       }
     },

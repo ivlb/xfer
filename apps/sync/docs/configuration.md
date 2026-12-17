@@ -8,6 +8,8 @@
 
 Registry 的 `USERNAME_ENV` / `PASSWORD_ENV` 仅在对应私有源或目标需要登录时设置；省略要求既有授权访问策略支持匿名访问。不要为减少配置而开放仓库匿名写入。Webhook 的 `WEBHOOK_TOKEN_ENV` 始终必填。
 
+`RECONCILE.MAX_FAILURES` 控制单个目标镜像连续自动修复失败的上限，默认 5 次；达到上限后该目标暂停自动补偿，避免目标 Registry 长期不可用时持续创建批次。`RECONCILE.RETRY_BASE` 和 `RETRY_MAX` 控制自动补偿的指数退避，默认从 5 分钟开始，最多等待 1 小时。新的 Webhook 同步成功后会清零该目标的失败计数；人工触发的检查不受自动退避时间阻挡。
+
 ```yaml
 CONFIG_VERSION: 1
 HTTP:
@@ -27,6 +29,9 @@ WORKERS:
 RECONCILE:
   ENABLED: false
   INTERVAL: 10m
+  MAX_FAILURES: 5
+  RETRY_BASE: 5m
+  RETRY_MAX: 1h
 SOURCES:
   - ID: hub
     REGISTRY: hub.example.invalid

@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -37,7 +38,7 @@ func Load(path string) (*Config, error) {
 	}
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	d.KnownFields(true)
-	c := Config{Reconcile: Reconcile{Enabled: true}}
+	c := Config{Reconcile: Reconcile{Enabled: true, MaxFailures: 5, RetryBase: 5 * time.Minute, RetryMax: time.Hour}}
 	if err := d.Decode(&c); err != nil {
 		var root yaml.Node
 		if yaml.Unmarshal(data, &root) == nil {
@@ -196,6 +197,9 @@ func (c *Config) validate() error {
 		{"WORKERS.MAX_ATTEMPTS", w.MaxAttempts > 0},
 		{"WORKERS.RETRY_BASE", w.RetryBase > 0},
 		{"RECONCILE.INTERVAL", c.Reconcile.Interval > 0},
+		{"RECONCILE.MAX_FAILURES", c.Reconcile.MaxFailures > 0},
+		{"RECONCILE.RETRY_BASE", c.Reconcile.RetryBase > 0},
+		{"RECONCILE.RETRY_MAX", c.Reconcile.RetryMax > 0},
 	} {
 		if !setting.valid {
 			return invalid(setting.field, "must be greater than zero")
@@ -203,6 +207,9 @@ func (c *Config) validate() error {
 	}
 	if w.RetryMax < w.RetryBase {
 		return invalid("WORKERS.RETRY_MAX", "must be at least WORKERS.RETRY_BASE")
+	}
+	if c.Reconcile.RetryMax < c.Reconcile.RetryBase {
+		return invalid("RECONCILE.RETRY_MAX", "must be at least RECONCILE.RETRY_BASE")
 	}
 	tokenDigests := map[[sha256.Size]byte]string{}
 	checkToken := func(field, ref, owner string) error {
