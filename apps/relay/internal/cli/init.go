@@ -125,10 +125,21 @@ menu:
 	}
 	old, err := readWorkflowConfig(path)
 	if err == nil && old != cfg {
-		t.SetPrompt("已有七牛配置；输入 replace 确认替换（保留 .backup），回车取消: ")
-		answer, err := t.ReadLine()
-		if err != nil || answer != "replace" {
-			return canceled
+		confirmed := false
+		for !confirmed {
+			t.SetPrompt("已有七牛配置，是否替换？（原配置保留为 .backup）[Y/n]: ")
+			answer, err := t.ReadLine()
+			if err != nil {
+				return canceled
+			}
+			switch strings.ToLower(strings.TrimSpace(answer)) {
+			case "", "y", "yes":
+				confirmed = true
+			case "n", "no":
+				return canceled
+			default:
+				fmt.Fprint(out, "请输入 y 或 n。\r\n")
+			}
 		}
 	}
 	paths, err := config.ResolvePaths()

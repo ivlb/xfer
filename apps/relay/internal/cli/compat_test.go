@@ -63,6 +63,87 @@ func statError(path string) error {
 	return err
 }
 
+func TestWorkflowInitReplaceDefaultYes(t *testing.T) {
+	oldEnsure := ensureQshell
+	ensureQshell = func(context.Context, string) (string, error) { return "/tmp/qshell", nil }
+	t.Cleanup(func() { ensureQshell = oldEnsure })
+	home := t.TempDir()
+	path := filepath.Join(home, "workflow.json")
+	oldCfg := workflowConfig{Provider: "qiniu", AccessKey: "old-ak", SecretKey: "old-sk", Bucket: "old-bucket", Prefix: "mirror"}
+	if err := writeWorkflowConfig(path, oldCfg); err != nil {
+		t.Fatal(err)
+	}
+	fields := "\rnew-ak\rnew-sk\rnew-bucket\rmirror\r\r"
+	var out bytes.Buffer
+	run := func(answer string) error {
+		out.Reset()
+		return runWorkflowWizard(context.Background(), bufio.NewReader(strings.NewReader(fields+answer)), &out, path)
+	}
+	if err := run("n\r"); err == nil {
+		t.Fatal("rejecting replacement succeeded")
+	}
+	if got, err := readWorkflowConfig(path); err != nil || got != oldCfg {
+		t.Fatalf("cancel changed config: %v", err)
+	}
+	if _, err := os.Stat(path + ".backup"); !os.IsNotExist(err) {
+		t.Fatalf("cancel created backup: %v", err)
+	}
+	if err := run("maybe\r\r"); err != nil {
+		t.Fatalf("default Y did not replace: %v\n%s", err, out.String())
+	}
+	want := workflowConfig{Provider: "qiniu", AccessKey: "new-ak", SecretKey: "new-sk", Bucket: "new-bucket", Prefix: "mirror"}
+	if got, err := readWorkflowConfig(path); err != nil || got != want {
+		t.Fatalf("replacement not saved: %v %#v", err, got)
+	}
+	if b, err := os.ReadFile(path + ".backup"); err != nil || !strings.Contains(string(b), `"old-bucket"`) {
+		t.Fatalf("backup missing old config: %v %s", err, b)
+	}
+	if !strings.Contains(out.String(), "是否替换") || !strings.Contains(out.String(), "[Y/n]") {
+		t.Fatalf("prompt not shown: %s", out.String())
+	}
+}
+
+func TestDownloadMissingImagePromptAndCleanup(t *testing.T) {
+	const image = "kubernetesui/dashboard:v2.7.0"
+	const archive = "xfer/images/docker/kubernetesui/dashboard/v2.7.0.tar.zst"
+	cfg := workflowConfig{Provider: "qiniu", AccessKey: "fake-ak", SecretKey: "fake-sk", Bucket: "test", Prefix: "xfer"}
+	home := setupCompatWorkflow(t, cfg.Bucket, "")
+	stats := stubCompatStat(t, cfg, archive, 612, "xfer/files/"+image)
+	if err := writeWorkflowConfig(filepath.Join(home, "workflow.json"), cfg); err != nil {
+		t.Fatal(err)
+	}
+	tempRoot := t.TempDir()
+	t.Setenv("TMPDIR", tempRoot)
+	var out, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"download", image}, &out, &stderr)
+	if code != 1 {
+		t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
+	}
+	if stats.Load() != 4 {
+		t.Fatalf("got %d Kodo stat requests, want 4", stats.Load())
+	}
+	got := stderr.String()
+	for _, want := range []string{"正在查询七牛中转", "NOT_FOUND", "七牛中转缺少镜像", "xfer upload " + image} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("stderr missing %q: %s", want, got)
+		}
+	}
+	for _, bad := range []string{"[I]", "cache dir", "you can delete", "image archive or verification sidecar not found"} {
+		if strings.Contains(got, bad) {
+			t.Fatalf("stderr leaked %q: %s", bad, got)
+		}
+	}
+	entries, err := os.ReadDir(tempRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), "xfer-receive-") {
+			t.Fatalf("temporary receive directory retained: %s", entry.Name())
+		}
+	}
+}
+
 func TestWorkflowDirectoryPreparesQshell(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XFER_HOME", home)
@@ -305,6 +386,8 @@ case "$1" in
   listbucket2)
     [ "$2" = "$XFER_COMPAT_BUCKET" ]
     shift 2
+    echo "[I] list status cache dir:$PWD/users/xfer-$XFER_COMPAT_BUCKET/listbucket2/cache ,you can delete it if you don't needed." >&2
+    echo "[I] open output file and prepare to write:$PWD/metadata.txt" >&2
     limit=0
     while [ "$#" -gt 0 ]; do
       case "$1" in
@@ -363,11 +446,11 @@ esac
 	return home
 }
 
-func stubCompatStat(t *testing.T, cfg workflowConfig, archive string, status int) *atomic.Int32 {
+func stubCompatStat(t *testing.T, cfg workflowConfig, archive string, status int, extra ...string) *atomic.Int32 {
 	t.Helper()
 	stats := new(atomic.Int32)
 	want := map[string]bool{}
-	for _, key := range []string{archive, archive + ".ref", archive + ".sha256"} {
+	for _, key := range append([]string{archive, archive + ".ref", archive + ".sha256"}, extra...) {
 		want["/stat/"+base64.URLEncoding.EncodeToString([]byte(cfg.Bucket+":"+key))] = true
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

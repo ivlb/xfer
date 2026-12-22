@@ -31,12 +31,12 @@ type workflowDownload struct {
 func (d workflowDownload) run(args ...string) error {
 	cmd := exec.CommandContext(d.ctx, d.qshell, append([]string{"--local"}, args...)...)
 	cmd.Dir = d.stage
-	cmd.Stdout, cmd.Stderr = d.stderr, d.stderr
+	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	if err := cmd.Run(); err != nil {
 		if d.ctx.Err() != nil {
 			return d.ctx.Err()
 		}
-		return domain.E(domain.Internal, "Kodo command failed; local files and remaining remote objects preserved")
+		return domain.E(domain.Internal, "七牛命令执行失败；本地文件和远端对象已保留")
 	}
 	return nil
 }
@@ -44,7 +44,7 @@ func (d workflowDownload) run(args ...string) error {
 func (d workflowDownload) list(prefix string, exact bool) ([]downloadObject, error) {
 	clean := strings.TrimSuffix(prefix, "/")
 	if !safeDownloadKey(clean) {
-		return nil, domain.E(domain.InvalidPath, "unsafe Kodo object prefix")
+		return nil, domain.E(domain.InvalidPath, "七牛对象前缀不安全")
 	}
 	name := filepath.Join(d.stage, "metadata.txt")
 	if err := os.Remove(name); err != nil && !os.IsNotExist(err) {
@@ -72,15 +72,15 @@ func (d workflowDownload) list(prefix string, exact bool) ([]downloadObject, err
 		fields := strings.Split(line, "\t")
 		key := fields[0]
 		if !strings.HasPrefix(key, prefix) || !safeDownloadKey(key) || seen[key] {
-			return nil, domain.E(domain.InvalidPath, "Kodo returned an unsafe or out-of-prefix object key")
+			return nil, domain.E(domain.InvalidPath, "七牛返回了不安全或超出前缀范围的对象键")
 		}
 		seen[key] = true
 		if len(fields) != 3 {
-			return nil, domain.E(domain.CorruptState, "Kodo object missing content hash or size")
+			return nil, domain.E(domain.CorruptState, "七牛对象缺少内容 Hash 或大小")
 		}
 		size, err := strconv.ParseInt(fields[2], 10, 64)
 		if err != nil {
-			return nil, domain.E(domain.CorruptState, "invalid Kodo object hash or size")
+			return nil, domain.E(domain.CorruptState, "七牛对象 Hash 或大小无效")
 		}
 		object, err := downloadMetadata(key, fields[1], size)
 		if err != nil {
@@ -96,7 +96,7 @@ func (d workflowDownload) list(prefix string, exact bool) ([]downloadObject, err
 func downloadMetadata(key, etag string, size int64) (downloadObject, error) {
 	hash, err := base64.URLEncoding.DecodeString(etag)
 	if err != nil || size < 0 || len(hash) != 21 || (hash[0] != 0x16 && hash[0] != 0x96) {
-		return downloadObject{}, domain.E(domain.CorruptState, "invalid Kodo object hash or size")
+		return downloadObject{}, domain.E(domain.CorruptState, "七牛对象 Hash 或大小无效")
 	}
 	return downloadObject{key, etag, size}, nil
 }
@@ -128,6 +128,7 @@ func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, da
 	if len(args) > 3 || (!explicit && len(args) > 2) || (explicit && len(args) < 2) {
 		return domain.E(domain.InvalidConfig, workflowUsage["download"])
 	}
+	fmt.Fprintln(stderr, "正在查询七牛中转...")
 	var inputs []string
 	batch := strings.HasPrefix(arg, "@")
 	if batch {
@@ -178,7 +179,7 @@ func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, da
 		objects, err = d.exactObjects(strip + arg)
 		if err == nil && len(objects) == 0 {
 			if !canFetchImage(arg) {
-				return domain.E(domain.NotFound, "file not found in Kodo; no image reference to receive")
+				return domain.E(domain.NotFound, "七牛中转未找到该文件，且输入不是有效的镜像引用")
 			}
 			imageDest := ""
 			if len(args) == 2 {
@@ -195,7 +196,7 @@ func downloadWorkflow(ctx context.Context, qshell string, cfg workflowConfig, da
 		return err
 	}
 	if len(objects) == 0 {
-		return domain.E(domain.NotFound, "no files under the requested Kodo prefix")
+		return domain.E(domain.NotFound, "指定七牛对象前缀下没有文件")
 	}
 	if explicit {
 		for _, object := range objects {
@@ -232,7 +233,7 @@ func (d workflowDownload) downloadImage(input, data, dest string, out io.Writer)
 		return err
 	}
 	if len(objects) == 0 {
-		return domain.E(domain.NotFound, "image is missing from Kodo; prepare it with xfer upload "+input)
+		return domain.E(domain.NotFound, fmt.Sprintf("七牛中转缺少镜像 %s 的归档或校验文件；请先执行 xfer upload %s", input, input))
 	}
 	return d.receiveImage(objects, archive, data, dest, out)
 }
@@ -259,10 +260,10 @@ func (d workflowDownload) receiveImage(objects []downloadObject, archive, data, 
 	}
 	image := strings.TrimSpace(string(ref))
 	if !canFetchImage(image) || downloadImageKey(d.cfg.Prefix, image) != archive {
-		return domain.E(domain.CorruptState, "image reference sidecar does not match the requested relay image")
+		return domain.E(domain.CorruptState, "镜像引用侧文件与请求的七牛中转镜像不匹配")
 	}
 	if err := runWorkflowScript(d.ctx, "load-image", []string{filename}, d.qshell, d.cfg, data, nil, out, d.stderr); err != nil {
-		return fmt.Errorf("Docker import failed; verified archive retained at %s: %w", filename, err)
+		return fmt.Errorf("Docker 导入失败；已校验归档保留在 %s：%w", filename, err)
 	}
 	return nil
 }
@@ -291,7 +292,7 @@ func verifyDownloadContent(in io.Reader, object downloadObject) error {
 		result = append([]byte{0x96}, hash[:]...)
 	}
 	if size != object.size || base64.URLEncoding.EncodeToString(result) != object.hash {
-		return domain.E(domain.ChecksumMismatch, "received file does not match Kodo content hash and size")
+		return domain.E(domain.ChecksumMismatch, "接收文件与七牛内容 Hash 或大小不匹配")
 	}
 	return nil
 }

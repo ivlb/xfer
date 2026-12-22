@@ -108,7 +108,8 @@ def qiniu_init(binary, env, replace=False):
                           ('存储空间', 'xfer-first-use'), ('对象前缀', 'xfer'), ('Harbor 地址', '')]:
         terminal.line(prompt, value)
     if replace:
-        terminal.line('输入 replace', 'replace')
+        terminal.expect('是否替换')
+        terminal.send('\r')
     terminal.expect('准备官方 qshell')
     return terminal
 
