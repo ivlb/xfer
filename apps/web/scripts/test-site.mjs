@@ -1,11 +1,13 @@
 // Run against the GitHub preview, the default Gitea container and the same image with overrides.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const [github, gitea, overridden] = process.argv.slice(2)
 assert(github && gitea && overridden, 'Provide three local preview URLs')
+const webVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 const cases = [
   [github, 'https://xfer.vlb.cn', 'https://github.com/ivlb/xfer', 'blob/main',
     'https://github.com/ivlb/xfer/releases/download', 'relay-v0.3.0', '3.0.0', 'ghcr.io/ivlb/xfer-sync:3.0.0'],
@@ -24,6 +26,7 @@ try {
     const shell = await installer.text()
     assert(shell.includes(`DEFAULT_RELEASE_BASE_URL="${release}"\n`))
     assert(shell.includes(`DEFAULT_RELEASE_TAG="${relayTag}"\n`))
+    assert.equal((await (await fetch(new URL('/site-config.json', origin))).json()).webVersion, webVersion)
 
     for (const width of [1440, 390]) {
       const context = await browser.newContext({
@@ -50,6 +53,7 @@ try {
         ['xfer-sync-linux-amd64.tar.gz', 'SHA256SUMS'].map(asset => `${release}/sync-v${syncVersion}/${asset}`))
       assert.equal(await page.locator('#docs .docs-links a').first().getAttribute('href'), `${repo}/${tree}/README.md`)
       assert.equal(await page.locator('footer a').last().getAttribute('href'), repo)
+      assert.equal(await page.locator('.site-version code').textContent(), webVersion)
       const expected = {
         'source-install': `curl -fsSL ${site}/install.sh | sh`,
         'sync-build': `docker pull ${image} &&\n  docker image inspect ${image} --format '{{.Os}}/{{.Architecture}}' &&\n  mkdir -p xfer-sync && cd xfer-sync`,
@@ -59,6 +63,7 @@ try {
       for (const lang of ['zh-CN', 'en']) {
         assert.equal(await page.locator('html').getAttribute('lang'), lang)
         assert.equal(await page.locator('footer a').last().textContent(), lang === 'en' ? 'Source code ↗' : '项目源码 ↗')
+        assert.equal((await page.locator('.site-version > span').textContent()).trim(), lang === 'en' ? 'Site version:' : '站点版本：')
         const summary = page.locator('#sync-local summary')
         await summary.focus()
         await page.keyboard.press('Enter')

@@ -1,4 +1,5 @@
 import './style.css'
+import packageInfo from '../package.json'
 
 async function loadSiteConfig() {
   if (import.meta.env.DEV) {
@@ -9,6 +10,7 @@ async function loadSiteConfig() {
       releaseBase: '/releases',
       releaseMode: 'bare',
       relayVersion: '0.3.0',
+      webVersion: packageInfo.version,
       syncVersion: '3.0.0',
       syncImage: 'ghcr.io/ivlb/xfer-sync:3.0.0',
     }
@@ -18,7 +20,7 @@ async function loadSiteConfig() {
     const response = await fetch('/site-config.json', { cache: 'no-store' })
     if (!response.ok) throw new Error(`Site configuration returned HTTP ${response.status}`)
     const config = await response.json()
-    const required = ['siteURL', 'repositoryURL', 'releaseBase', 'relayVersion', 'relayTag', 'syncVersion', 'syncImage']
+    const required = ['siteURL', 'repositoryURL', 'releaseBase', 'relayVersion', 'relayTag', 'webVersion', 'syncVersion', 'syncImage']
     if (!config || required.some(key => typeof config[key] !== 'string' || !config[key]) ||
         !['github', 'gitea'].includes(config.profile) || !['bare', 'tagged'].includes(config.releaseMode)) {
       throw new Error('Invalid site configuration')
@@ -35,7 +37,7 @@ async function loadSiteConfig() {
 }
 
 const site = await loadSiteConfig()
-const { repositoryURL: repository, relayVersion: releaseVersion, syncImage, syncVersion } = site
+const { repositoryURL: repository, relayVersion: releaseVersion, webVersion, syncImage, syncVersion } = site
 const sourceTree = site.profile === 'gitea' ? 'src/branch/main' : 'blob/main'
 const relayDownloads = `${site.releaseBase}/${site.releaseMode === 'bare' ? releaseVersion : site.relayTag}`
 const syncReleaseBase = site.releaseMode === 'bare' ? `${repository}/releases/download` : site.releaseBase
@@ -319,7 +321,7 @@ document.querySelector('#app').innerHTML = `
 
     <section class="docs-section section-pad" id="docs"><p class="eyebrow">继续查阅</p><h2>需要细节时，回到指南。</h2><div class="docs-links"><a href="${repository}/${sourceTree}/README.md">Relay 快速开始 <span>安装、配置与常见报错 ↗</span></a><a href="${repository}/${sourceTree}/docs/xfer-kodo-test.md">Kodo 验收 <span>两台设备的真实环境检查 ↗</span></a><a href="#sync">Sync 部署 <span>本页公开镜像部署与运行边界 ↑</span></a><a href="#sync-config">Sync 配置 <span>本页 Harbor 与双目标示例 ↑</span></a></div></section>
   </main>
-  <footer class="site-footer"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">↗</span>Xfer</a><span>你的网络，你的存储。</span><a href="${repository}">项目源码 ↗</a></footer>
+  <footer class="site-footer"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">↗</span>Xfer</a><span>你的网络，你的存储。</span><span class="site-version"><span>站点版本：</span><code>${escapeHTML(webVersion)}</code></span><a href="${repository}">项目源码 ↗</a></footer>
 `
 
 const timers = new WeakMap()
@@ -447,6 +449,7 @@ const localeText = {
   "解压后把 xfer 放到 PATH 中，或使用自动安装命令。默认安装到 ": "Extract xfer into your PATH, or use the automatic installer. The default directory is ",
   "自动安装": "Automatic install",
   "发布版本：": "Release version: ",
+  "站点版本：": "Site version: ",
   "镜像 · 终端": "Images \u00b7 Terminal",
   "推送镜像到 Hub": "Push images to Hub",
   "先安装 Docker 和 zstd。在两端运行 xfer init，选择七牛 Kodo，填写 AK、SK、Bucket、对象前缀和 Harbor 地址。对象前缀可按回车使用默认值 xfer。该分支生成 Hub 所需的 workflow.json。": "Install Docker and zstd. Run xfer init on both devices and select Qiniu Kodo. Enter the AK, SK, bucket, object prefix and Harbor address. Press Enter to use xfer as the default object prefix. This branch creates the workflow.json that Hub requires.",

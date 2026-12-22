@@ -43,6 +43,8 @@ if [ "${1:-}" = --render ]; then
   profile=${XFER_PROFILE-github}
   relay_version=${XFER_VERSION-0.3.0}
   sync_version=${XFER_SYNC_VERSION-3.0.0}
+  script_dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
+  web_version=${XFER_WEB_VERSION-$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$script_dir/../package.json" | head -n 1)}
   release_mode=tagged
   if [ "${XFER_RELEASE_BASE_URL+x}" ]; then release_mode=bare; fi
 else
@@ -53,6 +55,7 @@ else
   built_relay_version=$(read_config relayVersion)
   relay_version=${XFER_VERSION-$built_relay_version}
   sync_version=${XFER_SYNC_VERSION-$(read_config syncVersion)}
+  web_version=${XFER_WEB_VERSION-$(read_config webVersion)}
   release_mode=$(read_config releaseMode)
   if [ "${XFER_RELEASE_BASE_URL+x}" ]; then release_mode=tagged; fi
 fi
@@ -96,6 +99,7 @@ valid_url "$site_url" "^https://$origin$" || invalid XFER_SITE_URL
 valid_url "$repository_url" "^https://$origin$path$" || invalid XFER_REPOSITORY_URL
 matches "$relay_version" "^$version$" || invalid XFER_VERSION
 matches "$sync_version" "^$version$" || invalid XFER_SYNC_VERSION
+matches "$web_version" "^$version$" || invalid XFER_WEB_VERSION
 case "$relay_tag" in "relay-v$relay_version"|"v$relay_version") ;; *) invalid XFER_RELAY_TAG ;; esac
 image_component='[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*'
 matches "$sync_image" "^$origin(/$image_component)+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@sha256:[0-9a-f]{64})$" &&
@@ -130,6 +134,7 @@ cat > "$output/site-config.json" <<CONFIG
   "releaseMode": "$release_mode",
   "relayVersion": "$relay_version",
   "relayTag": "$relay_tag",
+  "webVersion": "$web_version",
   "syncVersion": "$sync_version",
   "syncImage": "$sync_image"
 }
