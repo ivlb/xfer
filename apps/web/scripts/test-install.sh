@@ -74,6 +74,10 @@ GO="$go" bash install.sh | grep '^updated '
 bash install.sh --uninstall
 sh "$installer" --uninstall
 test ! -e "$destination"
+XFER_VERSION=0.3.0 sh "$installer" > /dev/null
+curl -fsSL "file://$PWD/$installer" | XFER_VERSION="$fixed_version" sh | grep '^updated '
+curl -fsSL "file://$PWD/$installer" | sh -s -- --uninstall | grep '^removed '
+test ! -e "$destination"
 grep -qx keep "$XFER_HOME/workflow.json"
 
 printf '#!/bin/sh\nexit 99\n' > "$destination"
@@ -198,12 +202,17 @@ fi
 case "$url" in file://*) source=${url#file://} ;; *) exit 1 ;; esac
 if [ -n "$headers" ]; then
   printf 'HTTP/1.1 302 Found\r\nContent-Length: 1\r\n\r\nHTTP/1.1 200 OK\r\n' > "$headers"
-  if [ "$PROGRESS_MODE" = known ]; then
-    printf 'Content-Length: %s\r\n' "$(wc -c < "$source" | tr -d '[:space:]')" >> "$headers"
-  elif [ "$PROGRESS_MODE" = invalid ]; then
-    printf 'Content-Length: invalid\r\n' >> "$headers"
-  fi
+  case "$PROGRESS_MODE" in
+    known|delayed-success|delayed-fail) printf 'Content-Length: %s\r\n' "$(wc -c < "$source" | tr -d '[:space:]')" >> "$headers" ;;
+    invalid) printf 'Content-Length: invalid\r\n' >> "$headers" ;;
+  esac
   printf '\r\n' >> "$headers"
+  case "$PROGRESS_MODE" in delayed-success|delayed-fail) sleep 3 ;; esac
+  if [ "$PROGRESS_MODE" = delayed-fail ]; then
+    test ! -s "$target"
+    printf 'curl: (16) Error in the HTTP2 framing layer\n' >&2
+    exit 16
+  fi
   python3 -c 'import sys, time
 with open(sys.argv[1], "rb") as source, open(sys.argv[2], "wb") as target:
     while chunk := source.read(262144):
@@ -229,7 +238,20 @@ python3 -c 'import sys; data = open(sys.argv[1], "rb").read(); assert b"\r" not 
 PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=invalid XFER_VERSION="$fixed_version" sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"
 grep '^updated ' "$tmp/progress-out"
 grep -Eq '已收 [0-9]+ 字节' "$tmp/progress-err"
+PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=delayed-success XFER_VERSION=0.3.0 sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"
+grep '^updated ' "$tmp/progress-out"
+grep '100%' "$tmp/progress-err"
+if grep -F 'No such file or directory' "$tmp/progress-err"; then exit 1; fi
 cp "$destination" "$tmp/progress-previous"
+if PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=delayed-fail XFER_VERSION="$fixed_version" sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"; then
+  printf 'failed delayed download succeeded\n' >&2
+  exit 1
+else
+  test "$?" -eq 1
+fi
+grep -F 'curl: (16) Error in the HTTP2 framing layer' "$tmp/progress-err"
+if grep -F 'No such file or directory' "$tmp/progress-err"; then exit 1; fi
+cmp "$tmp/progress-previous" "$destination"
 if PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=known XFER_VERSION=9.8.7 sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"; then
   printf 'missing archive succeeded\n' >&2
   exit 1

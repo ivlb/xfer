@@ -97,6 +97,7 @@ download_archive() {
   url=$1 target=$2 label=$3
   headers="$tmp/headers"
   : > "$headers"
+  : > "$target"
   printf '开始下载 %s\n' "$label" >&2
   track_download "$target" "$headers" "$label" &
   progress_pid=$!
