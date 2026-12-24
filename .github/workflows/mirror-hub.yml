@@ -1,0 +1,88 @@
+name: Mirror published Sync image to Hub
+
+"on":
+  workflow_run:
+    workflows: [Xfer build]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Completed Xfer build run to retry
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  source:
+    if: github.repository == 'ivlb/xfer'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      eligible: ${{ steps.check.outputs.eligible }}
+      sha: ${{ steps.check.outputs.sha }}
+      digest: ${{ steps.check.outputs.digest }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          sha="$(gh api "repos/ivlb/xfer/actions/runs/$RUN_ID" --jq '
+            select(.name == "Xfer build" and .path == ".github/workflows/build.yml" and
+              .event == "push" and .head_repository.full_name == "ivlb/xfer" and
+              .head_branch == "main" and .status == "completed") | .head_sha')"
+          if [[ ! "$sha" =~ ^[a-f0-9]{40}$ ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          published="$(gh api "repos/ivlb/xfer/actions/runs/$RUN_ID/jobs?per_page=100" --jq '
+            [.jobs[] | select(.name == "Publish verified Sync image to GHCR") | .conclusion] |
+            if length == 1 then .[0] else "ambiguous" end')"
+          if [[ "$published" != success ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          source="ghcr.io/ivlb/xfer-sync:dev-${sha:0:7}"
+          digest="$(docker buildx imagetools inspect "$source" --format '{{json .Manifest}}' |
+            jq -er 'select(.manifests == null) | .digest | select(test("^sha256:[a-f0-9]{64}$"))')"
+          docker buildx imagetools inspect "ghcr.io/ivlb/xfer-sync@$digest" --format '{{json .Image}}' |
+            jq -e --arg sha "$sha" --arg short "${sha:0:7}" '
+              .os == "linux" and .architecture == "amd64" and
+              .config.User == "65532:65532" and .config.Entrypoint == ["/xfer-sync"] and
+              .config.Labels."org.opencontainers.image.source" == "https://github.com/ivlb/xfer" and
+              .config.Labels."org.opencontainers.image.revision" == $sha and
+              (.config.Labels."org.opencontainers.image.version" | endswith("-dev." + $short))' > /dev/null
+          printf 'eligible=true\nsha=%s\ndigest=%s\n' "$sha" "$digest" >> "$GITHUB_OUTPUT"
+
+  mirror:
+    needs: source
+    if: needs.source.outputs.eligible == 'true'
+    runs-on: ubuntu-24.04
+    environment: hub-mirror
+    timeout-minutes: 20
+    concurrency:
+      group: xfer-hub-mirror-${{ needs.source.outputs.sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check mirror guards
+        run: python3 scripts/test-mirror-hub.py
+      - name: Copy verified GHCR digest to Hub
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          SOURCE_DIGEST: ${{ needs.source.outputs.digest }}
+          HUB_HOST: ${{ vars.HUB_HOST }}
+          HUB_USER: ${{ vars.HUB_USER }}
+          HUB_PASSWD: ${{ secrets.HUB_PASSWD }}
+        run: bash scripts/mirror-hub.sh
