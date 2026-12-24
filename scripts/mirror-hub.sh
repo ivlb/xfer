@@ -23,8 +23,12 @@ if docker buildx imagetools inspect "$target" --format '{{json .Manifest}}' > "$
   existing="$(jq -er 'select(.manifests == null) | .digest' "$work/target.json")"
   [[ "$existing" == "$SOURCE_DIGEST" ]] || fail 'Hub tag already points to a different digest.'
 else
-  grep -Eiq 'manifest unknown|name unknown|: not found$' "$work/probe.log" ||
-    fail 'Hub tag lookup failed without proving absence.'
+  status=$?
+  case "$status:$(cat "$work/probe.log")" in
+    "1:ERROR: $target: not found"|"1:ERROR: manifest unknown: manifest unknown"|\
+    "1:ERROR: name unknown: repository name not known to registry") ;;
+    *) fail 'Hub tag lookup failed without proving absence.' ;;
+  esac
   docker buildx imagetools create --prefer-index=false --tag "$target" "$source" > /dev/null
 fi
 remote="$(docker buildx imagetools inspect "$target" --format '{{json .Manifest}}' |

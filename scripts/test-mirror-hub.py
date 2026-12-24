@@ -19,9 +19,16 @@ case "$*" in
   "buildx imagetools inspect "*)
     case "$*" in
       *"hub.vlb.cn/"*)
-        if [ "$MOCK_MODE" = missing ] && [ ! -e "$MOCK_DIR/created" ]; then
-          echo 'ERROR: manifest unknown' >&2
-          exit 1
+        if [ ! -e "$MOCK_DIR/created" ]; then
+          case "$MOCK_MODE" in
+            missing) echo 'ERROR: manifest unknown: manifest unknown' >&2; exit 1 ;;
+            missing_ref) echo 'ERROR: hub.vlb.cn/public/vlb/xfer-sync:dev-aaaaaaa: not found' >&2; exit 1 ;;
+            unauthorized) echo 'ERROR: unauthorized: manifest unknown' >&2; exit 1 ;;
+            mixed) echo 'ERROR: unauthorized: manifest unknown' >&2
+                   echo 'ERROR: manifest unknown: manifest unknown' >&2; exit 1 ;;
+            network) echo 'ERROR: dial tcp: connection refused' >&2; exit 1 ;;
+            exit2_missing) echo 'ERROR: manifest unknown: manifest unknown' >&2; exit 2 ;;
+          esac
         fi
         if [ "$MOCK_MODE" = mismatch ]; then
           echo '{{"digest":"{other}"}}'
@@ -40,7 +47,9 @@ exit 2
                 HUB_USER='fixture', HUB_PASSWD='fixture',
                 GITHUB_STEP_SUMMARY=str(work / 'summary'))
     for mode, expected, created in [('existing', 0, False), ('mismatch', 1, False),
-                                    ('missing', 0, True)]:
+                                    ('missing', 0, True), ('missing_ref', 0, True),
+                                    ('unauthorized', 1, False), ('mixed', 1, False),
+                                    ('network', 1, False), ('exit2_missing', 1, False)]:
         (work / 'created').unlink(missing_ok=True)
         result = subprocess.run(['bash', str(script)], env=dict(base, MOCK_MODE=mode),
                                 capture_output=True, text=True)
