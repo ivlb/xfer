@@ -19,7 +19,8 @@ manifest = Path('scripts/legacy-web.sha256')
 
 
 def fetch(url, digest=None):
-    with urllib.request.urlopen(url, timeout=90) as response:
+    request = urllib.request.Request(url, headers={'User-Agent': 'Xfer-Web-Release/1.0 (+https://github.com/ivlb/xfer)'})
+    with urllib.request.urlopen(request, timeout=90) as response:
         data = response.read()
     if not data or (digest and hashlib.sha256(data).hexdigest() != digest):
         raise ValueError(f'Empty or corrupt file: {url}')
