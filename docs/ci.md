@@ -19,7 +19,7 @@ GitHub 和 Gitea 分别以 `.github/workflows/build.yml`、`.gitea/workflows/bui
 | Gitea `main` 推送或手动运行 | 是 | Hub Web `main-<7位SHA>`，验证后更新 `latest`，不重启容器 |
 | GitHub `dev` 推送或手动运行 | 是 | 无 |
 | GitHub `main` 推送或手动运行 | 是 | GHCR Sync `dev-<7位SHA>`，独立部署公网 Workers |
-| `relay-v1.0.0` | 匹配根 VERSION | Relay 1.0.0 Release；已发布的 0.3.0 原件保留，新站默认使用 `relay-v` |
+| `relay-v1.0.1` | 匹配根 VERSION | Relay 1.0.1 Release；已发布的 1.0.0 和 0.3.0 原件保留，新站默认使用 `relay-v` |
 | `sync-v3.0.0` | 匹配 apps/sync/VERSION | Sync `3.0.0` 和 `latest`，发布成功再创建离线包 Release |
 | `web-v0.1.0` | 匹配 apps/web/package.json | 双端 Web Release；国内额外发布 Web `0.1.0` 镜像，不移动 `latest` |
 | 其他分支手动运行 | 是 | 无 |
@@ -87,7 +87,7 @@ curl -fsS http://127.0.0.1:8080/site-config.json
 
 将 `xfer.helibin.com` 解析至自建网关，配置 TLS 并反代到同机 `127.0.0.1:8080`。使用前核对公网 HTTPS、安装命令、四平台归档和 Sync 下载。回滚时用上一版 digest 和配置重新运行 Compose。不要把站点域名指向 Cloudflare Worker。镜像需要 `/bin/sh`、常用 POSIX 工具和 Caddy，运行用户 `65532:65532`，仅 `/tmp` 需要可写。
 
-同一镜像可覆盖 `XFER_SITE_URL`、`XFER_REPOSITORY_URL`、`XFER_RELEASE_BASE_URL`（截止 `/releases/download`）、`XFER_VERSION`、`XFER_RELAY_TAG`、`XFER_WEB_VERSION`、`XFER_SYNC_VERSION` 和 `XFER_SYNC_IMAGE`（含标签或 digest）。默认使用镜像内版本。所有参数会公开，不能含凭据。Relay 1.0.0 对应 `relay-v1.0.0`；回退到已发布 0.3.0 时指定 `XFER_VERSION=0.3.0`，其标签为 `relay-v0.3.0`。安装客户端显式覆盖 `XFER_RELEASE_BASE_URL` 时仍走旧式 `<base>/<版本>/`。国内运行不依赖公网官网，完全离线构建还需自行镜像 Actions、Go、npm 和基础镜像依赖。
+同一镜像可覆盖 `XFER_SITE_URL`、`XFER_REPOSITORY_URL`、`XFER_RELEASE_BASE_URL`（截止 `/releases/download`）、`XFER_VERSION`、`XFER_RELAY_TAG`、`XFER_WEB_VERSION`、`XFER_SYNC_VERSION` 和 `XFER_SYNC_IMAGE`（含标签或 digest）。默认使用镜像内版本。Relay 1.0.1 对应 `relay-v1.0.1`；回退到已发布 1.0.0 或 0.3.0 时分别指定 `XFER_VERSION=1.0.0` 或 `XFER_VERSION=0.3.0`。所有参数会公开，不能含凭据。安装客户端显式覆盖 `XFER_RELEASE_BASE_URL` 时仍走旧式 `<base>/<版本>/`。国内运行不依赖公网官网，完全离线构建还需自行镜像 Actions、Go、npm 和基础镜像依赖。
 
 Mac mini 复用现有内网穿透即可，无需向 Gitea 添加 SSH 凭据。穿透客户端在 macOS 宿主机运行时，将 `xfer.helibin.com` 转发至 `http://127.0.0.1:8080`；若客户端也运行在容器里，让它和 Web 服务加入同一 Docker 网络，转发至 `http://xfer-web:8080`。当前 Web 镜像仅提供 `linux/amd64`，Apple Silicon 需启用 amd64 仿真。上线前从外网分别验证官网、`git.vlb.cn` 的附件下载和 `hub.vlb.cn` 的镜像拉取。
 

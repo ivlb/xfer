@@ -4,7 +4,7 @@
 
 ## 第一步：安装
 
-Relay `1.0.0` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[官网入门页](https://xfer.vlb.cn/#install)选择平台下载，或在两台设备各自运行自动选包安装：
+Relay `1.0.1` 提供 macOS Intel / Apple Silicon、Linux amd64 / arm64 四个平台的归档。打开[官网入门页](https://xfer.vlb.cn/#install)选择平台下载，或在两台设备各自运行自动选包安装：
 
 ```bash
 curl -fsSL https://xfer.vlb.cn/install.sh | sh

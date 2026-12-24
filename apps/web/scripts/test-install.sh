@@ -38,6 +38,7 @@ pack 0.3.0 0.3.0
 pack latest 1.1.0
 fixed_version="$(cat VERSION)"
 pack "$fixed_version" "$fixed_version"
+pack 1.0.0 1.0.0
 mkdir -p "$tmp/legacy/apps/relay" "$XFER_INSTALL_DIR"
 printf 'module github.com/qiniu-kit/xfer\n\ngo 1.24.0\n' > "$tmp/legacy/go.mod"
 printf 'package main\nfunc main() {}\n' > "$tmp/legacy/apps/relay/main.go"
@@ -132,6 +133,7 @@ printf 'Installer lifecycle checks passed\n'
 mkdir "$tmp/tagged" "$tmp/fake-curl"
 cp -R "$tmp/releases/$fixed_version" "$tmp/releases/relay-v$fixed_version"
 cp -R "$tmp/releases/$fixed_version" "$tmp/releases/v$fixed_version"
+cp -R "$tmp/releases/1.0.0" "$tmp/releases/relay-v1.0.0"
 cp -R "$tmp/releases/0.3.0" "$tmp/releases/relay-v0.3.0"
 REAL_CURL=$(command -v curl)
 export REAL_CURL FIXTURE_RELEASES="$tmp/releases"
@@ -139,6 +141,11 @@ cat > "$tmp/fake-curl/curl" <<'MOCK'
 #!/bin/sh
 set -eu
 base=https://git.vlb.cn/hlb/xfer/releases/download/
+for arg do
+  case "$arg" in
+    https://github.com/ivlb/xfer/releases/download/*) base=https://github.com/ivlb/xfer/releases/download/ ;;
+  esac
+done
 if [ "$2" = -D ]; then
   [ "$#" -eq 6 ] && [ "$5" = -o ] || exit 1
   case "$4" in "$base"*) ;; *) exit 1 ;; esac
@@ -161,9 +168,17 @@ tagged_install
 XFER_RELAY_TAG="v$fixed_version" tagged_install
 (
   unset XFER_RELEASE_BASE_URL
-  for selected in 0.3.0 relay-v0.3.0 "v$fixed_version"; do
+  for selected in 0.3.0 relay-v0.3.0 1.0.0 "v$fixed_version"; do
     PATH="$tmp/fake-curl:$PATH" XFER_VERSION="$selected" sh "$tmp/tagged/install.sh"
   done
+)
+XFER_VERSION=1.0.0 sh "$tmp/tagged/install.sh"
+"$destination" version | grep -F 'xfer 1.0.0 '
+(
+  unset XFER_RELEASE_BASE_URL
+  XFER_PROFILE=github sh apps/web/scripts/entrypoint.sh --render "$tmp/tagged" "$installer"
+  PATH="$tmp/fake-curl:$PATH" XFER_VERSION=1.0.0 sh "$tmp/tagged/install.sh"
+  "$destination" version | grep -F 'xfer 1.0.0 '
 )
 XFER_VERSION=0.3.0 sh "$tmp/tagged/install.sh"
 "$destination" version | grep -F 'xfer 0.3.0 '

@@ -6,11 +6,11 @@ GitHub Actions 的 `.github/workflows/build.yml` 是三个产品的主构建入�
 
 配置 GitHub Actions 变量 `HUB_HOST=hub.vlb.cn`、`HUB_USER`，以及仅供 `hub-mirror` environment 使用的 Secret `HUB_PASSWD`。镜像步骤拒绝其他 HUB_HOST；Hub 目标仓库应限制为该身份可写并保护已有标签不可变。为 `main` 配置审查保护，为 `hub-mirror` 和 Web 的 `production` environment 配置分支限制和所需审批。GitHub Secret 与本机 Wrangler 登录各自独立；本机能列出部署历史不证明 Actions Secret 的值或权限可用。
 
-## Relay 1.0.0 发布门禁与 0.3.0 原版记录
+## Relay 1.0.1 发布门禁与历史版本
 
-`scripts/stage-web.py` 会在部署前验证 GitHub `relay-v1.0.0` 与 `sync-v3.0.0` 正式 Release 的文件及 SHA256。Relay 1.0.0 尚未发布时必须保持部署失败，不能改用 0.3.0 原件或分支候选。
+`scripts/stage-web.py` 会在部署前验证 GitHub `relay-v1.0.1` 与 `sync-v3.0.0` 正式 Release 的文件及 SHA256。Relay 1.0.1 尚未发布时部署必须失败。已发布的 `relay-v1.0.0` 标签及附件保持原样；官网安装器可用 `XFER_VERSION=1.0.0` 选择旧版本。
 
-旧站 `xfer.vlb.cn/releases/0.3.0/` 的四个 Relay 归档及配套 `.sha256` 与 `scripts/legacy-web.sha256` 一致，包内 `release.json` 指向公开提交 `5c10e5a82a932cd3636b5405822151806d08cfe3`；原版 `relay-v0.3.0` 标签及八附件已补发。该历史提交只有 `.github/workflows/check.yml`，其预览包不是正式 0.3.0 原件。下列步骤保留为旧版原件核验与故障续传记录，不用于 Relay 1.0.0 发行。
+旧站 `xfer.vlb.cn/releases/0.3.0/` 的四个 Relay 归档及配套 `.sha256` 与 `scripts/legacy-web.sha256` 一致，包内 `release.json` 指向公开提交 `5c10e5a82a932cd3636b5405822151806d08cfe3`；原版 `relay-v0.3.0` 标签及八附件已补发。该历史提交只有 `.github/workflows/check.yml`，其预览包不是正式 0.3.0 原件。下列步骤保留为旧版原件核验与故障续传记录，不用于 Relay 1.0.1 发行。
 
 经 Relay、Sync 发布审批和候选集成后，在新建的 GitHub 专用克隆中以同一个 Bash 会话执行下列步骤。下面的 URL 为唯一允许的 fetch/push 目标；每次操作前核对解析后的 fetch URL、全部 push URL 及显式 URL 是否均为它，任何错误或多目标都停止。不要在共享 Xfer 工作区运行这些命令。
 

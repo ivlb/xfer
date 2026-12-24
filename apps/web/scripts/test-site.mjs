@@ -10,9 +10,9 @@ assert(github && gitea && overridden, 'Provide three local preview URLs')
 const webVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 const cases = [
   [github, 'https://xfer.vlb.cn', 'https://github.com/ivlb/xfer', 'blob/main',
-    'https://github.com/ivlb/xfer/releases/download', 'relay-v1.0.0', '3.0.0', 'ghcr.io/ivlb/xfer-sync:3.0.0'],
+    'https://github.com/ivlb/xfer/releases/download', 'relay-v1.0.1', '3.0.0', 'ghcr.io/ivlb/xfer-sync:3.0.0'],
   [gitea, 'https://xfer.helibin.com', 'https://git.vlb.cn/hlb/xfer', 'src/branch/main',
-    'https://git.vlb.cn/hlb/xfer/releases/download', 'relay-v1.0.0', '3.0.0', 'hub.vlb.cn/public/vlb/xfer-sync:3.0.0'],
+    'https://git.vlb.cn/hlb/xfer/releases/download', 'relay-v1.0.1', '3.0.0', 'hub.vlb.cn/public/vlb/xfer-sync:3.0.0'],
   [overridden, 'https://web.example.test', 'https://git.example.test/team/xfer', 'src/branch/main',
     'https://download.example.test/xfer', 'v0.4.0', '3.1.0', 'registry.example.test/team/sync:3.1.0'],
 ]
@@ -26,6 +26,7 @@ try {
     const shell = await installer.text()
     assert(shell.includes(`DEFAULT_RELEASE_BASE_URL="${release}"\n`))
     assert(shell.includes(`DEFAULT_RELEASE_TAG="${relayTag}"\n`))
+    assert(shell.includes(`DEFAULT_VERSION="${relayTag.slice(relayTag.lastIndexOf('v') + 1)}"\n`))
     assert.equal((await (await fetch(new URL('/site-config.json', origin))).json()).webVersion, webVersion)
 
     for (const width of [1440, 390]) {

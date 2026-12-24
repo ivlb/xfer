@@ -1,5 +1,10 @@
 # Changelog
 
+## Relay 1.0.1 - 2026-12-25
+
+- Show installer download, checksum, install and upgrade progress, including transfer size when the server omits a total.
+- Show qshell download progress during `xfer init`; keep the published Relay 1.0.0 archives available for rollback.
+
 ## Relay 1.0.0 - 2026-12-24
 
 - Promote the existing Relay CLI, installer and website defaults to 1.0.0 without changing the Sync 3.0.0 version.
