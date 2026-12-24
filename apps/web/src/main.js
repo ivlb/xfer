@@ -9,7 +9,7 @@ async function loadSiteConfig() {
       repositoryURL: 'https://github.com/ivlb/xfer',
       releaseBase: '/releases',
       releaseMode: 'bare',
-      relayVersion: '0.3.0',
+      relayVersion: '1.0.0',
       webVersion: packageInfo.version,
       syncVersion: '3.0.0',
       syncImage: 'ghcr.io/ivlb/xfer-sync:3.0.0',

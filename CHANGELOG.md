@@ -1,5 +1,10 @@
 # Changelog
 
+## Relay 1.0.0 - 2026-12-24
+
+- Promote the existing Relay CLI, installer and website defaults to 1.0.0 without changing the Sync 3.0.0 version.
+- Keep the published Relay 0.3.0 archives and older website downloads available for rollback.
+
 ## Sync 3.0.0 - Unreleased
 
 - Unify Sync naming and runtime paths under xfer-sync, with XFER_SYNC_ environment variables and xfer_sync_ metrics.

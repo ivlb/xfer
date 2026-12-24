@@ -41,7 +41,7 @@ if [ "${1:-}" = --render ]; then
   output=$2
   template=$3
   profile=${XFER_PROFILE-github}
-  relay_version=${XFER_VERSION-0.3.0}
+  relay_version=${XFER_VERSION-1.0.0}
   sync_version=${XFER_SYNC_VERSION-3.0.0}
   script_dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
   web_version=${XFER_WEB_VERSION-$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$script_dir/../package.json" | head -n 1)}

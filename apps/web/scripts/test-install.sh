@@ -34,7 +34,7 @@ expect_failure() {
   fi
 }
 
-pack 1.0.0 1.0.0
+pack 0.3.0 0.3.0
 pack latest 1.1.0
 fixed_version="$(cat VERSION)"
 pack "$fixed_version" "$fixed_version"
@@ -42,19 +42,19 @@ mkdir -p "$tmp/legacy/apps/relay" "$XFER_INSTALL_DIR"
 printf 'module github.com/qiniu-kit/xfer\n\ngo 1.24.0\n' > "$tmp/legacy/go.mod"
 printf 'package main\nfunc main() {}\n' > "$tmp/legacy/apps/relay/main.go"
 (cd "$tmp/legacy" && CGO_ENABLED=0 "$go" build -o "$destination" ./apps/relay)
-XFER_VERSION=1.0.0 sh "$installer" | grep '^updated '
-"$destination" version | grep '^xfer 1\.0\.0 '
+XFER_VERSION=0.3.0 sh "$installer" | grep '^updated '
+"$destination" version | grep '^xfer 0\.3\.0 '
 sh "$installer" --uninstall
 test ! -e "$destination"
 (cd "$tmp/legacy" && CGO_ENABLED=0 "$go" build -o "$destination" ./apps/relay)
 sh "$installer" --uninstall
 test ! -e "$destination"
-XFER_VERSION=1.0.0 sh "$installer"
+XFER_VERSION=0.3.0 sh "$installer"
 XFER_VERSION=latest sh "$installer" | grep '^updated '
 "$destination" version | grep '^xfer 1\.1\.0 '
 XFER_VERSION=latest sh "$installer" | grep '^already installed '
-XFER_VERSION=1.0.0 sh "$installer" | grep '^updated '
-"$destination" version | grep '^xfer 1\.0\.0 '
+XFER_VERSION=0.3.0 sh "$installer" | grep '^updated '
+"$destination" version | grep '^xfer 0\.3\.0 '
 
 cp "$destination" "$tmp/previous"
 mv "$tmp/releases/latest/$archive.sha256" "$tmp/checksum"
@@ -86,7 +86,7 @@ ln -s "$tmp/previous" "$destination"
 expect_failure sh "$installer" --uninstall
 test -L "$destination"
 rm "$destination"
-pack 9.9.9 1.0.0
+pack 9.9.9 0.3.0
 expect_failure env XFER_VERSION=9.9.9 sh "$installer"
 grep 'does not match requested version' "$tmp/failure"
 test ! -e "$destination"
@@ -132,7 +132,7 @@ printf 'Installer lifecycle checks passed\n'
 mkdir "$tmp/tagged" "$tmp/fake-curl"
 cp -R "$tmp/releases/$fixed_version" "$tmp/releases/relay-v$fixed_version"
 cp -R "$tmp/releases/$fixed_version" "$tmp/releases/v$fixed_version"
-cp -R "$tmp/releases/1.0.0" "$tmp/releases/relay-v1.0.0"
+cp -R "$tmp/releases/0.3.0" "$tmp/releases/relay-v0.3.0"
 REAL_CURL=$(command -v curl)
 export REAL_CURL FIXTURE_RELEASES="$tmp/releases"
 cat > "$tmp/fake-curl/curl" <<'MOCK'
@@ -155,9 +155,9 @@ tagged_install
 XFER_RELAY_TAG="v$fixed_version" tagged_install
 (
   unset XFER_RELEASE_BASE_URL
-  for selected in 1.0.0 relay-v1.0.0 "v$fixed_version"; do
+  for selected in 0.3.0 relay-v0.3.0 "v$fixed_version"; do
     PATH="$tmp/fake-curl:$PATH" XFER_VERSION="$selected" sh "$tmp/tagged/install.sh"
   done
 )
-XFER_VERSION=1.0.0 sh "$tmp/tagged/install.sh"
-"$destination" version | grep -F 'xfer 1.0.0 '
+XFER_VERSION=0.3.0 sh "$tmp/tagged/install.sh"
+"$destination" version | grep -F 'xfer 0.3.0 '
