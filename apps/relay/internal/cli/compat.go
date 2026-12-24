@@ -88,7 +88,7 @@ func workflow(ctx context.Context, name string, args []string, in io.Reader, out
 		if len(args) != 0 {
 			return fail(domain.E(domain.InvalidConfig, "用法: xfer init"), false, out, stderr, "")
 		}
-		if err := workflowInit(ctx, in, out, path); err != nil {
+		if err := workflowInit(ctx, in, out, stderr, path); err != nil {
 			return fail(err, false, out, stderr, "")
 		}
 		return 0

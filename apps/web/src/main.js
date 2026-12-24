@@ -44,6 +44,7 @@ const syncReleaseBase = site.releaseMode === 'bare' ? `${repository}/releases/do
 const syncDownloads = `${syncReleaseBase}/sync-v${syncVersion}`
 const installerURL = new URL('/install.sh', site.siteURL).href
 const install = `curl -fsSL ${installerURL} | sh`
+const uninstall = `curl -fsSL ${installerURL} | sh -s -- --uninstall`
 const escapeHTML = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const snippet = (id, label, text, kind = 'sh') => `
   <div class="snippet" data-kind="${kind}">
@@ -213,7 +214,9 @@ document.querySelector('#app').innerHTML = `
             return `<span><a download href="${url}">${label} ↓</a> <a download href="${url}.sha256" aria-label="${label} SHA256">SHA256</a></span>`
           }).join('')}</div>
           <p class="note">默认安装到 <code>~/.local/bin</code>。已有 PATH 可直接运行；缺少时安装器为默认 Bash/Zsh 保存配置，打开新终端后生效。当前终端可使用安装器打印的完整路径；其他 Shell 按提示自行配置。</p>
-          ${snippet('source-install', '自动安装', install)}
+          ${snippet('source-install', '安装或升级', install)}
+          ${snippet('source-uninstall', '卸载', uninstall)}
+          <p class="note">重复运行安装命令会更新 xfer；卸载只移除程序，保留配置和数据。</p>
           <p class="note"><span>发布版本：</span><code>${escapeHTML(releaseVersion)}</code></p>
         </li>
         <li id="configure"><div class="step-label">两台设备 · 终端</div><h3>配置中转</h3><p>两端运行向导，选择相同的中转方式。</p>
@@ -447,7 +450,9 @@ const localeText = {
   "下载 xfer": "Download xfer",
   "选择平台下载 Relay，或用下方 HTTPS 命令自动选包并校验安装。无需 Go 或 sudo。": "Download Relay for your platform, or let the HTTPS command below select and verify the package. No Go or sudo required.",
   "解压后把 xfer 放到 PATH 中，或使用自动安装命令。默认安装到 ": "Extract xfer into your PATH, or use the automatic installer. The default directory is ",
-  "自动安装": "Automatic install",
+  "安装或升级": "Install or upgrade",
+  "卸载": "Uninstall",
+  "重复运行安装命令会更新 xfer；卸载只移除程序，保留配置和数据。": "Run the install command again to upgrade xfer. Uninstall removes only the program and keeps configuration and data.",
   "发布版本：": "Release version: ",
   "站点版本：": "Site version: ",
   "镜像 · 终端": "Images \u00b7 Terminal",

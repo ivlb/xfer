@@ -53,8 +53,68 @@ check_destination
 
 tmp=''
 staged=''
-trap 'if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; if [ -n "$staged" ]; then rm -f "$staged"; fi' 0
+progress_pid=''
+stop_progress() {
+  if [ -n "$progress_pid" ]; then
+    kill "$progress_pid" 2>/dev/null || :
+    wait "$progress_pid" 2>/dev/null || :
+    progress_pid=''
+  fi
+}
+trap 'stop_progress; if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; if [ -n "$staged" ]; then rm -f "$staged"; fi' 0
 trap 'exit 1' HUP INT TERM
+
+download_total() {
+  awk '/^HTTP\// { total = 0 } tolower($1) == "content-length:" { gsub(/\r/, "", $2); if ($2 ~ /^[0-9]+$/ && length($2) < 16) total = $2 } END { print total + 0 }' "$1"
+}
+
+track_download() {
+  target=$1 headers=$2 label=$3 last=-1
+  while :; do
+    sleep 1
+    received=$(wc -c < "$target" 2>/dev/null | tr -d '[:space:]') || received=0
+    received=${received:-0}
+    total=$(download_total "$headers")
+    if [ "$total" -gt 0 ]; then
+      percent=$((received * 100 / total))
+      [ "$percent" -le 100 ] || percent=100
+      bucket=$((percent / 10))
+      if [ "$bucket" -gt "$last" ] && [ "$percent" -lt 100 ]; then
+        printf '下载 %s：%d%%\n' "$label" "$percent" >&2
+        last=$bucket
+      fi
+    elif [ "$received" -gt 0 ]; then
+      bucket=$((received / 1048576))
+      if [ "$bucket" -gt "$last" ]; then
+        printf '下载 %s：已收 %s 字节\n' "$label" "$received" >&2
+        last=$bucket
+      fi
+    fi
+  done
+}
+
+download_archive() {
+  url=$1 target=$2 label=$3
+  headers="$tmp/headers"
+  : > "$headers"
+  printf '开始下载 %s\n' "$label" >&2
+  track_download "$target" "$headers" "$label" &
+  progress_pid=$!
+  if curl -fsSL -D "$headers" "$url" -o "$target"; then
+    result=0
+  else
+    result=$?
+  fi
+  stop_progress
+  [ "$result" -eq 0 ] || return "$result"
+  received=$(wc -c < "$target" | tr -d '[:space:]')
+  total=$(download_total "$headers")
+  if [ "$total" -gt 0 ]; then
+    printf '下载 %s：100%%（%s/%s 字节）\n' "$label" "$received" "$total" >&2
+  else
+    printf '下载 %s：已收 %s 字节\n' "$label" "$received" >&2
+  fi
+}
 
 fetch_release() {
   command -v curl >/dev/null 2>&1 || fail "curl is required"
@@ -89,8 +149,10 @@ fetch_release() {
   base="${RELEASE_BASE_URL%/}/$release_path"
   tmp="$(mktemp -d 2>/dev/null || mktemp -d -t xfer-install)"
 
-  curl -fsSL "$base/$archive" -o "$tmp/$archive" || fail "release not found: $base/$archive"
+  download_archive "$base/$archive" "$tmp/$archive" "$archive" || fail "release not found: $base/$archive"
+  printf '下载校验文件 %s.sha256\n' "$archive" >&2
   curl -fsSL "$base/$archive.sha256" -o "$tmp/$archive.sha256" || fail "release checksum not found"
+  printf '校验 %s SHA256\n' "$archive" >&2
   expected="$(awk 'NF {print $1; exit}' "$tmp/$archive.sha256")"
   if command -v sha256sum >/dev/null 2>&1; then
     actual="$(sha256sum "$tmp/$archive")"
@@ -100,6 +162,7 @@ fetch_release() {
     fail "sha256sum or shasum is required"
   fi
   [ -n "$expected" ] && [ "$expected" = "${actual%% *}" ] || fail "checksum verification failed"
+  printf 'SHA256 校验通过\n' >&2
 }
 
 if [ -z "$source_dir" ]; then fetch_release; fi
@@ -127,11 +190,14 @@ if [ -z "$source_dir" ] && [ "$VERSION" != latest ]; then
 fi
 check_destination
 if [ -f "$destination" ] && cmp -s "$staged" "$destination"; then
+  printf '已是当前版本，程序保持不变\n' >&2
   printf 'already installed at %s (%s)\n' "$destination" "$version_output"
 else
   action=installed
   if [ -f "$destination" ]; then action=updated; fi
+  if [ "$action" = updated ]; then printf '正在更新 xfer\n' >&2; else printf '正在安装 xfer\n' >&2; fi
   mv -f "$staged" "$destination"
+  printf 'xfer 安装完成\n' >&2
   printf '%s %s (%s)\n' "$action" "$destination" "$version_output"
 fi
 case ":$PATH:" in

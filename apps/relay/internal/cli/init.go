@@ -20,8 +20,9 @@ import (
 )
 
 var ensureQshell = tools.EnsureQshell
+var ensureQshellWithProgress = tools.EnsureQshellWithProgress
 
-func workflowInit(ctx context.Context, in io.Reader, out io.Writer, path string) error {
+func workflowInit(ctx context.Context, in io.Reader, out, stderr io.Writer, path string) error {
 	f, ok := in.(*os.File)
 	if !ok || !term.IsTerminal(int(f.Fd())) || runtime.GOOS == "windows" {
 		return domain.E(domain.InvalidConfig, "请在 macOS 或 Linux 的交互式终端运行 xfer init")
@@ -31,10 +32,10 @@ func workflowInit(ctx context.Context, in io.Reader, out io.Writer, path string)
 		return domain.E(domain.InvalidConfig, "无法开启终端交互")
 	}
 	defer term.Restore(int(f.Fd()), state)
-	return runWorkflowWizard(ctx, bufio.NewReader(in), out, path)
+	return runWorkflowWizard(ctx, bufio.NewReader(in), out, stderr, path)
 }
 
-func runWorkflowWizard(ctx context.Context, in *bufio.Reader, out io.Writer, path string) error {
+func runWorkflowWizard(ctx context.Context, in *bufio.Reader, out, stderr io.Writer, path string) error {
 	canceled := domain.E(domain.Interrupted, "初始化已取消")
 	selected, escape := 0, 0
 	fmt.Fprint(out, "选择存储厂商（↑/↓ 切换，Enter 确认，Ctrl+C 取消）\r\n")
@@ -148,7 +149,7 @@ menu:
 	}
 	fmt.Fprint(out, "准备官方 qshell v"+tools.QshellVersion+"（SHA256 校验，最长 10 分钟，Ctrl+C 取消）\r\n")
 	if err := prepareCancelable(ctx, in, func(ctx context.Context) error {
-		p, err := ensureQshell(ctx, paths.Data)
+		p, err := ensureQshellWithProgress(ctx, paths.Data, stderr)
 		if err == nil {
 			fmt.Fprintf(out, "qshell 已就绪：%s\r\n", p)
 		}

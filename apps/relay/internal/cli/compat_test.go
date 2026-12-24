@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -21,14 +22,17 @@ import (
 )
 
 func TestWorkflowInit(t *testing.T) {
-	oldEnsure := ensureQshell
-	ensureQshell = func(context.Context, string) (string, error) { return "/tmp/qshell", nil }
-	t.Cleanup(func() { ensureQshell = oldEnsure })
+	oldEnsure := ensureQshellWithProgress
+	ensureQshellWithProgress = func(_ context.Context, _ string, progress io.Writer) (string, error) {
+		fmt.Fprint(progress, "qshell 下载 50%\n")
+		return "/tmp/qshell", nil
+	}
+	t.Cleanup(func() { ensureQshellWithProgress = oldEnsure })
 	home := t.TempDir()
 	path := filepath.Join(home, "workflow.json")
-	var out bytes.Buffer
+	var out, stderr bytes.Buffer
 	run := func(keys string) error {
-		return runWorkflowWizard(context.Background(), bufio.NewReader(strings.NewReader(keys)), &out, path)
+		return runWorkflowWizard(context.Background(), bufio.NewReader(strings.NewReader(keys)), &out, &stderr, path)
 	}
 	if err := run("\x1b[B\r"); err == nil || !os.IsNotExist(statError(path)) {
 		t.Fatalf("cancel menu: %v", err)
@@ -38,6 +42,9 @@ func TestWorkflowInit(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "fake-access") || strings.Contains(out.String(), "fake-secret") {
 		t.Fatal("credentials echoed")
+	}
+	if !strings.Contains(stderr.String(), "qshell 下载 50%") || strings.Contains(out.String(), "qshell 下载 50%") {
+		t.Fatalf("progress must use stderr: stdout=%q stderr=%q", out.String(), stderr.String())
 	}
 	cfg, err := readWorkflowConfig(path)
 	if err != nil || cfg.AccessKey != "fake-access" || cfg.SecretKey != "fake-secret" || cfg.Bucket != "my-bucket" || cfg.Prefix != "xfer" {
@@ -64,9 +71,9 @@ func statError(path string) error {
 }
 
 func TestWorkflowInitReplaceDefaultYes(t *testing.T) {
-	oldEnsure := ensureQshell
-	ensureQshell = func(context.Context, string) (string, error) { return "/tmp/qshell", nil }
-	t.Cleanup(func() { ensureQshell = oldEnsure })
+	oldEnsure := ensureQshellWithProgress
+	ensureQshellWithProgress = func(context.Context, string, io.Writer) (string, error) { return "/tmp/qshell", nil }
+	t.Cleanup(func() { ensureQshellWithProgress = oldEnsure })
 	home := t.TempDir()
 	path := filepath.Join(home, "workflow.json")
 	oldCfg := workflowConfig{Provider: "qiniu", AccessKey: "old-ak", SecretKey: "old-sk", Bucket: "old-bucket", Prefix: "mirror"}
@@ -77,7 +84,7 @@ func TestWorkflowInitReplaceDefaultYes(t *testing.T) {
 	var out bytes.Buffer
 	run := func(answer string) error {
 		out.Reset()
-		return runWorkflowWizard(context.Background(), bufio.NewReader(strings.NewReader(fields+answer)), &out, path)
+		return runWorkflowWizard(context.Background(), bufio.NewReader(strings.NewReader(fields+answer)), &out, io.Discard, path)
 	}
 	if err := run("n\r"); err == nil {
 		t.Fatal("rejecting replacement succeeded")

@@ -139,6 +139,12 @@ cat > "$tmp/fake-curl/curl" <<'MOCK'
 #!/bin/sh
 set -eu
 base=https://git.vlb.cn/hlb/xfer/releases/download/
+if [ "$2" = -D ]; then
+  [ "$#" -eq 6 ] && [ "$5" = -o ] || exit 1
+  case "$4" in "$base"*) ;; *) exit 1 ;; esac
+  exec "$REAL_CURL" "$1" "$2" "$3" "file://$FIXTURE_RELEASES/${4#"$base"}" "$5" "$6"
+fi
+[ "$#" -eq 4 ] && [ "$3" = -o ] || exit 1
 case "$2" in "$base"*) ;; *) exit 1 ;; esac
 exec "$REAL_CURL" "$1" "file://$FIXTURE_RELEASES/${2#"$base"}" "$3" "$4"
 MOCK
@@ -161,3 +167,60 @@ XFER_RELAY_TAG="v$fixed_version" tagged_install
 )
 XFER_VERSION=0.3.0 sh "$tmp/tagged/install.sh"
 "$destination" version | grep -F 'xfer 0.3.0 '
+
+# Simulate a slow archive response with and without Content-Length.
+mkdir "$tmp/progress-curl"
+cat > "$tmp/progress-curl/curl" <<'MOCK'
+#!/bin/sh
+set -eu
+if [ "$2" = -D ]; then
+  [ "$#" -eq 6 ] && [ "$5" = -o ] || exit 1
+  headers=$3 url=$4 target=$6
+else
+  [ "$#" -eq 4 ] && [ "$3" = -o ] || exit 1
+  headers='' url=$2 target=$4
+fi
+case "$url" in file://*) source=${url#file://} ;; *) exit 1 ;; esac
+if [ -n "$headers" ]; then
+  printf 'HTTP/1.1 302 Found\r\nContent-Length: 1\r\n\r\nHTTP/1.1 200 OK\r\n' > "$headers"
+  if [ "$PROGRESS_MODE" = known ]; then
+    printf 'Content-Length: %s\r\n' "$(wc -c < "$source" | tr -d '[:space:]')" >> "$headers"
+  elif [ "$PROGRESS_MODE" = invalid ]; then
+    printf 'Content-Length: invalid\r\n' >> "$headers"
+  fi
+  printf '\r\n' >> "$headers"
+  python3 -c 'import sys, time
+with open(sys.argv[1], "rb") as source, open(sys.argv[2], "wb") as target:
+    while chunk := source.read(262144):
+        target.write(chunk)
+        target.flush()
+        time.sleep(0.12)' "$source" "$target"
+else
+  cp "$source" "$target"
+fi
+MOCK
+chmod +x "$tmp/progress-curl/curl"
+PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=known XFER_VERSION="$fixed_version" sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"
+grep '^updated ' "$tmp/progress-out"
+grep -Eq '下载 .*：[1-9][0-9]?%$' "$tmp/progress-err"
+grep '100%' "$tmp/progress-err"
+PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=unknown XFER_VERSION=0.3.0 sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"
+grep '^updated ' "$tmp/progress-out"
+grep -Eq '已收 [0-9]+ 字节' "$tmp/progress-err"
+PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=unknown XFER_VERSION=0.3.0 sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"
+grep '^already installed ' "$tmp/progress-out"
+grep '已是当前版本' "$tmp/progress-err"
+python3 -c 'import sys; data = open(sys.argv[1], "rb").read(); assert b"\r" not in data and b"\x1b" not in data' "$tmp/progress-err"
+PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=invalid XFER_VERSION="$fixed_version" sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"
+grep '^updated ' "$tmp/progress-out"
+grep -Eq '已收 [0-9]+ 字节' "$tmp/progress-err"
+cp "$destination" "$tmp/progress-previous"
+if PATH="$tmp/progress-curl:$PATH" PROGRESS_MODE=known XFER_VERSION=9.8.7 sh "$installer" > "$tmp/progress-out" 2> "$tmp/progress-err"; then
+  printf 'missing archive succeeded\n' >&2
+  exit 1
+else
+  test "$?" -eq 1
+fi
+grep 'release not found' "$tmp/progress-err"
+cmp "$tmp/progress-previous" "$destination"
+printf 'Known/unknown download progress, update and current-version checks passed\n'

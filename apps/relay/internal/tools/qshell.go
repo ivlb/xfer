@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ivlb/xfer/apps/relay/internal/domain"
+	"golang.org/x/term"
 )
 
 const QshellVersion = "2.22.1"
@@ -28,6 +29,10 @@ var qshellHashes = map[string]string{
 }
 
 func EnsureQshell(ctx context.Context, root string) (string, error) {
+	return EnsureQshellWithProgress(ctx, root, io.Discard)
+}
+
+func EnsureQshellWithProgress(ctx context.Context, root string, progress io.Writer) (string, error) {
 	platform := runtime.GOOS + "-" + runtime.GOARCH
 	hash, ok := qshellHashes[platform]
 	if !ok {
@@ -36,10 +41,10 @@ func EnsureQshell(ctx context.Context, root string) (string, error) {
 	url := "https://github.com/qiniu/qshell/releases/download/v" + QshellVersion + "/qshell-v" + QshellVersion + "-" + platform + ".tar.gz"
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	return ensureQshell(ctx, root, platform, url, hash, http.DefaultClient)
+	return ensureQshell(ctx, root, platform, url, hash, http.DefaultClient, progress)
 }
 
-func ensureQshell(ctx context.Context, root, platform, url, expected string, client *http.Client) (string, error) {
+func ensureQshell(ctx context.Context, root, platform, url, expected string, client *http.Client, progress io.Writer) (string, error) {
 	dir := filepath.Join(root, "tools", "qshell-"+QshellVersion+"-"+platform)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", domain.E(domain.InvalidConfig, "无法创建用户工具目录")
@@ -59,7 +64,48 @@ func ensureQshell(ctx context.Context, root, platform, url, expected string, cli
 			return "", domain.E(domain.Internal, "qshell 官方下载失败；检查网络后重新运行 xfer init")
 		}
 		defer resp.Body.Close()
-		data, err = io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+		data = nil
+		lineEnd := "\n"
+		if file, ok := progress.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
+			lineEnd = "\r\n"
+		}
+		reader := io.LimitReader(resp.Body, 64<<20)
+		buf := make([]byte, 32<<10)
+		var received int64
+		reported := int64(-1)
+		for {
+			n, readErr := reader.Read(buf)
+			if n > 0 {
+				data = append(data, buf[:n]...)
+				received += int64(n)
+				if progress != nil && resp.StatusCode == http.StatusOK {
+					bucket := received / (1 << 20)
+					if resp.ContentLength > 0 {
+						bucket = received * 10 / resp.ContentLength
+					}
+					if bucket > reported && (resp.ContentLength <= 0 || bucket < 10) {
+						if resp.ContentLength > 0 {
+							fmt.Fprintf(progress, "qshell 下载 %d%% (%d/%d 字节)%s", received*100/resp.ContentLength, received, resp.ContentLength, lineEnd)
+						} else {
+							fmt.Fprintf(progress, "qshell 下载已收 %d 字节%s", received, lineEnd)
+						}
+						reported = bucket
+					}
+				}
+			}
+			if readErr != nil {
+				if readErr != io.EOF {
+					err = readErr
+				} else if progress != nil && resp.StatusCode == http.StatusOK {
+					if resp.ContentLength > 0 {
+						fmt.Fprintf(progress, "qshell 下载 %d%% (%d/%d 字节)%s", received*100/resp.ContentLength, received, resp.ContentLength, lineEnd)
+					} else {
+						fmt.Fprintf(progress, "qshell 下载已收 %d 字节%s", received, lineEnd)
+					}
+				}
+				break
+			}
+		}
 		if err != nil || resp.StatusCode != http.StatusOK {
 			if ctx.Err() != nil {
 				return "", ctx.Err()

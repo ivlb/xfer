@@ -56,12 +56,17 @@ try {
       assert.equal(await page.locator('.site-version code').textContent(), webVersion)
       const expected = {
         'source-install': `curl -fsSL ${site}/install.sh | sh`,
+        'source-uninstall': `curl -fsSL ${site}/install.sh | sh -s -- --uninstall`,
         'sync-build': `docker pull ${image} &&\n  docker image inspect ${image} --format '{{.Os}}/{{.Architecture}}' &&\n  mkdir -p xfer-sync && cd xfer-sync`,
         'sync-env': await page.locator('#sync-env').textContent(),
       }
       assert(expected['sync-env'].startsWith(`XFER_SYNC_IMAGE=${image}\nHUB_TOKEN=`))
       for (const lang of ['zh-CN', 'en']) {
         assert.equal(await page.locator('html').getAttribute('lang'), lang)
+        assert.deepEqual(await page.locator('#install .snippet-heading > span:first-child').allTextContents(),
+          lang === 'en' ? ['Install or upgrade', 'Uninstall'] : ['安装或升级', '卸载'])
+        assert((await page.locator('#install p.note').allTextContents()).some(text =>
+          text.includes(lang === 'en' ? 'keeps configuration and data' : '保留配置和数据')))
         assert.equal(await page.locator('footer a').last().textContent(), lang === 'en' ? 'Source code ↗' : '项目源码 ↗')
         assert.equal((await page.locator('.site-version > span').textContent()).trim(), lang === 'en' ? 'Site version:' : '站点版本：')
         const summary = page.locator('#sync-local summary')
